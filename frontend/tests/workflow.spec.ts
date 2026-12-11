@@ -111,7 +111,7 @@ test('manual polygon remeasures real image and preserves source hash and model p
  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
  await page.mouse.down();await page.mouse.move(box.x+box.width/2+20,box.y+box.height/2,{steps:4});await page.mouse.up();
  await expect(svg).not.toHaveAttribute('viewBox',beforePan!);
- await page.getByRole('button',{name:'重置视野',exact:true}).click();
+ await page.getByRole('button',{name:'重置原图视野',exact:true}).click();
  await page.locator('.original-host summary').click();
  const manual=page.getByRole('checkbox',{name:'手动阈值'});
  await manual.check();
@@ -256,6 +256,10 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   const pair = workspace.getByRole('img',{name:'Cell 32898 的明场原图',exact:true});
   await expect(pair).toHaveAttribute('src', /32898_Ch3\.ome\.jpg$/);
   await expect.poll(() => pair.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await workspace.getByRole('button',{name:'放大原图',exact:true}).click();
+  expect(await pair.evaluate(img => img.getBoundingClientRect().width / img.parentElement!.clientWidth)).toBeCloseTo(1.25, 2);
+  const zoomedViewBox = await image.locator('svg').getAttribute('viewBox');
+  expect(zoomedViewBox?.split(' ').map(Number)[2]).toBeCloseTo(52.8);
   await workspace.getByRole('button',{name:'关闭明场对照',exact:true}).click();
   await expect(pair).toHaveCount(0);
   await workspace.getByRole('group',{name:'阶段示意',exact:true}).getByRole('button',{name:'3D 细胞示意',exact:true}).click();
@@ -265,10 +269,14 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await workspace.getByRole('button', { name: '图层',exact:true }).click();
   await expect(workspace.locator('.layer-group')).toBeVisible();
 
-  await workspace.getByRole('button', { name: '原图与轮廓',exact:true }).click();
+  await workspace.getByRole('button', { name: '分析',exact:true }).click();
+  await workspace.getByRole('button', { name: '查看原图与轮廓',exact:true }).click();
+  await expect(workspace.getByRole('region',{name:'原图与轮廓',exact:true})).toBeFocused();
+  await expect(image.locator('svg')).toHaveAttribute('viewBox', zoomedViewBox!);
+  await workspace.getByRole('button',{name:'重置原图视野',exact:true}).click();
   await expect(image.locator('.measured-contours polygon')).toHaveCount(2);
   await expect(workspace.locator('.original-host .reference-label')).toContainText('Telophase');
-  await workspace.getByRole('checkbox', { name: '显示分割遮罩与轮廓' }).uncheck();
+  await workspace.getByRole('button', { name: '纯原图',exact:true }).click();
   await expect(image.locator('.measured-contours')).toHaveCount(0);
   await workspace.getByText('荧光图像显示设置',{exact:true}).click();
   await workspace.getByRole('combobox',{name:'荧光图伪彩'}).selectOption('green');

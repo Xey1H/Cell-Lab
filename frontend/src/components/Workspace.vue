@@ -41,6 +41,7 @@ const visibleDiagram = computed(() => showDiagram.value && view.value !== 'origi
 const layers=ref(defaultLayers()),membrane=ref(.16),nucleus=ref(.13),rotate=ref(false),motion=ref(false),labels=ref(false),fluorescent=ref(params.get('mode')==='fluorescence'),highlight=ref('');
 const sidebar=ref(innerWidth>1000),inspectorOpen=ref(false),busy=ref(false),query=ref(''),evidence=ref(true),panelWidth=ref(336),presentation=ref(false),cameraPreset=ref<'perspective'|'front'|'side'|'top'>('perspective');
 const webglReady = ref(false), drawOnOpen = ref(false), reviewForm = ref<HTMLElement>();
+const originalView = ref<HTMLElement>();
 const layersAvailable = computed(() => visibleDiagram.value && (view.value === '2d' || webglReady.value));
 const compactViewport = ref(matchMedia('(max-width: 760px)').matches);
 const dockEvidence = computed(() => evidence.value && !!active.value && visibleDiagram.value && !presentation.value && !compactViewport.value);
@@ -75,7 +76,10 @@ function setView(next: View) {
   drawOnOpen.value = false;
   webglReady.value = false;
   view.value = next;
-  if (next === 'original') presentation.value = false;
+  if (next === 'original') {
+    presentation.value = false;
+    playing.value = false;
+  }
   else diagramView.value = next;
 }
 function openEditor() { setView('original'); drawOnOpen.value = true; }
@@ -93,6 +97,12 @@ async function goToReview() {
   await nextTick();
   reviewForm.value?.scrollIntoView({ block: 'nearest' });
   reviewForm.value?.querySelector('select')?.focus({ preventScroll: true });
+}
+async function showReviewEvidence() {
+  if (view.value === 'original') return;
+  setView('original');
+  await nextTick();
+  originalView.value?.focus({ preventScroll: true });
 }
 function previewStage(next: Stage) {
   previewOnly.value = true;
@@ -297,19 +307,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <div v-else-if="view==='2d'&&showDiagram" ref="illustration" class="svg-host">
           <CellIllustration :options="options" :background="background" @select="selectLayer"/>
         </div>
-        <div v-else-if="view==='original'&&active" class="original-host">
-          <section v-if="isFluorescence&&compactViewport&&(topCandidates.length||pendingReview)" class="signal-mobile-review" aria-label="荧光预测与复核">
-            <div v-if="topCandidates.length" class="signal-mobile-candidates">
-              <span v-for="candidate in topCandidates" :key="candidate.stage">
-                {{biology[candidate.stage].zh}} <strong>{{(candidate.probability*100).toFixed(1)}}%</strong>
-              </span>
-            </div>
-            <button v-if="pendingReview||conflictWarning" type="button" class="quiet" @click="goToReview"><AlertTriangle :size="13"/>去审核</button>
-            <p v-if="pendingReview&&reviewDetails.length">{{reviewDetails[0]}}</p>
-          </section>
-          <EvidencePanel large :record="active" :comparison="pairedBrightfield" :start-drawing="drawOnOpen" @updated="pred&&(stage=pred.stage)"/>
-        </div>
-        <section v-else-if="!busy" class="studio-empty start-guide">
+        <section v-else-if="!busy&&!(view==='original'&&active)" class="studio-empty start-guide">
           <ImageIcon :size="25" aria-hidden="true"/>
           <div>
             <h2>{{view==='original'?'暂无原图与轮廓':'导入细胞，判断所处阶段'}}</h2>
@@ -321,6 +319,19 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
             <small>也可拖入单细胞裁剪图 · PNG / JPEG / TIFF</small>
           </div>
         </section>
+        <div v-if="active&&(view==='original'||!compactViewport)" v-show="view==='original'" ref="originalView"
+             class="original-host" tabindex="-1" role="region" aria-label="原图与轮廓">
+          <section v-if="isFluorescence&&compactViewport&&(topCandidates.length||pendingReview)" class="signal-mobile-review" aria-label="荧光预测与复核">
+            <div v-if="topCandidates.length" class="signal-mobile-candidates">
+              <span v-for="candidate in topCandidates" :key="candidate.stage">
+                {{biology[candidate.stage].zh}} <strong>{{(candidate.probability*100).toFixed(1)}}%</strong>
+              </span>
+            </div>
+            <button v-if="pendingReview||conflictWarning" type="button" class="quiet" @click="goToReview"><AlertTriangle :size="13"/>去审核</button>
+            <p v-if="pendingReview&&reviewDetails.length">{{reviewDetails[0]}}</p>
+          </section>
+          <EvidencePanel large :record="active" :comparison="pairedBrightfield" :start-drawing="drawOnOpen" @updated="pred&&(stage=pred.stage)"/>
+        </div>
       </div>
     </div>
 
@@ -358,6 +369,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
       </section>
       <section v-if="active" ref="reviewForm" class="inspector-group review-form">
         <h2>人工审核 <span>{{active.reviewed?'已确认':'待审核'}}</span></h2>
+        <button v-if="!compactViewport&&view!=='original'" class="quiet review-evidence-link" type="button" @click="showReviewEvidence"><ImageIcon :size="14"/>查看原图与轮廓</button>
         <label class="select-label">人工阶段标签<select v-model="active.manualStage"><option value="">尚未指定</option><option v-for="s in stages" :key="s">{{s}}</option></select></label>
         <label>审核备注<textarea v-model="active.notes" rows="2" placeholder="分割质量、异常或判定依据"/></label>
         <label class="checkbox-label"><input v-model="active.reviewed" type="checkbox"/>已检查原图与分割</label>

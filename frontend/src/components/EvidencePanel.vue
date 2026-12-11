@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
-import { Columns2, Download, PenLine, RefreshCw, ScanLine, Undo2, ZoomIn } from 'lucide-vue-next';
+import { Columns2, Download, Minus, PenLine, Plus, RefreshCw, ScanLine, Undo2, ZoomIn } from 'lucide-vue-next';
 import { analyzeRecord, projectBusy, recordModality, type CellRecord } from '../session';
 import { imageContourSvg, textFile } from '../services';
 import { useImageView } from '../imageView';
@@ -17,6 +17,19 @@ const svg = ref<SVGSVGElement>();
 const size = computed(() => active.value?.result?.image_size ?? { width: 66, height: 66 });
 const source = computed(() => active.value?.result?.preview_png || active.value?.image || '');
 const { zoom, viewBox, point, wheel, panFrom, reset: resetView } = useImageView(svg, size);
+const pairedImageStyle = computed(() => {
+  const [x, y] = viewBox.value.split(' ').map(Number);
+  return {
+    width: `${zoom.value * 100}%`,
+    height: `${zoom.value * 100}%`,
+    left: `${-x * zoom.value / size.value.width * 100}%`,
+    top: `${-y * zoom.value / size.value.height * 100}%`,
+  };
+});
+const zoomPercent = computed(() => Math.round(zoom.value * 100) + '%');
+function adjustZoom(factor: number) {
+  zoom.value = Math.max(1, Math.min(4, zoom.value * factor));
+}
 const contrast = ref(1), showMask = ref(true), sharpPixels = ref(true);
 const brightness = ref(1), gamma = ref(1), lut = ref('gray');
 const lutId = useId() + '-signal';
@@ -298,14 +311,23 @@ function exportOverlay() {
       </div>
       <div v-if="pairOpen&&comparison" class="signal-frame">
         <div class="evidence-image signal-pair-image">
-          <img v-if="!pairUnavailable" :src="'/api/samples/'+encodeURIComponent(comparison.file)" :alt="'Cell '+comparison.id+' 的明场原图'" @error="pairUnavailable=true"/>
+          <img v-if="!pairUnavailable" :src="'/api/samples/'+encodeURIComponent(comparison.file)" :alt="'Cell '+comparison.id+' 的明场原图'"
+               :class="{pixelated:sharpPixels}" :style="pairedImageStyle" @error="pairUnavailable=true"/>
           <p v-else class="inline-empty" role="status">明场图加载失败</p>
         </div>
         <p class="signal-frame-caption">明场原图 · Ch3</p>
       </div>
       </div>
+      <div v-if="large" class="canvas-zoom-strip">
+        <div class="canvas-zoom" role="group" aria-label="原图视野">
+          <button type="button" aria-label="缩小原图" title="缩小原图" :disabled="zoom<=1" @click="adjustZoom(1/1.25)"><Minus :size="15"/></button>
+          <button type="button" aria-label="重置原图视野" :aria-description="'当前缩放 '+zoomPercent" title="重置原图视野" @click="resetView">{{zoomPercent}}</button>
+          <button type="button" aria-label="放大原图" title="放大原图" :disabled="zoom>=4" @click="adjustZoom(1.25)"><Plus :size="15"/></button>
+        </div>
+        <span>{{pairOpen&&comparison?'从荧光图拖动可同步平移':'滚轮缩放 · 放大后可拖动'}}</span>
+      </div>
       <div class="evidence-meta"><strong>{{active.name}}</strong><span v-if="active.result">{{size.width}} × {{size.height}} px</span></div>
-      <p v-if="pairOpen&&comparison" class="muted">配对案例 · Cell {{comparison.id}}。荧光图的缩放和显示增强可独立调节。</p>
+      <p v-if="pairOpen&&comparison" class="muted">配对案例 · Cell {{comparison.id}}</p>
       <p v-if="active.reference" class="reference-label">官方参考标签 <b>{{active.reference}}</b></p>
       </div>
       <div class="evidence-settings">
@@ -326,13 +348,13 @@ function exportOverlay() {
         <small>轮廓标记荧光信号范围，A/B 和间距按分割轮廓计算。</small>
       </div>
       <div class="evidence-display-controls">
-        <label class="compact-slider"><ZoomIn :size="13"/>缩放 <input v-model.number="zoom" type="range" min="1" max="4" step=".1" aria-label="原图缩放"/></label>
-        <button v-if="zoom>1" type="button" class="quiet" @click="resetView">重置视野</button>
+        <label class="compact-slider canvas-zoom-slider"><ZoomIn :size="13"/>缩放 <input v-model.number="zoom" type="range" min="1" max="4" step=".1" aria-label="原图缩放"/></label>
+        <button v-if="zoom>1" type="button" class="quiet canvas-zoom-slider" @click="resetView">重置视野</button>
         <label v-if="!isFluorescence" class="compact-slider">显示对比度<input v-model.number="contrast" type="range" min=".6" max="2.5" step=".1" aria-label="原图显示对比度"/></label>
         <label class="checkbox-label"><input v-model="sharpPixels" type="checkbox"/>像素锐利显示</label>
-        <label class="checkbox-label"><input v-model="showMask" type="checkbox"/>显示分割遮罩与轮廓</label>
+        <label class="checkbox-label" :class="{'signal-overlay-option':fluorescenceDetail}"><input v-model="showMask" type="checkbox"/>显示分割遮罩与轮廓</label>
       </div>
-      <small>滚轮缩放，放大后可拖动。显示设置仅用于查看。</small>
+      <small class="canvas-display-hint"><span>滚轮缩放，放大后可拖动。</span>显示设置仅用于查看。</small>
       <details v-if="isFluorescence">
         <summary>荧光图像显示设置</summary>
         <label class="compact-slider">亮度 <b>{{brightness.toFixed(1)}}</b><input v-model.number="brightness" type="range" min=".5" max="3" step=".1" aria-label="荧光图亮度"/></label>

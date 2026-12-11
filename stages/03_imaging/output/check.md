@@ -21,3 +21,8 @@ pass
 
 - `npm --prefix frontend run build` 通过。设置 `$env:CELLCYCLE_TEST_URL='http://127.0.0.1:5174'` 后执行 `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts`，15 项全部通过。验证荧光默认视图、双区域连线、纯原图切换、配对原图、阶段示意、手动修正、结果导出、移动端预测与通道隔离。
 - 1366 × 768 桌面与 390 × 844 手机截图经实际检查。Cell 32898 与 Cell 4497 均预测末期，实测画面的形心间距分别为 18.8 px 和 19.2 px，轮廓面积比例分别为 91.3% 和 95.2%。Cell 32898 的明场对照链接加载了同 ID 的 Ch3 原图。
+
+## 桌面视图切换与配对对照回归
+
+- `npm --prefix frontend run build` 通过。使用 `$env:CELLCYCLE_TEST_URL='http://127.0.0.1:5174'` 运行 `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts`，15 项通过。
+- 实际查看 1100、1440 和 1920 px 桌面截图。通过按钮放大和在荧光图中拖动，配对两图的视野同步更新。从 2D 的审核区返回后，焦点回到原图，已放大的视野、青色伪彩与明场对照保持。明场证据的缩放、平移和手绘轮廓流程也通过检查。
