@@ -25,16 +25,8 @@
 
 .model-refresh{font-size:11px;margin-top:8px;justify-content:flex-start;padding:4px 0;color:var(--accent)}
 
-.fluorescence-page{flex:1;min-height:0;display:flex;padding:56px 32px;background:var(--app)}
-.fluorescence-content{width:min(540px,100%);margin:auto;text-align:center}
-.fluorescence-symbol{color:var(--accent);margin:0 auto 26px;display:block}
-.fluorescence-content h1{font-size:32px;font-weight:600;line-height:1.4;letter-spacing:-.5px}
 .development-state{display:inline-flex;align-items:center;gap:8px;margin-top:20px;padding:8px 13px;background:#2e281d;border:1px solid #76603d;border-radius:4px;color:#edcc93;font-size:13px}
-.fluorescence-description{font-size:15px;line-height:1.9;margin-top:28px;color:#d2dfea}
-.fluorescence-note{font-size:13px;line-height:1.9;margin-top:14px;color:var(--secondary)}
-.fluorescence-return{display:inline-flex;align-items:center;justify-content:center;gap:9px;margin-top:32px;min-height:42px;padding:9px 18px;border:1px solid #36766e;border-radius:4px;background:#17332f;color:#a4eddf;transition:background .15s}
-.fluorescence-return:hover{background:#23473f}.topbar nav .nav-development{color:#edcc93;font-size:11px}
-@media(max-width:760px){.fluorescence-page{padding:32px 24px}.fluorescence-content h1{font-size:28px}.fluorescence-description{font-size:14px}.fluorescence-note{font-size:12px}}
+.topbar nav .nav-development{color:#edcc93;font-size:11px}
 
 .curation-count{display:inline-block;margin-right:14px;color:var(--secondary)}
 

@@ -10,7 +10,7 @@
 - **细胞示意**：预测后默认显示对应阶段。其他阶段明确标为“其他阶段示意预览”，切换时保留原预测，可一键返回。支持三维/二维、结构图层、拟真/模拟荧光、旋转缩放、视角预设、聚焦、标注，以及 PNG / 可编辑 SVG 导出。
 - **分析与评估**：最多 50 张批量处理、取消重试、审核队列、双样本比较、CSV / 完整 ZIP、模型对照和逐阶段精确率/召回率/F1。
 - **模型训练（开发中）**：选择查看当前组合模型、随机森林对照及规划模型的数据说明、真实指标、参数和权重；本阶段没有启动训练、上传训练数据或切换部署的操作。
-- **荧光识别（开发中）**：独立入口，点击显示开发状态及返回明场链接；尚无荧光模型或上传能力。
+- **荧光识别**：支持 BBBC048 Ch4 同类型的 66 × 66 px、8 位灰度单细胞裁剪图，展示荧光前景轮廓、七阶段预测、参考样本和对应结构示意。独立模型的训练和留出集评价见[荧光识别说明](docs/fluorescence-development.md)。
 - **项目保存**：IndexedDB 自动保存、项目 JSON 导入导出、原图 SHA-256 与测量历史。旧版结果不会被静默覆盖，可使用当前模型重新分析。
 
 独立 Cell Atlas 页面已取消；旧 `#atlas` / `#/atlas` 链接兼容跳转到识别工作台。
@@ -111,7 +111,7 @@ npm --prefix frontend exec -- playwright test --config frontend/playwright.confi
 
 本轮新增的[模型训练资料页](docs/model-training-validation.md)为只读开发状态，外部数据的[第二轮核查](docs/external-brightfield-recheck.md)没有接纳新增细胞，保持已训练模型。
 
-当前补样和评价见[明场稀有阶段补充](docs/rare-data-supplement.md)，新增入口见[荧光开发页面](docs/fluorescence-development.md)。原v0.3交付见[历史记录](docs/v3-validation.md)。先前文档保留为历史记录，不描述当前界面。
+当前明场补样和评价见[明场稀有阶段补充](docs/rare-data-supplement.md)，荧光单图流程见[荧光识别说明](docs/fluorescence-development.md)。原v0.3交付见[历史记录](docs/v3-validation.md)。先前文档保留为历史记录，不描述当前界面。
 
 [AGENTS.md](AGENTS.md) 与 [CONTEXT.md](CONTEXT.md) 导航开发工作区。frontend / backend / training 保存产品源码，stages 保存阶段检查和交接，_shared 保存原始约束。
 

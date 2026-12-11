@@ -11,7 +11,7 @@ status: verified
 
 实际目录包含七阶段文件夹、img.lst、每细胞 Ch3/Ch4/Ch6 的 66×66 灰度 JPEG 和 merged 图像。img.lst 与官方 [Ground_truth.lst](https://data.broadinstitute.org/bbbc/BBBC048/Ground_truth.lst) 的列结构为图像序号、标签、相对图像路径。准备脚本只提取 Ch3 图像，并以路径中的细胞 ID 为唯一标识，拒绝跨类别重复 ID。
 
-通道检查：同一细胞 10003 的 Ch3 显示灰色背景上的明场轮廓和胞内纹理，Ch4 显示黑背景亮核，Ch6 为散射通道；本地检查拼图位于 data/inspection/channels.png（不随代码分发）。本版本只使用 Ch3，不使用 Ch4、Ch6 或 merged。此前研究的 ImageStream 流程亦明确使用 Channel 3 作为明场，参见 [Filby 等，2011](https://onlinelibrary.wiley.com/doi/full/10.1002/cyto.a.21091)。[Eulenberg 等，2017](https://doi.org/10.1038/s41467-017-00623-3) 使用明场与暗场模型，并说明荧光标注来源及可能的通道串色；本项目不是其深度学习模型的复现。
+通道检查：同一细胞 10003 的 Ch3 显示灰色背景上的明场轮廓和胞内纹理，Ch4 显示黑背景亮核，Ch6 为散射通道；本地检查拼图位于 data/inspection/channels.png（不随代码分发）。明场模型使用 Ch3，[荧光模型](fluorescence-development.md)独立使用 Ch4。此前研究的 ImageStream 流程亦明确使用 Channel 3 作为明场，参见 [Filby 等，2011](https://onlinelibrary.wiley.com/doi/full/10.1002/cyto.a.21091)。[Eulenberg 等，2017](https://doi.org/10.1038/s41467-017-00623-3) 使用明场与暗场模型，并说明荧光标注来源及可能的通道串色；本项目不是其深度学习模型的复现。
 
 真实类别数量来自 manifest：G1 14,333；S 8,616；G2 8,601；Prophase 606；Metaphase 68；Anaphase 15；Telophase 27。
 没有可靠批次字段，采用细胞 ID 分层 70/15/15 划分；仅在训练池内下采样主要间期类别，验证和测试保留原始分布。分割失败单独记录，评价仅适用于成功测量的图像，不能解释为全部输入图像上的成功率。

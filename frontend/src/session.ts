@@ -7,7 +7,7 @@ export interface CellRecord {id:string;name:string;image:string;result:Result|nu
 export const session=reactive({version:2,name:'未命名项目',samples:[] as CellRecord[],activeId:'',batchIds:[] as string[],settings:{} as Record<string,unknown>,updated:''});
 export const active=computed(()=>session.samples.find(s=>s.id===session.activeId));
 export const saveStatus=ref('正在恢复项目…'),storageError=ref(''),batchBusy=ref(false),batchProgress=ref(0),batchNotice=ref('');
-export const health=ref<{model_ready:boolean;model_version:string|null}|null>(null),metrics=ref<any>(null),examples=ref<{id:string;file:string;reference_stage:Stage;source:string}[]>([]);
+export const health=ref<{model_ready:boolean;model_version:string|null;fluorescence_ready?:boolean;fluorescence_version?:string|null}|null>(null),metrics=ref<any>(null),examples=ref<{id:string;file:string;reference_stage:Stage;source:string}[]>([]);
 let ready=false,saveTimer:ReturnType<typeof setTimeout>,controller:AbortController|null=null;
 function database(){return new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open('cellcyclelab',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function storage(write=false){const db=await database();return new Promise<any>((resolve,reject)=>{const tx=db.transaction('projects',write?'readwrite':'readonly');let result:any;const req=write?tx.objectStore('projects').put(JSON.parse(JSON.stringify(session)),'current'):tx.objectStore('projects').get('current');req.onsuccess=()=>result=req.result;tx.oncomplete=()=>{db.close();resolve(result);};tx.onerror=()=>{db.close();reject(tx.error);};});}

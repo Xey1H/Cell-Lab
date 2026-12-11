@@ -58,11 +58,46 @@ test('canvas controls offer clear camera views, render modes and reversible pres
 });
 
 
-test('fluorescence entrance shows development status and returns to brightfield without losing work',async({page})=>{
- await page.goto('/?sample=34551');await expect(page.locator('.prob-value')).toBeVisible();const prediction=await page.locator('.prediction-title').innerText();
- await page.getByRole('link',{name:/荧光识别/}).click();await expect(page).toHaveURL(/#\/fluorescence$/);await expect(page.getByRole('heading',{name:'荧光识别',exact:true})).toBeVisible();await expect(page.locator('.development-state')).toContainText('正在开发中');await expect(page.locator('.service')).toContainText('荧光模型 · 开发中');await expect(page.locator('.fluorescence-page input[type=file]')).toHaveCount(0);await expect(page.locator('.fluorescence-page .prob-value')).toHaveCount(0);
- await page.getByRole('link',{name:'前往明场细胞识别',exact:true}).click();await expect(page.locator('.prediction-title')).toHaveText(prediction,{useInnerText:true});await page.goBack();await expect(page.locator('.development-state')).toBeVisible();await page.reload();await expect(page.locator('.development-state')).toBeVisible();
- await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.getByRole('link',{name:'前往明场细胞识别',exact:true})).toBeVisible();
+test('fluorescence predicts held-out examples and uploads independently of the brightfield project', async ({ page, request }) => {
+  await page.goto('/?sample=34551');
+  await expect(page.locator('.prob-value')).toBeVisible();
+  const brightfieldStage = await page.locator('.prediction-title').textContent();
+  await page.getByRole('link', { name: /荧光识别/ }).click();
+  await expect(page.locator('.service')).toContainText('荧光模型已加载');
+  await expect(page.getByRole('heading', { name: '荧光识别', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '分析示例' })).toBeEnabled();
+  const telophase = await page.getByRole('option', { name: /末期/ }).getAttribute('value');
+  await page.getByLabel('BBBC048 测试集示例').selectOption(telophase!);
+  const predictionResponse = page.waitForResponse(response => response.url().endsWith('/api/fluorescence/predict'));
+  await page.getByRole('button', { name: '分析示例' }).click();
+  const result = await (await predictionResponse).json();
+  expect(result.model_version).toBe('fl-1.0.0');
+  expect(Object.values(result.prediction.probabilities).reduce((a: number, b) => a + Number(b), 0)).toBeCloseTo(1);
+  await expect(page.locator('.fl-reference')).toContainText('Telophase');
+  await expect(page.getByRole('list', { name: '七阶段模型概率' }).locator('li')).toHaveCount(7);
+  await expect(page.locator('.fl-schematic svg')).toBeVisible();
+  await expect(page.locator('.fl-image polygon').first()).toBeVisible();
+  await page.getByRole('checkbox', { name: '显示轮廓' }).uncheck();
+  await expect(page.locator('.fl-image polygon')).toHaveCount(0);
+
+  await page.getByLabel('荧光图像文件').setInputFiles(sample);
+  await expect(page.getByRole('alert')).toContainText('通道不符');
+  await expect(page.locator('.fl-prediction-stage')).toHaveCount(0);
+  const valid = await request.get('/api/fluorescence/samples/' + result.sample_id);
+  await page.getByLabel('荧光图像文件').setInputFiles({
+    name: 'upload.jpg', mimeType: 'image/jpeg', buffer: await valid.body(),
+  });
+  await expect(page.locator('.fl-image-caption')).toContainText('upload.jpg');
+  await expect(page.locator('.fl-reference')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.querySelector('.fluorescence-workbench')!.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.getByRole('link', { name: /细胞识别/ }).click();
+  await expect(page.locator('.prediction-title')).toHaveText(brightfieldStage!);
+  await page.goBack();
+  await expect(page.locator('.fl-image-caption')).toContainText('upload.jpg');
+  await page.reload();
+  await expect(page.getByRole('button', { name: '分析示例' })).toBeEnabled();
 });
 
 
