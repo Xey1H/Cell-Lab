@@ -14,3 +14,15 @@ pass
 ## 2026-12-11 网页访问恢复
 
 确认8011后端正常、5173前端未启动。以隐藏后台进程启动Vite并固定5173端口。网页GET /返回HTTP 200，经前端代理的GET /api/health返回ok、model_ready=true、model_version=0.3.1。本次未改动产品源码或模型。
+
+## 2026-12-11 GitHub 首次发布检查
+
+pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https://github.com/Xey1H/Cell-Lab)，main 首次提交 a54e7f8 的本地与远端SHA一致，GitHub API可读取README。
+
+- `npm --prefix frontend run build`：通过；保留现有大包警告。
+- `.venv/Scripts/python.exe -m pytest backend/test_core.py -q`：10项通过，7条现有依赖弃用警告。
+- `.venv/Scripts/python.exe -I _tools/links.py`：59文件、145个链接/输入、0断链。
+- 发布清单检查：220文件，无常见密钥格式命中，无超过50 MB的文件；原始数据、模型二进制和本地依赖按规则排除。
+- 冻结产物校验：暂存区5个生产JSON的SHA-256与 `docs/artifact-integrity.json` 一致，.gitattributes 保留其字节。
+
+本轮仅完成源码发布；不包含模型二进制分发、网站托管或新训练，重建步骤见README。
