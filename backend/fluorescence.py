@@ -8,7 +8,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 from scipy.ndimage import binary_fill_holes, gaussian_filter
 from skimage.filters import threshold_otsu
 from skimage.measure import find_contours, label, regionprops
@@ -50,6 +50,43 @@ def decode(raw: bytes) -> np.ndarray:
         raise ImageFailure("INVALID_IMAGE", "无法读取荧光图像，请检查文件格式") from exc
 
 
+def foreground(smooth: np.ndarray, cutoff: float):
+    regions = sorted(regionprops(label(smooth > cutoff)), key=lambda region: region.area, reverse=True)
+    significant = [region for region in regions if region.area >= 12]
+    if not significant:
+        raise ImageFailure("FL_SEGMENTATION", "没有找到可分析的荧光前景")
+    retained = [region for region in significant[:2] if region.area >= significant[0].area * .14]
+    mask = np.zeros_like(smooth, dtype=bool)
+    for region in retained:
+        mask[tuple(region.coords.T)] = True
+    return binary_fill_holes(mask), retained, significant
+
+
+def contour_evidence(image: np.ndarray, mask: np.ndarray, regions: int):
+    return {
+        "contours": [[[round(float(x - 1), 2), round(float(y - 1), 2)] for y, x in outline]
+                     for outline in find_contours(np.pad(mask, 1), .5)],
+        "measurements": {"foreground_px2": int(mask.sum()), "regions": regions,
+                         "mean_gray": round(float(image[mask].mean() * 255), 2)},
+    }
+
+
+def manual_mask(contours):
+    if not isinstance(contours, list) or not 1 <= len(contours) <= 2:
+        raise ImageFailure("INVALID_CONTOUR", "请绘制一个或两个荧光区域")
+    canvas = Image.new("L", SIZE)
+    draw = ImageDraw.Draw(canvas)
+    for polygon in contours:
+        if not isinstance(polygon, list) or not 3 <= len(polygon) <= 1000:
+            raise ImageFailure("INVALID_CONTOUR", "每个轮廓需有至少三个顶点")
+        if any(not isinstance(point, list) or len(point) != 2 or
+               not all(type(coord) in {int, float} and 0 <= coord < limit
+                       for coord, limit in zip(point, SIZE)) for point in polygon):
+            raise ImageFailure("INVALID_CONTOUR", "轮廓顶点必须在原图范围内")
+        draw.polygon([tuple(point) for point in polygon], fill=255)
+    return np.asarray(canvas) > 0
+
+
 def extract(raw: bytes, *, preview: bool = False) -> dict:
     image = decode(raw)
     smooth = gaussian_filter(image, .9)
@@ -63,16 +100,8 @@ def extract(raw: bytes, *, preview: bool = False) -> dict:
         raise ImageFailure("FL_SIGNAL", "背景过亮、信号太弱或通道不符，请检查是否为暗背景单通道荧光图")
 
     cutoff = max(float(threshold_otsu(smooth)) * .65, background + peak * .19)
-    regions = sorted(regionprops(label(smooth > cutoff)), key=lambda region: region.area, reverse=True)
-    significant = [region for region in regions if region.area >= 12]
-    if not significant:
-        raise ImageFailure("FL_SEGMENTATION", "没有找到可分析的荧光前景")
     # Retain separate lobes of a dividing cell and ignore isolated small speckles.
-    retained = [region for region in significant[:2] if region.area >= significant[0].area * .14]
-    mask = np.zeros(SIZE, dtype=bool)
-    for region in retained:
-        mask[tuple(region.coords.T)] = True
-    mask = binary_fill_holes(mask)
+    mask, retained, significant = foreground(smooth, cutoff)
     if not 20 <= mask.sum() <= 1600:
         raise ImageFailure("FL_SEGMENTATION", "荧光前景大小超出可分析范围")
 
@@ -111,13 +140,10 @@ def extract(raw: bytes, *, preview: bool = False) -> dict:
     if preview:
         stream = io.BytesIO()
         Image.fromarray(np.rint(image * 255).astype(np.uint8)).save(stream, format="PNG")
-        outlines = find_contours(np.pad(mask, 1), .5)
         result.update(
             preview_png="data:image/png;base64," + base64.b64encode(stream.getvalue()).decode(),
-            contours=[[[round(float(x - 1), 2), round(float(y - 1), 2)] for y, x in outline]
-                      for outline in outlines],
-            measurements={"foreground_px2": int(shape.area), "regions": len(retained),
-                          "mean_gray": round(float(image[mask].mean() * 255), 2)},
+            segmentation={"threshold": float(cutoff), "polarity": "bright", "method": "荧光自动分割", "modified": False},
+            **contour_evidence(image, mask, len(retained)),
         )
     return result
 
@@ -139,9 +165,31 @@ class FluorescencePredictor:
     def report(self):
         return json.loads(self.report_path.read_text(encoding="utf-8")) if self.report_path.is_file() else None
 
-    def predict(self, raw: bytes, name: str) -> dict:
+    def predict(self, raw: bytes, name: str, threshold_override=None, manual_contours=None) -> dict:
         measured = extract(raw, preview=True)
         vector = measured.pop("vector")
+        if threshold_override is not None and not 0 < threshold_override < 1:
+            raise ImageFailure("INVALID_THRESHOLD", "阈值必须在 0 与 1 之间")
+        if manual_contours is not None or threshold_override is not None:
+            # Corrections change measurements only. The classifier was trained on automatic masks.
+            image = decode(raw)
+            if manual_contours is not None:
+                mask = manual_mask(manual_contours)
+                region_count = int(label(mask).max())
+                method = "manual polygon"
+            else:
+                mask, retained, _ = foreground(gaussian_filter(image, .9), threshold_override)
+                region_count = len(retained)
+                method = "manual threshold"
+            if not 20 <= mask.sum() <= 1600:
+                raise ImageFailure("FL_SEGMENTATION", "修正后的荧光前景大小超出可分析范围")
+            measured.update(contour_evidence(image, mask, region_count))
+            measured["segmentation"].update(method=method, modified=True)
+            if threshold_override is not None:
+                measured["segmentation"]["threshold"] = threshold_override
+            if manual_contours is not None:
+                measured["segmentation"]["input_contours"] = manual_contours
+            measured["warnings"].append("轮廓和测量已人工修正，预测仍基于自动分割。")
         prediction = None
         if self.bundle:
             probabilities = temperature_probabilities(

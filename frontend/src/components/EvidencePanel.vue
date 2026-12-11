@@ -1,22 +1,315 @@
 <script setup lang="ts">
-import {ref,watch} from 'vue';import {ScanLine,PenLine,Undo2,Download,ZoomIn,RefreshCw} from 'lucide-vue-next';
-import {active,analyzeRecord} from '../session';import {download,textFile} from '../services';
-const emit=defineEmits<{updated:[]}>();const zoom=ref(1),contrast=ref(1),showMask=ref(true),drawing=ref(false),points=ref<number[][]>([]),busy=ref(false),error=ref(''),manualThreshold=ref(false),threshold=ref(.5),polarity=ref('auto'),svg=ref<SVGSVGElement>();
-watch(()=>active.value?.id,()=>{points.value=[];drawing.value=false;error.value='';zoom.value=1;contrast.value=1;manualThreshold.value=false;});
-function point(e:PointerEvent){if(!drawing.value||!svg.value)return;const p=svg.value.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.value.getScreenCTM()!.inverse());const size=active.value?.result?.image_size;if(!size)return;points.value.push([Math.max(0,Math.min(size.width-1,q.x)),Math.max(0,Math.min(size.height-1,q.y))]);}
-async function process(manual=false,reset=false){const item=active.value;if(!item)return;busy.value=true;error.value='';try{if(manual&&points.value.length<3)throw new Error('请先在图像内点选至少三个轮廓顶点');await analyzeRecord(item,reset?undefined:{threshold:manualThreshold.value?threshold.value:undefined,polarity:polarity.value,contour:manual?points.value:undefined});if(item.error)throw new Error(item.error);points.value=[];drawing.value=false;emit('updated');}catch(e){error.value=(e as Error).message;}finally{busy.value=false;}}
-async function exportOverlay(){if(!active.value)return;const item=active.value;const w=item.result?.image_size.width||66,h=item.result?.image_size.height||66;const contour=item.result?.contour.map(p=>p.join(',')).join(' ')||'';const safe=(item.result?.preview_png||item.image).replaceAll('&','&amp;').replaceAll('"','&quot;');const source=`<svg xmlns="http://www.w3.org/2000/svg" width="${w*8}" height="${h*8}" viewBox="0 0 ${w} ${h}"><image href="${safe}" width="${w}" height="${h}"/><polygon points="${contour}" fill="none" stroke="#45d6c5" stroke-width="0.5"/></svg>`;textFile(source,'CellCycleLab-measured-image-and-contour.svg','image/svg+xml');}
+import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
+import { Download, PenLine, RefreshCw, ScanLine, Undo2, ZoomIn } from 'lucide-vue-next';
+import { analyzeRecord, projectBusy, recordModality, type CellRecord } from '../session';
+import { imageContourSvg, textFile } from '../services';
+import { useImageView } from '../imageView';
+import { notify } from '../feedback';
+import { resultContours } from '../imaging';
+
+const props = defineProps<{record?: CellRecord; large?: boolean; startDrawing?: boolean}>();
+const emit = defineEmits<{updated: []; edit: []}>();
+const active = computed(() => props.record);
+const isFluorescence = computed(() => !!active.value && recordModality(active.value) === 'fluorescence');
+type Point = [number, number];
+const svg = ref<SVGSVGElement>();
+const size = computed(() => active.value?.result?.image_size ?? { width: 66, height: 66 });
+const source = computed(() => active.value?.result?.preview_png || active.value?.image || '');
+const { zoom, viewBox, point, wheel, panFrom, reset: resetView } = useImageView(svg, size);
+const contrast = ref(1), showMask = ref(true), sharpPixels = ref(true);
+const brightness = ref(1), gamma = ref(1), lut = ref('gray');
+const lutId = useId() + '-signal';
+const colorMatrix = computed(() =>
+  (lut.value === 'green' ? [.21,1,.38] : lut.value === 'cyan' ? [.16,.95,1] : [1,1,1])
+    .map(channel => `${.2126*channel} ${.7152*channel} ${.0722*channel} 0 0`).join(' ') + ' 0 0 0 1 0',
+);
+const drawing = ref(false), closed = ref(false), points = ref<Point[]>([]), ghost = ref<Point | null>(null);
+const completedContours = ref<Point[][]>([]);
+const canApply = computed(() => points.value.length >= 3 || (points.value.length === 0 && completedContours.value.length > 0));
+const measuredContours = computed(() => resultContours(active.value?.result));
+const busy = ref(false), error = ref(''), correctionsOpen = ref(false);
+const manualThreshold = ref(false), threshold = ref(.5), polarity = ref('auto');
+const thresholdOverlay = ref('');
+const pixels = shallowRef<{ values: Uint8Array; width: number; height: number; dark: boolean }>();
+let thresholdFrame = 0;
+let gesture: {
+  id: number; startX: number; startY: number; moved: boolean;
+  pan: ((event: PointerEvent) => void) | null; vertex: number | null;
+} | null = null;
+
+function clearDrawing() {
+  drawing.value = false;
+  closed.value = false;
+  points.value = [];
+  completedContours.value = [];
+  ghost.value = null;
+}
+
+watch(() => active.value?.id, () => {
+  resetView();
+  clearDrawing();
+  error.value = '';
+  contrast.value = 1;
+  brightness.value = 1;
+  gamma.value = 1;
+  lut.value = 'gray';
+  manualThreshold.value = false;
+  threshold.value = active.value?.result?.segmentation?.threshold ?? .5;
+  polarity.value = isFluorescence.value ? 'bright' : 'auto';
+}, { immediate: true });
+
+function startDrawing() {
+  if (!active.value?.result || busy.value) return;
+  if (!props.large) { emit('edit'); return; }
+  correctionsOpen.value = true;
+  drawing.value = true;
+  manualThreshold.value = false;
+}
+
+watch(() => props.startDrawing, shouldDraw => { if (shouldDraw) startDrawing(); }, { immediate: true });
+
+function imagePoint(event: PointerEvent): Point | null {
+  const mapped = point(event);
+  if (!mapped) return null;
+  return [Math.max(0, Math.min(size.value.width - 1, mapped.x)), Math.max(0, Math.min(size.value.height - 1, mapped.y))];
+}
+
+function pointerDown(event: PointerEvent) {
+  if (event.button !== 0 && event.button !== 2 || busy.value || gesture) return;
+  const panning = event.button === 2 || event.shiftKey || !drawing.value;
+  if (panning && zoom.value === 1) return;
+  const target = (event.target as Element).closest('[data-vertex]');
+  gesture = {
+    id: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false,
+    pan: panning ? panFrom(event) : null,
+    vertex: !panning && target ? Number(target.getAttribute('data-vertex')) : null,
+  };
+  svg.value?.setPointerCapture(event.pointerId);
+}
+
+function pointerMove(event: PointerEvent) {
+  const next = imagePoint(event);
+  if (drawing.value && !closed.value) ghost.value = next;
+  if (!gesture || gesture.id !== event.pointerId) return;
+  if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 2) gesture.moved = true;
+  if (gesture.pan) gesture.pan(event);
+  else if (gesture.moved && gesture.vertex !== null && next) points.value[gesture.vertex] = next;
+}
+
+function pointerUp(event: PointerEvent) {
+  if (!gesture || event.pointerId !== gesture.id) return;
+  const completed = gesture;
+  gesture = null;
+  if (completed.pan || completed.moved || !drawing.value || closed.value) return;
+  if (completed.vertex === 0 && points.value.length >= 3) {
+    closeContour();
+  } else if (completed.vertex === null && points.value.length < 1000) {
+    const next = imagePoint(event);
+    if (!next) return;
+    const last = points.value.at(-1);
+    if (!last || Math.hypot(last[0] - next[0], last[1] - next[1]) > .15) points.value.push(next);
+  }
+}
+
+function closeContour() {
+  if (!drawing.value || points.value.length < 3) return;
+  closed.value = true;
+  ghost.value = null;
+}
+
+function secondContour() {
+  if (!closed.value || completedContours.value.length) return;
+  completedContours.value.push(points.value);
+  points.value = [];
+  closed.value = false;
+}
+
+const svgPoints = (vertices: number[][]) => vertices.map(p => p.join(',')).join(' ');
+const polygon = computed(() => svgPoints(points.value));
+const rubberBand = computed(() => {
+  const last = points.value.at(-1);
+  return ghost.value && last ? [last, ghost.value].map(p => p.join(',')).join(' ') : '';
+});
+const handleRadius = computed(() => Math.max(size.value.width, size.value.height) / (115 * zoom.value));
+
+watch([source, manualThreshold], async ([url, enabled], _, cleanup) => {
+  let current = true;
+  cleanup(() => { current = false; });
+  pixels.value = undefined;
+  thresholdOverlay.value = '';
+  if (!url || !enabled) return;
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (!current) return;
+    const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0, width, height);
+    const rgba = context.getImageData(0, 0, width, height).data;
+    const values = new Uint8Array(width * height);
+    let centerSum = 0, centerCount = 0, edgeSum = 0, edgeCount = 0;
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i] = Math.round(.299 * rgba[i*4] + .587 * rgba[i*4+1] + .114 * rgba[i*4+2]);
+      const x = i % width / width, y = Math.floor(i / width) / height;
+      if (x > .35 && x < .65 && y > .35 && y < .65) { centerSum += value; centerCount++; }
+      else if (x < .12 || x > .88 || y < .12 || y > .88) { edgeSum += value; edgeCount++; }
+    }
+    pixels.value = { values, width, height, dark: centerSum / centerCount < edgeSum / edgeCount };
+  } catch {
+    if (current) thresholdOverlay.value = '';
+  }
+});
+
+const overlayCanvas = document.createElement('canvas');
+watch([pixels, threshold, polarity], () => {
+  cancelAnimationFrame(thresholdFrame);
+  thresholdFrame = requestAnimationFrame(() => {
+    const preview = pixels.value;
+    if (!preview) return;
+    const { width, height, values } = preview;
+    overlayCanvas.width = width;
+    overlayCanvas.height = height;
+    const context = overlayCanvas.getContext('2d')!;
+    const rgba = context.createImageData(width, height);
+    const dark = !isFluorescence.value && (polarity.value === 'auto' ? preview.dark : polarity.value === 'dark');
+    const cutoff = threshold.value * 255;
+    for (let i = 0; i < values.length; i++) {
+      if (dark ? values[i] >= cutoff : values[i] <= cutoff) continue;
+      rgba.data.set([230, 184, 106, 102], i * 4);
+    }
+    context.putImageData(rgba, 0, 0);
+    thresholdOverlay.value = overlayCanvas.toDataURL('image/png');
+  });
+});
+onBeforeUnmount(() => cancelAnimationFrame(thresholdFrame));
+
+async function process(manual = false, reset = false) {
+  const item = active.value;
+  if (!item || busy.value || projectBusy.value || (manual && !canApply.value)) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    await analyzeRecord(item, reset ? undefined : {
+      threshold: !manual && manualThreshold.value ? threshold.value : undefined,
+      polarity: polarity.value,
+      contour: manual && !isFluorescence.value ? points.value.map(p => [...p]) : undefined,
+      contours: manual && isFluorescence.value ? [...completedContours.value, points.value].filter(polygon => polygon.length >= 3) : undefined,
+    });
+    if (item.error) throw new Error(item.error);
+    if (active.value?.id === item.id) {
+      clearDrawing();
+      manualThreshold.value = false;
+      threshold.value = item.result?.segmentation?.threshold ?? .5;
+      if (reset) polarity.value = isFluorescence.value ? 'bright' : 'auto';
+      emit('updated');
+    }
+    notify('已更新分割与测量。');
+  } catch (failure) {
+    if (active.value?.id === item.id) error.value = (failure as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+
+function exportOverlay() {
+  if (!active.value?.result) return;
+  const { width, height } = size.value;
+  textFile(imageContourSvg(source.value, width, height, measuredContours.value),
+    isFluorescence.value ? 'CellCycleLab-fluorescence-image-and-contours.svg' : 'CellCycleLab-measured-image-and-contour.svg',
+    'image/svg+xml');
+  notify('已导出原图与轮廓。');
+}
 </script>
-<template><section class="evidence-panel" aria-label="图像证据与分割审核">
- <div class="evidence-heading"><ScanLine :size="15"/><h2>图像证据</h2><span>Measured</span></div>
- <template v-if="active"><div class="evidence-image"><svg ref="svg" :viewBox="`0 0 ${active.result?.image_size.width||66} ${active.result?.image_size.height||66}`" :style="{transform:`scale(${zoom})`,cursor:drawing?'crosshair':'default'}" @pointerdown="point"><image :href="active.result?.preview_png||active.image" width="100%" height="100%" :style="{filter:`contrast(${contrast})`}"/><polygon v-if="showMask&&active.result" :points="active.result.contour.map(p=>p.join(',')).join(' ')" fill="#45d6c522" stroke="#45d6c5" stroke-width=".45"/><polyline v-if="points.length" :points="points.map(p=>p.join(',')).join(' ')" fill="#e6b86a22" stroke="#e6b86a" stroke-width=".5"/><circle v-for="(p,i) in points" :key="i" :cx="p[0]" :cy="p[1]" r=".6" fill="#e6b86a"/></svg></div>
- <div class="evidence-meta"><strong>{{active.name}}</strong><span v-if="active.result">{{active.result.image_size.width}} × {{active.result.image_size.height}} px</span></div>
- <p v-if="active.reference" class="reference-label">官方参考标签 <b>{{active.reference}}</b></p>
- <label class="compact-slider"><ZoomIn :size="13"/>缩放 <input v-model.number="zoom" type="range" min="1" max="4" step=".1" aria-label="原图缩放"/></label>
- <label class="compact-slider">显示对比度<input v-model.number="contrast" type="range" min=".6" max="2.5" step=".1" aria-label="原图显示对比度"/></label><small>对比度仅改变显示，不改变测量。</small>
- <label class="checkbox-label"><input v-model="showMask" type="checkbox"/>显示分割遮罩与轮廓</label>
- <details><summary>修正分割</summary><p class="muted">改变处理方式后需重新审核，原模型验证不覆盖手动分割。</p><label class="checkbox-label"><input v-model="manualThreshold" type="checkbox"/>手动阈值</label><input v-if="manualThreshold" v-model.number="threshold" type="range" min=".05" max=".95" step=".01" aria-label="分割阈值"/><label class="select-label">前景极性<select v-model="polarity"><option value="auto">自动判断</option><option value="dark">暗前景</option><option value="bright">亮前景</option></select></label><button class="secondary" :disabled="busy" @click="process()"><RefreshCw :size="13"/>重新分割</button><button class="quiet" @click="drawing=!drawing"><PenLine :size="13"/>{{drawing?'退出描绘':'点选轮廓顶点'}}</button><div v-if="drawing" class="polygon-tools"><span>{{points.length}} 个顶点</span><button aria-label="撤销轮廓顶点" @click="points.pop()"><Undo2 :size="14"/></button><button :disabled="busy||points.length<3" @click="process(true)">应用轮廓</button></div><button class="quiet" :disabled="busy" @click="process(false,true)">恢复自动处理</button></details>
- <label class="select-label">空间标定 · μm / px<input v-model.number="active.pixelSize" type="number" min="0.0001" max="1000" step=".01" placeholder="未标定" aria-label="空间标定"/></label><small>用户提供的标定，仅用于单位换算。</small>
- <button class="quiet" :disabled="!active.result" @click="exportOverlay"><Download :size="13"/>导出原图与轮廓</button><p v-if="active.error||error" class="quality-warning" role="alert">{{error||active.error}}</p><p v-if="busy" role="status">正在重新测量…</p>
- </template><div v-else class="inline-empty">选择或导入真实单细胞图像，在这里检查分割，再查看模型预测。</div>
-</section></template>
+
+<template>
+  <section class="evidence-panel" :class="{'evidence-editor':large}" aria-label="图像证据与分割审核">
+    <div class="evidence-heading"><ScanLine :size="15"/><h2>{{isFluorescence?'荧光图像证据':'图像证据'}}</h2><span>Measured</span></div>
+    <template v-if="active">
+      <div class="evidence-body">
+      <div class="evidence-preview">
+      <div class="evidence-image interactive-image" :class="{drawing, 'can-pan':zoom>1}">
+        <svg ref="svg" :viewBox="viewBox" aria-label="原图、分割与轮廓编辑区"
+             @wheel="wheel" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp"
+             @pointercancel="gesture=null" @lostpointercapture="gesture=null" @pointerleave="ghost=null"
+             @dblclick.prevent="closeContour" @contextmenu.prevent>
+          <defs v-if="isFluorescence">
+            <filter :id="lutId" color-interpolation-filters="sRGB">
+              <feComponentTransfer>
+                <feFuncR type="gamma" :amplitude="brightness" :exponent="1/gamma" offset="0"/>
+                <feFuncG type="gamma" :amplitude="brightness" :exponent="1/gamma" offset="0"/>
+                <feFuncB type="gamma" :amplitude="brightness" :exponent="1/gamma" offset="0"/>
+              </feComponentTransfer>
+              <feColorMatrix type="matrix" :values="colorMatrix"/>
+            </filter>
+          </defs>
+          <image :href="source" :width="size.width" :height="size.height"
+                 :class="{pixelated:sharpPixels}" :filter="isFluorescence?`url(#${lutId})`:undefined"
+                 :style="isFluorescence?undefined:{filter:`contrast(${contrast})`}" />
+          <image v-if="manualThreshold&&thresholdOverlay&&!drawing" :href="thresholdOverlay" :width="size.width" :height="size.height" class="pixelated" />
+          <g v-else-if="showMask&&active.result" class="measured-contours" fill="#45d6c522" stroke="#45d6c5">
+            <polygon v-for="(contour,index) in measuredContours" :key="index" :points="svgPoints(contour)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+          </g>
+          <polygon v-for="(contour,index) in completedContours" :key="index" :points="svgPoints(contour)" fill="#e6b86a25" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          <polygon v-if="closed" :points="polygon" fill="#e6b86a25" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          <template v-else>
+            <polyline v-if="points.length" :points="polygon" fill="none" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+            <polyline v-if="rubberBand" :points="rubberBand" fill="none" stroke="#e6b86a" stroke-width="1.2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+          </template>
+          <circle v-for="(p,i) in points" :key="i" :cx="p[0]" :cy="p[1]" :r="handleRadius*(i===0?1.3:1)"
+                  :data-vertex="i" fill="#e6b86a" stroke="#352819" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        </svg>
+      </div>
+      <div class="evidence-meta"><strong>{{active.name}}</strong><span v-if="active.result">{{size.width}} × {{size.height}} px</span></div>
+      <p v-if="active.reference" class="reference-label">官方参考标签 <b>{{active.reference}}</b></p>
+      </div>
+      <div class="evidence-settings">
+      <div class="evidence-display-controls">
+        <label class="compact-slider"><ZoomIn :size="13"/>缩放 <input v-model.number="zoom" type="range" min="1" max="4" step=".1" aria-label="原图缩放"/></label>
+        <button v-if="zoom>1" type="button" class="quiet" @click="resetView">重置视野</button>
+        <label v-if="!isFluorescence" class="compact-slider">显示对比度<input v-model.number="contrast" type="range" min=".6" max="2.5" step=".1" aria-label="原图显示对比度"/></label>
+        <label class="checkbox-label"><input v-model="sharpPixels" type="checkbox"/>像素锐利显示</label>
+        <label class="checkbox-label"><input v-model="showMask" type="checkbox"/>显示分割遮罩与轮廓</label>
+      </div>
+      <small>滚轮缩放，放大后可拖动。显示设置仅用于查看。</small>
+      <details v-if="isFluorescence">
+        <summary>荧光图像显示设置</summary>
+        <label class="compact-slider">亮度 <b>{{brightness.toFixed(1)}}</b><input v-model.number="brightness" type="range" min=".5" max="3" step=".1" aria-label="荧光图亮度"/></label>
+        <label class="compact-slider">伽马 <b>{{gamma.toFixed(1)}}</b><input v-model.number="gamma" type="range" min=".5" max="2.5" step=".1" aria-label="荧光图伽马"/></label>
+        <label class="select-label">伪彩<select v-model="lut" aria-label="荧光图伪彩"><option value="gray">灰度</option><option value="green">绿荧光</option><option value="cyan">青荧光</option></select></label>
+        <button class="quiet" @click="brightness=1;gamma=1;lut='gray'">重置显示增强</button>
+      </details>
+      <details :open="correctionsOpen" @toggle="correctionsOpen=($event.target as HTMLDetailsElement).open">
+        <summary>修正分割</summary>
+        <p v-if="isFluorescence" class="muted">修正仅更新荧光轮廓和测量。阶段预测使用自动分割。</p>
+        <label class="checkbox-label"><input v-model="manualThreshold" type="checkbox" :disabled="drawing||!active.result||projectBusy"/>手动阈值</label>
+        <template v-if="manualThreshold">
+          <label class="compact-slider">阈值 <b>{{threshold.toFixed(2)}}</b><input v-model.number="threshold" type="range" min=".05" max=".95" step=".01" aria-label="分割阈值"/></label>
+          <p class="threshold-hint">黄色为即时阈值预览。确认后由后端计算轮廓与测量。</p>
+        </template>
+        <label v-if="!isFluorescence" class="select-label">前景极性<select v-model="polarity"><option value="auto">自动判断</option><option value="dark">暗前景</option><option value="bright">亮前景</option></select></label>
+        <div class="segmentation-actions">
+          <button class="secondary" :disabled="projectBusy||drawing" @click="process()"><RefreshCw :size="13"/>重新分割</button>
+          <button class="quiet" :disabled="!active.result||projectBusy" @click="drawing?clearDrawing():startDrawing()"><PenLine :size="13"/>{{drawing?'退出描绘':'点选轮廓顶点'}}</button>
+        </div>
+        <div v-if="drawing" class="draw-controls">
+          <p>{{closed?'拖动顶点微调，再应用轮廓。':'点击添加顶点，点首点或双击闭合。Shift 拖动平移。'}}</p>
+          <div class="polygon-tools"><span>{{points.length}} 个顶点</span><button type="button" aria-label="撤销轮廓顶点" :disabled="!points.length||projectBusy" @click="closed=false;points.pop()"><Undo2 :size="14"/></button><button type="button" :disabled="closed||points.length<3" @click="closeContour">闭合</button><button v-if="isFluorescence&&!completedContours.length&&closed" type="button" @click="secondContour">添加第二区域</button><button :disabled="projectBusy||!canApply" @click="process(true)">应用轮廓</button></div>
+        </div>
+        <button class="quiet" :disabled="projectBusy" @click="process(false,true)">恢复自动处理</button>
+      </details>
+      <label class="select-label">空间标定 · μm / px<input v-model.number="active.pixelSize" type="number" min="0.0001" max="1000" step=".01" placeholder="未标定" aria-label="空间标定"/></label>
+      <button class="quiet" :disabled="!active.result" @click="exportOverlay"><Download :size="13"/>导出原图与轮廓</button>
+      <p v-if="active.error||error" class="quality-warning" role="alert">{{error||active.error}}</p>
+      <p v-if="busy" role="status">正在重新测量…</p>
+      </div>
+      </div>
+    </template>
+    <p v-else class="inline-empty">导入单细胞图像后可查看原图与分割。</p>
+  </section>
+</template>

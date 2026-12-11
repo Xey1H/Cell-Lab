@@ -1,0 +1,78 @@
+.toast-stack {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  width: min(420px, calc(100vw - 32px));
+  display: grid;
+  gap: 8px;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.toast {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  color: #b6ede1;
+  background: #172c2a;
+  border: 1px solid #3e6c60;
+  border-radius: 5px;
+  line-height: 1.5;
+  pointer-events: auto;
+  box-shadow: 0 4px 18px #0005;
+}
+
+.toast.warning { color: #f1d3a4; background: #342a1f; border-color: #84653e; }
+.toast.error { color: #ffcccc; background: #38232a; border-color: #92616d; }
+.toast > button { min-height: 32px; min-width: 32px; }
+
+.app-dialog {
+  width: min(420px, calc(100% - 32px));
+  margin: auto;
+  padding: 22px;
+  border: 1px solid #425260;
+  border-radius: 7px;
+  background: var(--panel);
+  color: #e4edf5;
+  box-shadow: 0 18px 55px #0007;
+}
+
+.app-dialog::backdrop { background: #050910b8; }
+.app-dialog h2 { font-size: 17px; }
+.app-dialog p { margin-top: 10px; line-height: 1.7; color: var(--secondary); overflow-wrap: anywhere; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dialog-actions button { min-height: 38px; padding-inline: 14px; }
+.danger-button { color: #ffdadf; border-color: #9d5864; background: #492933; }
+.danger-button:hover { background: #65363f; }
+
+.file-drop-overlay {
+  position: absolute;
+  inset: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 16px;
+  border: 2px dashed #62dace;
+  border-radius: 7px;
+  background: #163731eb;
+  color: #c5fff2;
+  text-align: center;
+  pointer-events: none;
+  z-index: 18;
+}
+
+.analysis-page { position: relative; }
+.interactive-image, .interactive-image svg { touch-action: pan-y; }
+.interactive-image.can-pan, .interactive-image.can-pan svg { cursor: grab; touch-action: none; }
+.interactive-image.can-pan:active, .interactive-image.can-pan svg:active { cursor: grabbing; }
+.interactive-image.drawing, .interactive-image.drawing svg { cursor: crosshair; touch-action: none; }
+.interactive-image [data-vertex] { cursor: move; }
+.pixelated { image-rendering: pixelated; }
+.cell-illustration [data-layer] { cursor: pointer; }
+.metric-warning { color: var(--warning); font-size: 11px; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .toast-stack { bottom: 78px; }
+}

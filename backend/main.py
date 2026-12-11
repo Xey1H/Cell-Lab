@@ -36,9 +36,15 @@ def health():
             'fluorescence_version':fluorescence.bundle['version'] if fluorescence.bundle else None}
 
 @app.post('/api/fluorescence/predict')
-async def predict_fluorescence(file: UploadFile = File(...)):
+async def predict_fluorescence(
+    file: UploadFile = File(...), threshold: float | None = Form(None), contours: str | None = Form(None),
+):
+    try:
+        manual = json.loads(contours) if contours is not None else None
+    except (TypeError, ValueError):
+        return error('INVALID_CONTOUR', '轮廓 JSON 格式无效', 422)
     raw = await read(file)
-    return await run_in_threadpool(fluorescence.predict, raw, Path(file.filename or 'upload').name)
+    return await run_in_threadpool(fluorescence.predict, raw, Path(file.filename or 'upload').name, threshold, manual)
 
 @app.get('/api/fluorescence/info')
 def fluorescence_info():
@@ -77,7 +83,8 @@ def samples():
     return json.loads(p.read_text()) if p.exists() else []
 @app.get('/api/model-catalog')
 def model_catalog():
-    try:return catalog(ROOT,predictor.bundle['metadata'] if predictor.bundle else None)
+    try:return catalog(ROOT,predictor.bundle['metadata'] if predictor.bundle else None,
+                       fluorescence.report(), fluorescence.bundle['version'] if fluorescence.bundle else None)
     except FileNotFoundError:return error('MODEL_NOT_READY','尚无真实模型资料',503)
 @app.get('/api/samples/{name}')
 def sample(name:str):

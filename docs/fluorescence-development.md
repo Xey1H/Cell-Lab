@@ -1,6 +1,12 @@
 # 荧光识别
 
-从主导航进入“荧光识别”，上传与 BBBC048 Ch4 同类型的单细胞暗背景裁剪图，或分析七个留出集示例。支持 66 × 66 px、8 位灰度、单帧 PNG、JPEG 和 TIFF。页面展示原图、可切换的荧光分割轮廓、前景面积、区域数量、平均像素灰度、七阶段概率和预测阶段示意。已知参考标签与模型预测分开显示。
+主导航中，“荧光识别”位于明场“细胞识别”的右侧。两个入口采用同一工作台。示范案例库提供 20 张 BBBC048 Ch4 留出图，覆盖七个阶段，与明场案例使用同一组 Cell ID。可按 ID 或中英文阶段搜索，点击缩略图直接分析。手机端可通过左上角按钮打开样本库。
+
+也可上传与 BBBC048 Ch4 同类型的单细胞暗背景裁剪图，支持 66 × 66 px、8 位灰度、单帧 PNG、JPEG 和 TIFF。页面展示原图、可切换的荧光分割轮廓、前景面积、区域数量、平均像素灰度、七阶段概率和预测阶段示意。已知参考标签与模型预测分开显示。
+
+上传后可在「3D 细胞示意」「2D 细胞插图」「原图与轮廓」间切换。示意图支持图层、标注、阶段预览、相机预设、PNG 和可编辑 SVG 导出。两通道共用浏览器项目，分别保留最近样本、人工审核和处理历史。审核队列按样本通道打开相应工作台。
+
+放大原图后可拖动平移，也可调节亮度、伽马和灰度／绿／青伪彩。显示增强只改变预览。分割可调节阈值，或手绘一个或两个轮廓。修正后的轮廓用于重新计算荧光面积、区域数和平均灰度；阶段分类继续使用训练时的自动分割。荧光轮廓描绘核荧光信号范围，3D／2D 结构采用阶段示意。支持导出分析 JSON 和原图轮廓 SVG。
 
 平均灰度是图像像素测量。模型适用范围为 BBBC048 的 Jurkat/ImageStream 图像及与之相近的输入条件。其他细胞系、染料、设备或曝光设置需独立验证。分割可能保留相邻的两个亮区域，晚分裂阶段的两个子核会在同一张图中出现。
 
@@ -26,7 +32,9 @@ fl-1.0.0 使用 22,310 张图训练，2,382 张做温度拟合，2,398 张做复
 
 策略验证支持 G1 和 G2 的概率门槛，其余阶段显示复核提示。后期与末期的测试样本极少。温度拟合后测试 top-label ECE 从 0.00728 变为 0.00796，报告保留前后数值。
 
-网页实际结果见[桌面](screenshots/fluorescence-results/desktop.png)和[手机](screenshots/fluorescence-results/mobile.png)。
+在「模型训练」选择「模型四 · 荧光识别」，可查看校准和策略验证样本数、XGBoost 参数、类别权重、特征重要性、逐阶段精确率／召回率／F1 和复核门槛，也可下载完整评价 JSON。
+
+网页实例见[桌面 3D 工作台](screenshots/fluorescence-results/desktop.png)、[原图与双轮廓](screenshots/fluorescence-results/evidence.png)、[手机](screenshots/fluorescence-results/mobile.png)和[模型训练页](screenshots/fluorescence-results/training.png)。
 
 ## 重建
 
@@ -34,6 +42,8 @@ fl-1.0.0 使用 22,310 张图训练，2,382 张做温度拟合，2,398 张做复
 .\.venv\Scripts\python.exe -m training.fluorescence
 # 使用已有的官方内层归档
 .\.venv\Scripts\python.exe -m training.fluorescence --source D:/datasets/CellCycle.zip
+# 已有模型时，仅刷新 20 个示范案例
+.\.venv\Scripts\python.exe -m training.fluorescence --examples-only
 ```
 
 缺少默认归档时，脚本从官方 BBBC048 下载内层归档至 `data/CellCycle.zip`。模型二进制、示例缓存本地生成。重启 API 后加载新模型。缺少模型时仍可分割和测量。

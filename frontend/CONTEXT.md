@@ -2,6 +2,6 @@
 
 按[开发阶段](../CONTEXT.md)路由到对应契约。本目录只承担Vue 细胞识别与示意成像。
 
-模型训练入口为`/training`，仅从GET /api/model-catalog读取当前/对照/规划模型资料；选择查看对象不切换识别模型，网页训练与部署操作未开放。详见[页面说明](../docs/model-training-validation.md)。
+模型训练入口 `/training` 读取 `GET /api/model-catalog`，支持查看明场、荧光、对照和规划模型资料。`/training?model=fluorescence-current` 直达荧光模型。模型选择用于查看资料。
 
-`/fluorescence` 提供荧光单图上传、分割证据与七阶段预测。留出集示例和评价与明场项目独立，见[荧光识别说明](../docs/fluorescence-development.md)。
+`/studio` 和 `/fluorescence` 共用工作台与证据组件。项目内按通道区分激活样本、模型请求和显示设置。历史项目中未标记通道的记录按明场读取。荧光核信号轮廓支持多个区域，见[荧光识别说明](../docs/fluorescence-development.md)。

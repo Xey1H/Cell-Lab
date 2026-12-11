@@ -1,10 +1,74 @@
 """Read-only model descriptions from real evaluation artifacts; no training controls."""
 from pathlib import Path
 import json
+from .schemas import STAGES
 
-def catalog(root:Path, deployed_metadata=None):
+def fluorescence_entry(report, deployed_version):
+    counts = report['split_counts']
+    parameters = report['parameters']
+    test = report['test']
+    calibration = report['calibration']
+    return {
+        'id': 'fluorescence-current',
+        'name': '模型四 · 荧光识别',
+        'kind': report['model'],
+        'channel': 'fluorescence',
+        'status': 'deployed' if report['version'] == deployed_version else 'trained',
+        'version': report['version'],
+        'description': '根据 BBBC048 Ch4 核荧光信号识别单细胞周期，使用独立的七阶段分类器。',
+        'training_summary': '按细胞 ID 隔离训练和留出集。校准与复核门槛分别在独立的验证子集拟合。',
+        'dataset': {
+            'source': f"{report['dataset']} · Jurkat 单细胞（{report['source_cell_count']:,} 张原始图像）",
+            'modality': 'Ch4 单通道荧光',
+            'image_shape': ' × '.join(map(str, report['size'])) + ' px · 8 位灰度',
+            'license': 'CC BY-NC-SA 3.0 · Andrew Filby',
+            'classes': STAGES,
+            'training_count': counts['train'],
+            'validation_count': counts['calibration'] + counts['policy'],
+            'calibration_count': counts['calibration'],
+            'policy_count': counts['policy'],
+            'test_count': counts['test'],
+            'scope': f"按内部留出集评价。{report['excluded_by_split']['test']} 张未通过预处理的留出图未纳入指标。",
+            'note': '划分和预处理规则可用随仓库提供的脚本复现。',
+        },
+        'features': {'count': report['feature_count'], 'description': '荧光前景形态、像素信号和五个强度层级的区域特征'},
+        'metrics': {key: test[key] for key in ('accuracy', 'macro_f1', 'balanced_accuracy')},
+        'stage_metrics': [{
+            'stage': stage,
+            'training_count': report['class_counts']['train'][stage],
+            'class_weight': (counts['train'] / (len(STAGES) * report['class_counts']['train'][stage])) ** .5,
+            'test_count': int(test['classes'][stage]['support']),
+            'precision': test['classes'][stage]['precision'],
+            'recall': test['classes'][stage]['recall'],
+            'f1': test['classes'][stage]['f1-score'],
+            'review_threshold': calibration['policy']['rules'][str(i)]['threshold'],
+        } for i, stage in enumerate(STAGES)],
+        'settings': [
+            {'label': '提升轮数', 'value': str(parameters['n_estimators'])},
+            {'label': '最大深度', 'value': str(parameters['max_depth'])},
+            {'label': '学习率', 'value': str(parameters['learning_rate'])},
+            {'label': '样本 / 特征采样', 'value': f"{parameters['subsample']:.0%} / {parameters['colsample_bytree']:.0%}"},
+            {'label': '类别权重', 'value': '平衡类别权重的平方根'},
+            {'label': '温度校准 T', 'value': f"{calibration['temperature']:.3f}"},
+            {'label': '随机种子', 'value': str(parameters['random_state'])},
+        ],
+        'importance': [{'feature': key, 'importance': value} for key, value in sorted(
+            report['feature_importance'].items(), key=lambda item: -item[1])[:6]],
+        'limits': [
+            '内部验证限于 BBBC048 Jurkat / ImageStream 及同类图像条件。',
+            '后期和末期留出样本极少，需结合原图人工复核。',
+            '概率来自自动分割；手动轮廓只用于修正实测结果。',
+        ],
+    }
+
+
+def catalog(root:Path, deployed_metadata=None, fluorescence_report=None, fluorescence_version=None):
     path=root/'artifacts/eval_report.json'
-    if not path.exists():raise FileNotFoundError('No evaluated model artifacts')
+    if not path.exists():
+        if not fluorescence_report:
+            raise FileNotFoundError('No evaluated model artifacts')
+        return {'training_enabled': False, 'deployed_version': None, 'deployed_model_id': None,
+                'artifact_version': None, 'models': [fluorescence_entry(fluorescence_report, fluorescence_version)]}
     report=json.loads(path.read_text(encoding='utf-8'))
     meta=report['metadata'];counts=report['processed_counts'];selected=report['models'][report['selected_model']]
     schema_path=root/'artifacts/feature_schema.json'
@@ -50,5 +114,7 @@ def catalog(root:Path, deployed_metadata=None):
         'description':'后续可在这里配置明场训练数据和模型方案，当前尚未实现。',
         'training_summary':'未配置数据，未开始训练。','dataset':None,'metrics':None,'features':None,'settings':[],'importance':[],
         'limits':['训练、参数编辑、数据上传和模型部署均尚未开放。']})
+    if fluorescence_report:
+        models.append(fluorescence_entry(fluorescence_report, fluorescence_version))
     return {'training_enabled':False,'deployed_version':live_version,'deployed_model_id':'brightfield-current' if active else None,
             'artifact_version':meta['version'],'models':models}

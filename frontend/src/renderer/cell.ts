@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type {RenderOptions} from '../types';
-import {defaultLayers} from './stages';
+import {layerColor} from './stages';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 function random(seed=42){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;}}
 export function cellContains(p:T.Vector3,stage:string,margin=0){const x=stage==='Telophase'?p.x/1.24:p.x;const waist=stage==='Telophase'?.42+.58*(1-Math.exp(-x*x/1.1)):1;return x*x+(p.y/waist)**2+(p.z/waist)**2<(2.45-margin)**2;}
@@ -10,7 +10,7 @@ export function buildCell(o:RenderOptions){
  const colors=Object.fromEntries(o.layers.map(l=>[l.id,l.color]));
  for(const l of o.layers){const group=new T.Group();group.name=l.id;group.userData.layer=l.id;groups[l.id]=group;root.add(group);}
  const mitotic=['Prophase','Metaphase','Anaphase'].includes(o.stage),late=o.stage==='Telophase',ana=o.stage==='Anaphase';
- const material=(id:string)=>{const channel=colors[id]===defaultLayers().find(l=>l.id===id)?.color?({dna:'#b969e4',spindle:'#36b1cc',centrosome:'#d5b061',mitochondria:'#665344'} as Record<string,string>)[id]||colors[id]:colors[id];const mat=new T.MeshStandardMaterial({color:new T.Color(o.fluorescent?channel:colors[id]).multiplyScalar(o.fluorescent?.28:.52),roughness:.62,metalness:0,envMapIntensity:.2,emissive:o.fluorescent?channel:colors[id],emissiveIntensity:o.fluorescent?.34:.01});mat.userData.tintLayer=id;return mat;};
+ const material = (id: string) => new T.MeshStandardMaterial({color: colors[id], roughness: .62, envMapIntensity: .2});
  const dnaMat=material('dna'),spindleMat=material('spindle'),mitoMat=material('mitochondria'),centerMat=material('centrosome');
  function tube(points:T.Vector3[],radius:number,mat:T.Material,parent:T.Object3D,segments=36,caps=false){const mesh=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),segments,radius,7,false),mat);mesh.renderOrder=parent===groups.dna?1:parent===groups.spindle?3:4;parent.add(mesh);if(caps)for(const point of [points[0],points[points.length-1]]){const end=new T.Mesh(new T.SphereGeometry(radius,10,8),mat);end.position.copy(point);parent.add(end);}return mesh;}
  // A chromatid is a tapered, constricted body, not a constant-width cylinder.
@@ -34,7 +34,9 @@ export function buildCell(o:RenderOptions){
  shell(2.45,'membrane');
  const centers=late?[V(-1.28,0,0),V(1.28,0,0)]:[V(-.18,.08,0)];
  if(!mitotic){for(const center of centers){const radius=late?.77:1.31;shell(radius,'nucleus',center);
-  const nucleolus=new T.Mesh(new T.SphereGeometry(radius*.17,30,24),new T.MeshStandardMaterial({color:'#735e91',roughness:.8}));nucleolus.scale.set(1,.85,.92);nucleolus.position.copy(center).add(V(.28,-.2,.3));nucleolus.renderOrder=2;groups.nucleus.add(nucleolus);
+   const nucleolusMaterial = new T.MeshStandardMaterial({color:'#735e91',roughness:.8});
+   nucleolusMaterial.userData.tintFactor = .64;
+   const nucleolus=new T.Mesh(new T.SphereGeometry(radius*.17,30,24),nucleolusMaterial);nucleolus.scale.set(1,.85,.92);nucleolus.position.copy(center).add(V(.28,-.2,.3));nucleolus.renderOrder=2;groups.nucleus.add(nucleolus);
   for(let j=0;j<(late?26:40);j++){
    let pos=V((rand()-.5)*1.5,(rand()-.5)*1.5,(rand()-.5)*1.5).clampLength(0,.78).multiplyScalar(radius);let dir=V(rand()-.5,rand()-.5,rand()-.5).normalize();const pts=[];
    for(let k=0;k<25;k++){dir.add(V((rand()-.5)*.8,(rand()-.5)*.8,(rand()-.5)*.8)).normalize();pos=pos.clone().addScaledVector(dir,radius*.047);if(pos.length()>radius*.86){dir.addScaledVector(pos.clone().normalize(),-.8).normalize();pos.setLength(radius*.86);}pts.push(pos.clone().add(center));}
@@ -63,21 +65,103 @@ export function buildCell(o:RenderOptions){
  if(late)for(let j=0;j<10;j++){const a=j/10*Math.PI*2;const offset=V(0,Math.cos(a)*.14,Math.sin(a)*.14);tube([V(-.62,0,0).add(offset),V(0,0,0).add(offset.clone().multiplyScalar(.5)),V(.62,0,0).add(offset)],.005,spindleMat,groups.spindle,28);}
  const nucleusInside=(p:T.Vector3)=>!mitotic&&centers.some(c=>p.distanceTo(c)<(late?.94:1.5));
  let count=0,attempt=0;const cristaMat=new T.MeshStandardMaterial({color:'#624a39',roughness:.8});
+ cristaMat.userData.tintFactor = .27;
+ mitoMat.roughness = .83;
  while(count<20&&attempt++<3000){const center=V((rand()-.5)*(late?5.6:4.6),(rand()-.5)*4.4,(rand()-.5)*4.4);if(!cellContains(center,o.stage,.3)||nucleusInside(center))continue;
   const direction=V(rand()-.5,rand()-.5,rand()-.5).normalize();const perpendicular=direction.clone().cross(V(0,0,1)).normalize();const length=.18+rand()*.2,radius=.045+rand()*.025;const pts=[center.clone().addScaledVector(direction,-length/2),center.clone().addScaledVector(perpendicular,.025+rand()*.04),center.clone().addScaledVector(direction,length/2)];
   if(pts.some(p=>!cellContains(p,o.stage,.14)||nucleusInside(p)))continue;
-  tube(pts,radius,mitoMat,groups.mitochondria,22,true);
-  for(let k=0;k<4;k++){const pos=center.clone().addScaledVector(direction,(k-1.5)*length/6);tube([pos.clone().addScaledVector(perpendicular,-radius*.4).add(V(0,0,radius*.75)),pos.clone().add(V(0,0,radius*.95)),pos.clone().addScaledVector(perpendicular,radius*.4).add(V(0,0,radius*.7))],.0045,cristaMat,groups.mitochondria,8);}
+  const body = tube(pts,radius,mitoMat,groups.mitochondria,22,true);
+  const { normals, binormals, parameters } = body.geometry;
+  for (let band = 0; band < 4; band++) {
+   const index = 5 + band * 4;
+   const centerline = parameters.path.getPointAt(index / 22);
+   const fold = Array.from({length: 9}, (_, i) => {
+    const angle = band * 1.6 + (i / 8 - .5) * Math.PI * 1.3;
+    const ringRadius = radius * 1.007;
+    return centerline.clone()
+     .addScaledVector(normals[index], Math.cos(angle) * ringRadius)
+     .addScaledVector(binormals[index], Math.sin(angle) * ringRadius);
+   });
+   tube(fold,.0035,cristaMat,groups.mitochondria,12);
+  }
   count++;
  }
  const particles=[];for(let j=0;j<700&&particles.length<600;j++){const p=V((rand()-.5)*(late?5.5:4.6),(rand()-.5)*4.6,(rand()-.5)*4.6);if(cellContains(p,o.stage,.12)&&!nucleusInside(p))particles.push(p.x,p.y,p.z);}
  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(particles,3));const canvas=document.createElement('canvas');canvas.width=canvas.height=32;const ctx=canvas.getContext('2d')!;const gradient=ctx.createRadialGradient(16,16,0,16,16,16);gradient.addColorStop(0,'white');gradient.addColorStop(1,'transparent');ctx.fillStyle=gradient;ctx.fillRect(0,0,32,32);const texture=new T.CanvasTexture(canvas);const points=new T.Points(pg,new T.PointsMaterial({color:'#80aaa8',size:.034,transparent:true,opacity:.3,map:texture,depthWrite:false}));points.renderOrder=5;root.add(points);root.userData.texture=texture;
  root.userData.groups=groups;root.userData.mitochondriaCount=count;
+ root.userData.particles = points;
+ addFluorescenceHalos(root, groups, texture);
  root.scale.set(o.scale*Math.sqrt(o.aspect)*(ana?1.1:1),o.scale/Math.sqrt(o.aspect),o.scale);root.rotation.z=-o.orientation;
  applyCellAppearance(root,o);return root;
 }
 
+function addFluorescenceHalos(root: T.Group, groups: Record<string, T.Group>, texture: T.Texture) {
+ root.updateMatrixWorld(true);
+ for (const id of ['dna', 'spindle', 'centrosome']) {
+  const positions: number[] = [];
+  const point = new T.Vector3();
+  groups[id].traverse(object => {
+   if (!(object instanceof T.Mesh)) return;
+   const vertices = object.geometry.getAttribute('position');
+   const step = Math.max(1, Math.floor(vertices.count / 9));
+   for (let i = 0; i < vertices.count; i += step) {
+    point.fromBufferAttribute(vertices, i).applyMatrix4(object.matrixWorld);
+    positions.push(point.x, point.y, point.z);
+   }
+  });
+  if (!positions.length) continue;
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  const material = new T.PointsMaterial({
+   map: texture, size: id === 'spindle' ? .12 : .19, opacity: .105,
+   depthWrite: false, transparent: true, blending: T.AdditiveBlending,
+  });
+  const halo = new T.Points(geometry, material);
+  halo.userData.fluorescenceHalo = true;
+  halo.renderOrder = 7;
+  groups[id].add(halo);
+ }
+}
+
 export function applyCellAppearance(root:T.Group,o:RenderOptions){
- const groups=root.userData.groups as Record<string,T.Group>;for(const layer of o.layers){const group=groups[layer.id];group.visible=layer.visible;group.traverse(object=>{if(!(object instanceof T.Mesh))return;const materials=Array.isArray(object.material)?object.material:[object.material];for(const m of materials){if(!(m instanceof T.MeshStandardMaterial))continue;if(m.userData.shell){m.color.set(layer.color);m.opacity=(layer.id==='membrane'?o.membrane:o.nucleus)*(o.highlight===layer.id?1.35:1);m.emissive.set(layer.color);m.emissiveIntensity=o.highlight===layer.id?.08:0;}else if(m.userData.tintLayer){const defaults=defaultLayers().find(l=>l.id===layer.id)?.color;const channel=layer.color===defaults?({dna:'#b969e4',spindle:'#36b1cc',centrosome:'#d5b061',mitochondria:'#665344'} as Record<string,string>)[layer.id]||layer.color:layer.color;const color=o.fluorescent?channel:layer.color;m.color.set(color).multiplyScalar(o.fluorescent?.28:.52);m.emissive.set(color);m.emissiveIntensity=o.highlight===layer.id?.4:o.fluorescent?.34:.01;}}});}
+ const groups = root.userData.groups as Record<string,T.Group>;
+ const focused = o.layers.some(layer => layer.id === o.highlight && layer.visible && groups[layer.id].children.length);
+ root.userData.particles.material.opacity = o.fluorescent ? .07 : focused ? .11 : .3;
+ for (const layer of o.layers) {
+  const group = groups[layer.id];
+  group.visible = layer.visible;
+  const selected = focused && layer.id === o.highlight;
+  const dim = focused && !selected ? .27 : 1;
+  const color = layerColor(layer.id, layer.color, o.fluorescent);
+  const touched = new Set<T.Material>();
+  group.traverse(object => {
+   if (object instanceof T.Points) {
+    if (object.userData.fluorescenceHalo) {
+     object.visible = o.fluorescent;
+     object.material.color.set(color);
+     object.material.opacity = .105 * dim * (selected ? 1.35 : 1);
+    }
+    return;
+   }
+   if (!(object instanceof T.Mesh)) return;
+   const materials = Array.isArray(object.material) ? object.material : [object.material];
+   for (const material of materials) {
+    if (!(material instanceof T.MeshStandardMaterial) || touched.has(material)) continue;
+    touched.add(material);
+    material.emissive.set(color);
+    if (material.userData.shell) {
+     material.color.set(color);
+     const baseOpacity = layer.id === 'membrane' ? o.membrane : o.nucleus;
+     material.opacity = Math.min(1, baseOpacity * (selected ? 1.5 : 1) * dim * (o.fluorescent ? .75 : 1));
+     material.emissiveIntensity = selected ? .16 : o.fluorescent ? .055 * dim : 0;
+    } else {
+     const tint = material.userData.tintFactor ?? 1;
+     material.color.set(color).multiplyScalar((o.fluorescent ? .17 : .52) * tint * dim);
+     const emission = selected ? .48 : o.fluorescent ? .56 : .01;
+     material.emissiveIntensity = emission * tint * dim;
+    }
+   }
+  });
+ }
  root.scale.set(o.scale*Math.sqrt(o.aspect)*(o.stage==='Anaphase'?1.1:1),o.scale/Math.sqrt(o.aspect),o.scale);root.rotation.z=-o.orientation;
 }

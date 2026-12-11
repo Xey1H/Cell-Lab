@@ -16,3 +16,13 @@ export const defaultLayers=()=>[
  {id:'spindle',name:'纺锤体',en:'Spindle microtubules',color:'#79c9e8',visible:true},
  {id:'mitochondria',name:'线粒体',en:'Mitochondria',color:'#da9b67',visible:true}
 ];
+
+const defaultColors = new Map(defaultLayers().map(layer => [layer.id, layer.color]));
+const fluorescenceColors: Record<string, string> = {
+  membrane: '#39776b', nucleus: '#7e58b2', dna: '#d490fb',
+  centrosome: '#edc879', spindle: '#53e1dd', mitochondria: '#a57553',
+};
+
+export function layerColor(id: string, color: string, fluorescent: boolean) {
+  return fluorescent && defaultColors.get(id) === color ? fluorescenceColors[id] ?? color : color;
+}

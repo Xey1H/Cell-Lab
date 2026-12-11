@@ -1,0 +1,394 @@
+.app-shell {
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  height: 56px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 24px;
+  background: #101720;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #e4edf5;
+  white-space: nowrap;
+}
+
+.brand>svg {
+  color: var(--accent);
+}
+
+.brand strong {
+  font-size: 17px;
+  letter-spacing: -.5px;
+  font-weight: 650;
+}
+
+.brand strong span {
+  color: var(--accent);
+}
+
+.version {
+  font-size: 11px;
+  border: 1px solid var(--border);
+  padding: 1px 4px;
+  color: var(--secondary);
+  border-radius: 3px;
+}
+
+.topbar nav {
+  display: flex;
+  height: 100%;
+  gap: 4px;
+}
+
+.topbar nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  color: #b7c6d6;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.topbar nav a span {
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.topbar nav a.active {
+  color: var(--accent);
+  background: #16272c;
+}
+
+.topbar nav a.active:after {
+  content: "";
+  height: 2px;
+  position: absolute;
+  bottom: 0;
+  left: 12px;
+  right: 12px;
+  background: var(--accent);
+}
+
+.service {
+  color: var(--secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.service i {
+  width: 6px;
+  height: 6px;
+  background: var(--warning);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.service i.ready {
+  background: var(--accent);
+}
+
+.project-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.project-actions button {
+  width: 32px;
+  height: 34px;
+  color: #b5c6d6;
+}
+
+.save-state {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--secondary);
+  margin-right: 8px;
+}
+
+.help-panel {
+  position: absolute;
+  top: 62px;
+  right: 18px;
+  width: min(480px,92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid #44576b;
+  z-index: 35;
+  padding: 24px;
+  box-shadow: 0 12px 40px #0008;
+  border-radius: 6px;
+  line-height: 1.9;
+}
+
+.help-panel>button {
+  float: right;
+}
+
+.help-panel ol {
+  padding-left: 20px;
+}
+
+.help-panel p {
+  color: var(--secondary);
+  margin-top: 14px;
+}
+
+.boot-state {
+  margin: auto;
+  color: var(--secondary);
+}
+
+@media (max-width:1280px) {
+  .topbar {
+    gap: 12px;
+  }
+
+  .topbar nav a span, .save-state {
+    display: none;
+  }
+}
+
+@media (max-width:1000px) {
+  .service {
+    font-size: 0;
+  }
+
+  .service i {
+    width: 8px;
+    height: 8px;
+  }
+
+  .project-actions button {
+    width: 30px;
+  }
+
+  .topbar {
+    padding: 0 12px;
+  }
+
+  .topbar nav a {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width:760px) {
+  .topbar {
+    height: 96px;
+    padding: 0 10px;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    grid-template-rows: 48px 48px;
+    gap: 0 8px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand strong {
+    font-size: 16px;
+  }
+
+  .version {
+    display: none;
+  }
+
+  .topbar nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: center;
+  }
+
+  .topbar nav a {
+    flex: 1;
+    justify-content: center;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+
+  .topbar nav a svg {
+    display: none;
+  }
+
+  .project-actions {
+    margin-left: 0;
+  }
+
+  .project-actions button {
+    width: 32px;
+    height: 36px;
+  }
+
+  .project-actions button:first-of-type {
+    display: none;
+  }
+
+  .service {
+    width: 18px;
+    padding: 0;
+  }
+
+  .help-panel {
+    top: 102px;
+  }
+}
+
+.project-menu {
+  position: relative;
+}
+
+.project-menu>summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 11px;
+  color: #cee0ed;
+  background: #1c2a36;
+  border: 1px solid #3a4d5e;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.project-menu>summary::-webkit-details-marker {
+  display: none;
+}
+
+.project-menu[open]>summary {
+  border-color: #65bbae;
+}
+
+.project-menu-panel {
+  position: absolute;
+  right: 0;
+  top: 43px;
+  width: 248px;
+  padding: 7px;
+  background: #172330;
+  border: 1px solid #405568;
+  border-radius: 6px;
+  box-shadow: 0 12px 35px #0009;
+  z-index: 45;
+}
+
+.project-menu-title {
+  padding: 11px 10px 13px;
+  font-size: 13px;
+  border-bottom: 1px solid #314353;
+  margin-bottom: 5px;
+}
+
+.project-menu-title small {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  color: #acc0d2;
+}
+
+.project-menu-title { position: relative; overflow-wrap: anywhere; }
+.project-menu-title > span { display: block; padding-right: 32px; }
+.project-actions .project-menu-panel .rename-button {
+  position: absolute; top: 6px; right: 6px; width: 31px; height: 32px;
+  justify-content: center; padding: 0; color: var(--accent);
+}
+.project-rename { display: grid; gap: 7px; }
+.project-rename input { width: 100%; padding: 7px; }
+.project-rename > div { display: flex; justify-content: flex-end; gap: 6px; }
+.project-actions .project-menu-panel .project-rename button { width: auto; padding: 5px 9px; }
+
+.project-actions .project-menu-panel button {
+  width: 100%;
+  height: 40px;
+  justify-content: flex-start;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.project-menu-panel button small {
+  margin-left: auto;
+}
+
+.project-actions>button:first-of-type {
+  display: inline-flex;
+}
+
+.project-menu>summary:focus-visible {
+  outline: 2px solid #45d6c5;
+  outline-offset: 3px;
+}
+
+@media (max-width:760px) {
+  .project-actions .project-menu>summary {
+    min-height: 36px;
+    font-size: 12px;
+  }
+
+  .project-actions .project-menu-panel button {
+    display: flex;
+  }
+
+  .project-menu-panel {
+    right: -38px;
+  }
+}
+
+.topbar nav .nav-development {
+  color: #edcc93;
+  font-size: 11px;
+}
+
+@media (max-width:1280px) {
+  .topbar {
+    gap: 14px;
+  }
+
+  .topbar nav a {
+    padding-inline: 10px;
+  }
+
+  .topbar nav a>span {
+    display: none;
+  }
+}
+
+@media (max-width:760px) {
+  .topbar nav {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .topbar nav a {
+    min-width: 0;
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width:760px) {
+  .topbar {
+    gap: 0 8px;
+  }
+}

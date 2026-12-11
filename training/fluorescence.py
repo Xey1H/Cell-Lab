@@ -39,7 +39,28 @@ def save_json(path, value):
     temporary.replace(path)
 
 
-def train(source: Path):
+def write_examples(archive, prefix, rows, test_ids):
+    examples = []
+    counts = Counter()
+    example_dir = ROOT / "data/fluorescence-examples"
+    example_dir.mkdir(parents=True, exist_ok=True)
+    # Match the brightfield library's sampling rule using the frozen test order.
+    for cell_id in test_ids:
+        row = rows[cell_id]
+        stage = row["stage"]
+        if counts[stage] == 3:
+            continue
+        path = row["path"].replace("_Ch3.", "_Ch4.")
+        name = Path(path).name
+        (example_dir / name).write_bytes(archive.read(f"{prefix}/{path}"))
+        examples.append({"id": cell_id, "file": name, "reference_stage": stage})
+        counts[stage] += 1
+    examples.sort(key=lambda example: STAGES.index(example["reference_stage"]))
+    save_json(example_dir / "index.json", examples)
+    print(f"Prepared {len(examples)} held-out fluorescence examples", flush=True)
+
+
+def train(source: Path, *, examples_only: bool = False):
     source.parent.mkdir(parents=True, exist_ok=True)
     if not source.exists() and source == ROOT / "data/CellCycle.zip":
         download(source)
@@ -50,6 +71,12 @@ def train(source: Path):
     reference = ROOT / "artifacts"
     rows = {str(cell["cell_id"]): cell for cell in json.loads(
         (reference / "dataset_manifest.json").read_text(encoding="utf-8"))["cells"]}
+    if examples_only:
+        processed = json.loads((artifact_dir / "split_manifest.json").read_text(encoding="utf-8"))["splits"]
+        with ZipFile(source) as archive:
+            label_file = next(name for name in archive.namelist() if name.endswith("/img.lst"))
+            write_examples(archive, label_file.rsplit("/", 1)[0], rows, processed["test"])
+        return
     split_path = reference / "split_manifest.json"
     source_splits = json.loads(split_path.read_text(encoding="utf-8"))["splits"]
     calibration_ids, policy_ids = train_test_split(
@@ -139,16 +166,7 @@ def train(source: Path):
             "feature_importance": dict(sorted(zip(FEATURES, map(float, model.feature_importances_)),
                                               key=lambda item: -item[1])),
         }
-        examples = []
-        example_dir = ROOT / "data/fluorescence-examples"
-        example_dir.mkdir(parents=True, exist_ok=True)
-        for stage in STAGES:
-            cell_id = next(cell_id for cell_id in processed["test"] if rows[cell_id]["stage"] == stage)
-            path = rows[cell_id]["path"].replace("_Ch3.", "_Ch4.")
-            name = Path(path).name
-            (example_dir / name).write_bytes(archive.read(f"{prefix}/{path}"))
-            examples.append({"id": cell_id, "file": name, "reference_stage": stage})
-        save_json(example_dir / "index.json", examples)
+        write_examples(archive, prefix, rows, processed["test"])
     save_json(artifact_dir / "split_manifest.json", {"splits": processed, "excluded": failures})
     save_json(artifact_dir / "eval_report.json", report)
     temporary = artifact_dir / "model.tmp"
@@ -162,4 +180,6 @@ def train(source: Path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "data/CellCycle.zip")
-    train(parser.parse_args().source.resolve())
+    parser.add_argument("--examples-only", action="store_true", help="Refresh examples from the existing split without training")
+    args = parser.parse_args()
+    train(args.source.resolve(), examples_only=args.examples_only)
