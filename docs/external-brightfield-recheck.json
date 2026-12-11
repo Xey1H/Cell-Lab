@@ -1,0 +1,69 @@
+{
+  "checked_date": "2026-12-10",
+  "scope": "Keep brightfield-only inference; other cell lines and image sizes may be considered after preprocessing and independent validation",
+  "new_external_cells_added": 0,
+  "training_started": false,
+  "production_model_version": "0.3.1",
+  "sources": [
+    {
+      "name": "RPE1 paired brightfield/H2B time-lapse",
+      "source": "https://zenodo.org/records/14987478",
+      "license": "CC BY 4.0",
+      "available_training_tracks": 5188,
+      "training_archive_bytes": 16586463179,
+      "archive_entry_count": 20760,
+      "inspection": {
+        "name": "train/labels/0610.1312.npy",
+        "shape": [
+          2,
+          218,
+          1
+        ],
+        "dtype": "float16",
+        "unique_value_count": 382,
+        "crc32_verified": true
+      },
+      "label_sample_sha256": "397d341376c876676a58e5600d91551c4d7a4f08053ebfb1dcf2f509b1cb6597",
+      "decision": "not_added_to_seven_stage_training",
+      "reason": "Actual label array contains two continuous FUCCI signals, not expert discrete mitotic-stage labels; a new annotation pass is needed. Cell line and 64x64 resolution alone are not disqualifiers."
+    },
+    {
+      "name": "Blasi 2016 legacy CellProfiler raw-image and classification examples",
+      "source": "https://raw.githubusercontent.com/CellProfiler/cellprofiler.github.com/master/imagingflowcytometry/IFC_label_free.html",
+      "attempted_files": [
+        {
+          "name": "blasi-single-tifs",
+          "url": "https://d1zymp9ayga15t.cloudfront.net/imagingflow/Supplementary_data_3_Step2_input_single_tifs.zip",
+          "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)>"
+        },
+        {
+          "name": "blasi-labels",
+          "url": "https://d1zymp9ayga15t.cloudfront.net/imagingflow/input_step4_class.zip",
+          "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)>"
+        }
+      ],
+      "http_retry_result": "Both published HTTP links returned connection-refused errors after HTTPS SSL failures",
+      "decision": "download_unavailable",
+      "reason": "Unable to inspect image/label alignment, licensing or overlap with BBBC048; no cells counted as new."
+    },
+    {
+      "name": "Cell-APP paired transmitted-light/SiR-DNA",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11785174.1/",
+      "decision": "needs_fine_phase_annotations",
+      "reason": "Label-free paired images exist, but the published final training classification does not supply prophase/metaphase/anaphase/telophase truth; anaphase and dead-cell labels were omitted."
+    },
+    {
+      "name": "Static2Dynamic cell-cycle data",
+      "source": "https://biocompibens.github.io/static2dynamic/",
+      "decision": "existing_source_derivative_not_independent_enrichment",
+      "reason": "Project describes reprocessed Blasi Jurkat brightfield images and generated examples; neither transformed crops nor generated movies establish new independent cells."
+    },
+    {
+      "name": "FUCCI(CA)2 cell-cycle workflow / Dryad",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11584176/",
+      "decision": "needs_discrete_mitotic_annotations",
+      "reason": "Paired brightfield acquisition is reported, but published phase assignment is G1/G1-S/S/G2-M rather than the required prophase/metaphase/anaphase/telophase labels. Raw Dryad metadata retrieval failed with an SSL EOF; no images added."
+    }
+  ],
+  "outcome": "No verified new rare-stage brightfield cells qualified in this pass. Existing v0.3.1 model and 9851-cell effective training count are retained."
+}

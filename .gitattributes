@@ -1,0 +1,5 @@
+# Preserve frozen artifacts exactly so published SHA-256 checksums remain valid.
+artifacts/** -text
+
+# Shell scripts need Unix line endings when cloned on Windows or Linux.
+*.sh text eol=lf

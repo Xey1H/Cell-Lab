@@ -1,0 +1,11 @@
+{
+  "name": "XGBoost",
+  "version": "0.3.0",
+  "seed": 42,
+  "channel": "Ch3 brightfield",
+  "feature_importance_scope": "global",
+  "input_representation": "20 morphology/texture measurements + 202 spatial image descriptors",
+  "probability_calibrated": true,
+  "calibration_scope": "BBBC048 internal held-out calibration subset only",
+  "python": "3.11.9"
+}

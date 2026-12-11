@@ -1,0 +1,1 @@
+import {defineConfig} from 'vite';import vue from '@vitejs/plugin-vue';import tailwind from '@tailwindcss/vite';export default defineConfig({plugins:[vue(),tailwind()],server:{proxy:{'/api':'http://127.0.0.1:'+(process.env.CELLCYCLE_API_PORT||'8011')}},build:{rollupOptions:{output:{manualChunks:{three:['three'],charts:['echarts']}}}}});

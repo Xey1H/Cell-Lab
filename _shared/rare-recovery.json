@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "dataset": "BBBC048",
+  "source": "https://bbbc.broadinstitute.org/BBBC048",
+  "license": "CC BY-NC-SA 3.0, Andrew Filby",
+  "scope": "Recover previously excluded training cells only; no external cells or augmented images",
+  "records": [
+    {
+      "cell_id": "25399",
+      "stage": "Prophase",
+      "image_sha256": "38d0257d9ec7f175d5ef1492c9212609601f246faf806baf54f5b46a00dedf9d",
+      "threshold": 0.35,
+      "polarity": "dark",
+      "label_source": "BBBC048 official Ground_truth.lst; unchanged",
+      "segmentation_review": "Original image and filled-boundary contour visually checked; not an expert reassessment of stage"
+    },
+    {
+      "cell_id": "19978",
+      "stage": "Prophase",
+      "image_sha256": "83123340f8b21d2985307c443ebb7d0e373298f2993a3095ed0fb9a2394703f3",
+      "threshold": 0.25,
+      "polarity": "dark",
+      "label_source": "BBBC048 official Ground_truth.lst; unchanged",
+      "segmentation_review": "Original image and filled-boundary contour visually checked; not an expert reassessment of stage"
+    },
+    {
+      "cell_id": "14981",
+      "stage": "Prophase",
+      "image_sha256": "d1c8dea91bed1de55641a4d8fb69c8a899ac9c04d8ee8daed72eab633829d5ea",
+      "threshold": 0.2,
+      "polarity": "dark",
+      "label_source": "BBBC048 official Ground_truth.lst; unchanged",
+      "segmentation_review": "Original image and filled-boundary contour visually checked; not an expert reassessment of stage"
+    },
+    {
+      "cell_id": "30458",
+      "stage": "Metaphase",
+      "image_sha256": "9649e277013ffb39002addf9318f4449dc04c26845af94a4a4273f9bb77c17e8",
+      "threshold": 0.35,
+      "polarity": "dark",
+      "label_source": "BBBC048 official Ground_truth.lst; unchanged",
+      "segmentation_review": "Original image and filled-boundary contour visually checked; not an expert reassessment of stage"
+    },
+    {
+      "cell_id": "41621",
+      "stage": "Metaphase",
+      "image_sha256": "e1d4557e5032375fcfbe99326c2f7898c40e2eecdef7c2f9e5ec4b6cf3967dfe",
+      "threshold": 0.3,
+      "polarity": "dark",
+      "label_source": "BBBC048 official Ground_truth.lst; unchanged",
+      "segmentation_review": "Original image and filled-boundary contour visually checked; not an expert reassessment of stage"
+    }
+  ]
+}

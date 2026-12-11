@@ -1,0 +1,192 @@
+{
+  "realSample": {
+    "prediction": "第一间隙期\nG1\n60.7%",
+    "status": "CPU 模型就绪"
+  },
+  "historyBeforeBack": {
+    "hash": "#analysis",
+    "analysisVisible": 1
+  },
+  "historyAfterBack": {
+    "hash": "",
+    "analysisVisible": 1,
+    "workspaceVisible": 0
+  },
+  "batchProcessed": {
+    "cells": 1,
+    "text": "34551_Ch3.ome.jpg\nG1 · 60.7%"
+  },
+  "batchAfterReturn": {
+    "cells": 0,
+    "empty": "让一组细胞进入视野\n\n导入单细胞明场裁剪图，逐张提取形态与纹理特征。\n每张图像独立处理，失败样本保留具体原因。\n\nPNG / JPEG / TIFF · 每张最大 10 MB"
+  },
+  "originalExport": {
+    "notice": "原图为实际采集图像；请切换 2D 或 3D 导出科学示意。\n关闭"
+  },
+  "mobile": {
+    "width": 390,
+    "height": 844,
+    "scrollWidth": 390,
+    "scrollHeight": 844,
+    "controls": [
+      {
+        "name": "Studio 工作台",
+        "width": 44.21875,
+        "height": 47,
+        "fontSize": "10px"
+      },
+      {
+        "name": "Cell Atlas 周期图谱",
+        "width": 56.609375,
+        "height": 47,
+        "fontSize": "10px"
+      },
+      {
+        "name": "Analysis Lab 分析实验室",
+        "width": 69.78125,
+        "height": 47,
+        "fontSize": "10px"
+      },
+      {
+        "name": "CPU 模型就绪",
+        "width": 16,
+        "height": 9,
+        "fontSize": "0px"
+      },
+      {
+        "name": "展开样本库",
+        "width": 31,
+        "height": 31,
+        "fontSize": "9px"
+      },
+      {
+        "name": "3D 模型",
+        "width": 43.640625,
+        "height": 29.5,
+        "fontSize": "9px"
+      },
+      {
+        "name": "2D 科学插图",
+        "width": 61.640625,
+        "height": 29.5,
+        "fontSize": "9px"
+      },
+      {
+        "name": "原图与轮廓",
+        "width": 57,
+        "height": 29.5,
+        "fontSize": "9px"
+      },
+      {
+        "name": "重置视角",
+        "width": 26,
+        "height": 30,
+        "fontSize": "12px"
+      },
+      {
+        "name": "自动旋转",
+        "width": 26,
+        "height": 30,
+        "fontSize": "12px"
+      },
+      {
+        "name": "结构标注",
+        "width": 26,
+        "height": 30,
+        "fontSize": "12px"
+      },
+      {
+        "name": "全屏查看",
+        "width": 26,
+        "height": 30,
+        "fontSize": "12px"
+      },
+      {
+        "name": "参数与图层",
+        "width": 93,
+        "height": 31,
+        "fontSize": "10px"
+      },
+      {
+        "name": "自动播放周期",
+        "width": 30,
+        "height": 30,
+        "fontSize": "12px"
+      },
+      {
+        "name": "上一阶段",
+        "width": 22,
+        "height": 36,
+        "fontSize": "12px"
+      },
+      {
+        "name": "1G1第一间隙期",
+        "width": 43.140625,
+        "height": 51,
+        "fontSize": "12px"
+      },
+      {
+        "name": "2SDNA 合成期",
+        "width": 43.15625,
+        "height": 51,
+        "fontSize": "12px"
+      },
+      {
+        "name": "3G2第二间隙期",
+        "width": 43.140625,
+        "height": 51,
+        "fontSize": "12px"
+      },
+      {
+        "name": "4Prophase前期",
+        "width": 43.140625,
+        "height": 51,
+        "fontSize": "12px"
+      },
+      {
+        "name": "5Metaphase中期",
+        "width": 43.140625,
+        "height": 51,
+        "fontSize": "12px"
+      },
+      {
+        "name": "6Anaphase后期",
+        "width": 43.140625,
+        "height": 51,
+        "fontSize": "12px"
+      },
+      {
+        "name": "7Telophase末期",
+        "width": 43.140625,
+        "height": 51,
+        "fontSize": "12px"
+      },
+      {
+        "name": "下一阶段",
+        "width": 22,
+        "height": 36,
+        "fontSize": "12px"
+      }
+    ]
+  },
+  "errors": [],
+  "warnings": [
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x79c40062b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x79c40062b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x79c40062b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+    },
+    {
+      "type": "warning",
+      "text": "[.WebGL-0x79c40062b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    }
+  ],
+  "failedRequests": []
+}

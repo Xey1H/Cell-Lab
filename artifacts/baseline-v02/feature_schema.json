@@ -1,0 +1,34 @@
+{
+  "features": [
+    "area_px2",
+    "perimeter_px",
+    "equivalent_diameter_px",
+    "major_axis_px",
+    "minor_axis_px",
+    "aspect_ratio",
+    "orientation_rad",
+    "circularity",
+    "eccentricity",
+    "solidity",
+    "mean_intensity",
+    "intensity_std",
+    "intensity_p10",
+    "intensity_p50",
+    "intensity_p90",
+    "shannon_entropy",
+    "glcm_contrast",
+    "glcm_homogeneity",
+    "glcm_energy",
+    "glcm_correlation"
+  ],
+  "classes": [
+    "G1",
+    "S",
+    "G2",
+    "Prophase",
+    "Metaphase",
+    "Anaphase",
+    "Telophase"
+  ],
+  "normalization": "8-bit grayscale /255; 32-level GLCM, masked pixel pairs"
+}

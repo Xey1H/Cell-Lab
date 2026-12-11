@@ -1,0 +1,52 @@
+{
+  "checked_date": "2026-12-10",
+  "requested_scope": "Human single-cell brightfield, reliable discrete mitotic-stage labels",
+  "new_external_cells_accepted": 0,
+  "sources": [
+    {
+      "name": "BBBC048",
+      "url": "https://bbbc.broadinstitute.org/BBBC048",
+      "modality": "ImageStream Ch3 brightfield, Jurkat",
+      "decision": "existing_source_only",
+      "reason": "All rare-stage cells in the frozen training pool already selected; five failed preprocessing inputs recovered. Holdouts remain protected."
+    },
+    {
+      "name": "A human epithelial cell cycle dataset",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13534591/",
+      "modality": "DAPI fluorescence, HEp-2",
+      "decision": "excluded_modality",
+      "reason": "Expert mitotic labels are available, but fluorescence cannot be treated as current brightfield input."
+    },
+    {
+      "name": "Oxford MitoPhase",
+      "url": "https://www.robots.ox.ac.uk/~vgg/research/mitosis/data.html",
+      "modality": "H2B-mCherry fluorescence, HeLa",
+      "decision": "excluded_modality",
+      "reason": "Fluorescent chromatin time-lapse sequences, not matching brightfield cell crops."
+    },
+    {
+      "name": "ALFI",
+      "url": "https://www.nature.com/articles/s41597-023-02540-1.pdf",
+      "modality": "DIC human-cell time-lapse",
+      "decision": "needs_new_phase_annotation_and_domain_validation",
+      "reason": "Published interphase/mitotic and division-related phenotype labels do not supply the required matching seven-stage brightfield labels."
+    },
+    {
+      "name": "JacquesPecreaux DIC_dataset v1b",
+      "url": "https://raw.githubusercontent.com/JacquesPecreaux/DIC_dataset/v1b/README.md",
+      "modality": "DIC nematode one-cell embryos",
+      "decision": "excluded_organism_and_modality",
+      "reason": "169 embryo images in before-NEBD/metaphase/anaphase; not human Jurkat brightfield cells."
+    },
+    {
+      "name": "AICS WTC-11 context dataset",
+      "url": "https://www.nature.com/articles/s41592-025-02960-4",
+      "modality": "3D brightfield with paired fluorescence, hiPS cells",
+      "decision": "excluded_label_mapping_for_current_training",
+      "reason": "Includes combined prometaphase-metaphase and anaphase-telophase-cytokinesis labels derived computationally; not exact independently reviewed seven-stage Jurkat labels."
+    }
+  ],
+  "limits": "Sources checked in this session; not an exhaustive claim that no suitable dataset exists",
+  "latest_recheck": "docs/external-brightfield-recheck.json",
+  "latest_scope_note": "Other human cell lines or resolutions can be adapted and validated; absence of reliable discrete mitotic labels still prevents seven-stage supervised enrichment."
+}

@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-10",
+  "version": "0.3.1",
+  "files": {
+    "artifacts/dataset_manifest.json": "e3d0969a32f7b99246d8c88615f9af458130294ffb41f54632c3b1fb4c2e5835",
+    "artifacts/eval_report.json": "dd4a8de6f082eb1f1aa90ecb8c900da915df68ae1fb03a3debb3f5482a0afa1d",
+    "artifacts/feature_schema.json": "02057ece62bf59fa44b13d58fb30eec6b3a314fd61f8f9e66fdf7c8620fff183",
+    "artifacts/model.joblib": "f18c2acf89682fea271ddb430e4eea56156d419db17db67d6a7de01b748f416e",
+    "artifacts/model_metadata.json": "f50178a7af7a565404bfc63fe2112a6afc4e1e54a5f5b0571283603838a37cbc",
+    "artifacts/split_manifest.json": "ba94174a1d477209071d92f3d52bcdf263ef3ba3a8ae7088342596791c700ae7"
+  }
+}

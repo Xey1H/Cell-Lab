@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T02:43:05.189702+00:00",
+  "title": "Design System: CellCycleLab",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "青绿操作色",
+        "tonalRamp": [
+          "oklch(0.15 0.0529 183.82)",
+          "oklch(0.26 0.0918 183.82)",
+          "oklch(0.37 0.1235 183.82)",
+          "oklch(0.49 0.1235 183.82)",
+          "oklch(0.61 0.1235 183.82)",
+          "oklch(0.73 0.1235 183.82)",
+          "oklch(0.85 0.0842 183.82)",
+          "oklch(0.95 0.0281 183.82)"
+        ]
+      },
+      "app": {
+        "role": "neutral",
+        "displayName": "应用底色",
+        "tonalRamp": [
+          "oklch(0.15 0.0072 256.84)",
+          "oklch(0.26 0.0124 256.84)",
+          "oklch(0.37 0.0167 256.84)",
+          "oklch(0.49 0.0167 256.84)",
+          "oklch(0.61 0.0167 256.84)",
+          "oklch(0.73 0.0167 256.84)",
+          "oklch(0.85 0.0114 256.84)",
+          "oklch(0.95 0.0038 256.84)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "面板底色",
+        "tonalRamp": [
+          "oklch(0.15 0.0098 254.29)",
+          "oklch(0.26 0.0170 254.29)",
+          "oklch(0.37 0.0229 254.29)",
+          "oklch(0.49 0.0229 254.29)",
+          "oklch(0.61 0.0229 254.29)",
+          "oklch(0.73 0.0229 254.29)",
+          "oklch(0.85 0.0156 254.29)",
+          "oklch(0.95 0.0052 254.29)"
+        ]
+      },
+      "viewport": {
+        "role": "neutral",
+        "displayName": "视口底色",
+        "tonalRamp": [
+          "oklch(0.15 0.0063 260.73)",
+          "oklch(0.26 0.0109 260.73)",
+          "oklch(0.37 0.0146 260.73)",
+          "oklch(0.49 0.0146 260.73)",
+          "oklch(0.61 0.0146 260.73)",
+          "oklch(0.73 0.0146 260.73)",
+          "oklch(0.85 0.0100 260.73)",
+          "oklch(0.95 0.0033 260.73)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "悬停底色",
+        "tonalRamp": [
+          "oklch(0.15 0.0127 250.95)",
+          "oklch(0.26 0.0220 250.95)",
+          "oklch(0.37 0.0296 250.95)",
+          "oklch(0.49 0.0296 250.95)",
+          "oklch(0.61 0.0296 250.95)",
+          "oklch(0.73 0.0296 250.95)",
+          "oklch(0.85 0.0202 250.95)",
+          "oklch(0.95 0.0067 250.95)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "边框",
+        "tonalRamp": [
+          "oklch(0.15 0.0112 250.87)",
+          "oklch(0.26 0.0194 250.87)",
+          "oklch(0.37 0.0262 250.87)",
+          "oklch(0.49 0.0262 250.87)",
+          "oklch(0.61 0.0262 250.87)",
+          "oklch(0.73 0.0262 250.87)",
+          "oklch(0.85 0.0179 250.87)",
+          "oklch(0.95 0.0060 250.87)"
+        ]
+      },
+      "divider": {
+        "role": "neutral",
+        "displayName": "分隔线",
+        "tonalRamp": [
+          "oklch(0.15 0.0158 260.03)",
+          "oklch(0.26 0.0274 260.03)",
+          "oklch(0.37 0.0368 260.03)",
+          "oklch(0.49 0.0368 260.03)",
+          "oklch(0.61 0.0368 260.03)",
+          "oklch(0.73 0.0368 260.03)",
+          "oklch(0.85 0.0251 260.03)",
+          "oklch(0.95 0.0084 260.03)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "主文字",
+        "tonalRamp": [
+          "oklch(0.15 0.0062 244.72)",
+          "oklch(0.26 0.0108 244.72)",
+          "oklch(0.37 0.0145 244.72)",
+          "oklch(0.49 0.0145 244.72)",
+          "oklch(0.61 0.0145 244.72)",
+          "oklch(0.73 0.0145 244.72)",
+          "oklch(0.85 0.0099 244.72)",
+          "oklch(0.95 0.0033 244.72)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "辅助文字",
+        "tonalRamp": [
+          "oklch(0.15 0.0150 256.79)",
+          "oklch(0.26 0.0261 256.79)",
+          "oklch(0.37 0.0351 256.79)",
+          "oklch(0.49 0.0351 256.79)",
+          "oklch(0.61 0.0351 256.79)",
+          "oklch(0.73 0.0351 256.79)",
+          "oklch(0.85 0.0239 256.79)",
+          "oklch(0.95 0.0080 256.79)"
+        ]
+      },
+      "purple": {
+        "role": "secondary",
+        "displayName": "淡紫预测色",
+        "tonalRamp": [
+          "oklch(0.15 0.0532 272.96)",
+          "oklch(0.26 0.0923 272.96)",
+          "oklch(0.37 0.1242 272.96)",
+          "oklch(0.49 0.1242 272.96)",
+          "oklch(0.61 0.1242 272.96)",
+          "oklch(0.73 0.1242 272.96)",
+          "oklch(0.85 0.0847 272.96)",
+          "oklch(0.95 0.0282 272.96)"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "暖黄提示色",
+        "tonalRamp": [
+          "oklch(0.15 0.0471 79.42)",
+          "oklch(0.26 0.0817 79.42)",
+          "oklch(0.37 0.1100 79.42)",
+          "oklch(0.49 0.1100 79.42)",
+          "oklch(0.61 0.1100 79.42)",
+          "oklch(0.73 0.1100 79.42)",
+          "oklch(0.85 0.0750 79.42)",
+          "oklch(0.95 0.0250 79.42)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "预测阶段标题",
+        "purpose": "固定摘要中的阶段名。"
+      },
+      "measurement": {
+        "displayName": "测量数值",
+        "purpose": "概率、尺寸及表格数值，启用 tabular-nums。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "drawer-left",
+        "value": "8px 0 24px #0008",
+        "purpose": "展开的左侧样本抽屉。"
+      },
+      {
+        "name": "drawer-right",
+        "value": "-8px 0 24px #0008",
+        "purpose": "展开的右侧参数抽屉。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "background .15s, color .15s",
+        "purpose": "控制的短暂颜色响应。"
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition:none!important;animation:none!important",
+        "purpose": "响应系统减少动态效果偏好。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile-max",
+        "value": "760px"
+      },
+      {
+        "name": "compact-max",
+        "value": "1000px"
+      },
+      {
+        "name": "medium-max",
+        "value": "1250px"
+      },
+      {
+        "name": "wide-min",
+        "value": "1700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "导入与导出等主要操作。",
+      "html": "<button class=\"ds-primary\">导出 PNG</button>",
+      "css": ".ds-primary{font:600 11px Inter,\"Segoe UI\",\"Microsoft YaHei\",sans-serif;padding:10px 14px;border:1px solid var(--accent);border-radius:4px;background:var(--accent);color:#09231f;cursor:pointer;transition:background .15s,color .15s}.ds-primary:hover{background:#78e5d8}.ds-primary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.ds-primary:disabled{opacity:.45;cursor:not-allowed}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "次要操作与 CSV 导出。",
+      "html": "<button class=\"ds-secondary\">导出 CSV</button>",
+      "css": ".ds-secondary{font:11px Inter,\"Segoe UI\",\"Microsoft YaHei\",sans-serif;padding:10px 14px;border:1px solid var(--border);border-radius:4px;background:var(--hover);color:#e4edf5;cursor:pointer;transition:background .15s,color .15s}.ds-secondary:hover{background:var(--hover)}.ds-secondary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.ds-secondary:disabled{opacity:.45;cursor:not-allowed}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "样本库搜索输入。",
+      "html": "<label class=\"ds-search\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input aria-label=\"搜索样本\" placeholder=\"搜索 ID / 阶段\"></label>",
+      "css": ".ds-search{display:flex;align-items:center;gap:7px;color:var(--secondary);background:#0d151e;border:1px solid var(--border);border-radius:4px;padding:0 8px}.ds-search input{font:11px Inter,\"Segoe UI\",\"Microsoft YaHei\",sans-serif;border:0;background:none;color:#e4edf5;min-width:0;width:100%;height:30px}.ds-search input::placeholder{color:var(--secondary)}.ds-search input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}"
+    },
+    {
+      "name": "Inspector Navigation",
+      "kind": "nav",
+      "description": "分析、图层与导出三个固定标签页。",
+      "html": "<nav class=\"ds-tabs\"><button class=\"ds-selected\">分析</button><button>图层</button><button>导出</button></nav>",
+      "css": ".ds-tabs{height:40px;display:flex;background:var(--panel);border-block:1px solid var(--border)}.ds-tabs button{flex:1;font:11px Inter,\"Segoe UI\",\"Microsoft YaHei\",sans-serif;color:var(--secondary);background:none;border:0;cursor:pointer}.ds-tabs button:hover{background:var(--hover)}.ds-tabs button.ds-selected{color:var(--accent);background:#1b2c32;border-bottom:2px solid var(--accent)}.ds-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}"
+    },
+    {
+      "name": "Render Tag",
+      "kind": "chip",
+      "description": "当前生物学示意类型的状态文字。",
+      "html": "<span class=\"ds-tag\">ILLUSTRATIVE MODEL</span>",
+      "css": ".ds-tag{display:inline-block;border:1px solid #334050;border-radius:3px;padding:5px 7px;color:#a9b8c9;background:transparent;font:8px Inter,\"Segoe UI\",sans-serif;letter-spacing:.7px}"
+    },
+    {
+      "name": "Chart Panel",
+      "kind": "card",
+      "refersTo": "chart-panel",
+      "description": "模型评价图表的平整容器。",
+      "html": "<section class=\"ds-chart\"><h2>七阶段混淆矩阵</h2><p>独立测试集</p></section>",
+      "css": ".ds-chart{color:#e4edf5;background:var(--panel);border:1px solid var(--border);border-radius:5px;padding:20px;font:12px Inter,\"Segoe UI\",\"Microsoft YaHei\",sans-serif}.ds-chart h2{font-size:13px;font-weight:500;margin:0 0 12px}.ds-chart p{margin:0;color:var(--secondary);font-size:11px}"
+    },
+    {
+      "name": "Layer Row",
+      "kind": "custom",
+      "description": "色块、结构名称与显隐开关组成的图层行。",
+      "html": "<div class=\"ds-layer\"><input type=\"color\" value=\"#68bdb6\" aria-label=\"细胞膜颜色\"><button class=\"ds-layer-name\"><strong>细胞膜</strong><span>Cell membrane</span></button><button class=\"ds-eye\" aria-label=\"隐藏细胞膜\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg></button></div>",
+      "css": ".ds-layer{display:flex;align-items:center;padding:11px 8px;gap:11px;border-radius:4px;color:#e4edf5;background:var(--panel)}.ds-layer input{width:16px;height:16px;border:0;padding:0;background:none;cursor:pointer;border-radius:4px}.ds-layer button{background:none;border:0;color:inherit;cursor:pointer}.ds-layer-name{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:0;font-family:Inter,\"Segoe UI\",\"Microsoft YaHei\",sans-serif}.ds-layer-name strong{font-size:11px;font-weight:500}.ds-layer-name span{color:var(--secondary);font-size:9px}.ds-eye{padding:4px;color:var(--secondary)!important}.ds-eye:hover{background:var(--hover)}.ds-layer button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Scientific Imaging Workspace",
+    "overview": "以任务书确定的科学成像工作台为视觉依据。界面由深蓝黑工作面、紧凑控制和低对比度分隔组成；细胞结构本身承载画面复杂度。中文负责操作，英文用于阶段与科研术语。\n\n该记录依据当前样式与组件提取；布局策略的具体说明见 [工作台契约](docs/surface.md)。系统不依赖外部图片建立视觉身份。",
+    "keyCharacteristics": [
+      "深色工作面与独立滚动面板。",
+      "青绿表达交互选中，紫色和暖黄区分预测与示意来源。",
+      "紧凑标签配合等宽测量数值。"
+    ],
+    "rules": [
+      {
+        "name": "The Source Rule",
+        "body": "Measured、Predicted、Illustrative 必须保留文字名称，不能仅凭颜色区分数据来源。",
+        "section": "colors"
+      },
+      {
+        "name": "The Measurement Rule",
+        "body": "等宽字体用于概率、测量值和数据；连续中文说明使用无衬线正文。",
+        "section": "typography"
+      },
+      {
+        "name": "The Workplane Rule",
+        "body": "固定工作面保持平整；遮挡内容的临时抽屉才使用阴影表达层级。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 保持成像工作面与控制面板的层次清晰。",
+      "Do 同时显示来源文字和来源颜色。",
+      "Do 为数据数值保留表格数字和正确单位。",
+      "Do 在窄屏通过可关闭抽屉保留中央视口。"
+    ],
+    "donts": [
+      "Don't 将全局模型重要性描述为当前样本贡献。",
+      "Don't 将周期节点的等宽布局解释为真实持续时间。",
+      "Don't 用装饰性大卡片、强霓虹或多余渐变替代科研内容。"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "source": {
+    "exit_code": 0,
+    "count": 0,
+    "rules": {}
+  },
+  "url-1366": {
+    "exit_code": 2,
+    "count": 53,
+    "rules": {
+      "undersized-ui-text": 48,
+      "tiny-text": 4,
+      "low-contrast": 1
+    }
+  },
+  "url-1920": {
+    "exit_code": 2,
+    "count": 53,
+    "rules": {
+      "undersized-ui-text": 48,
+      "tiny-text": 4,
+      "low-contrast": 1
+    }
+  },
+  "url-mobile": {
+    "exit_code": 2,
+    "count": 22,
+    "rules": {
+      "undersized-ui-text": 22
+    }
+  }
+}
