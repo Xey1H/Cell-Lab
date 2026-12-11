@@ -177,6 +177,46 @@ test('canvas controls offer clear camera views, render modes and reversible pres
  const prediction=await page.locator('.prediction-title').innerText();await page.locator('.timeline-stages button').filter({hasText:'Anaphase'}).click();await expect(page.locator('.preview-stage')).toContainText('其他阶段示意预览');expect(await page.locator('.prediction-title').innerText()).toBe(prediction);await page.getByRole('button',{name:'2D 细胞插图',exact:true}).click();await expect(page.locator('.cell-illustration')).toHaveCount(1);await page.getByRole('button',{name:/返回模型预测/}).click();await expect(page.locator('.preview-stage')).toContainText('预测对应示意');await page.getByRole('button',{name:'3D 细胞示意',exact:true}).click();await expect(page.locator('.stage-comparison')).toHaveCount(0);await expect(page.locator('.webgl-host canvas')).toBeVisible();
 });
 
+test('3D fluorescence runs the optical pass and exports a clean alpha channel', async ({page}) => {
+  const shaderErrors: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && /WebGL|shader/i.test(message.text())) shaderErrors.push(message.text());
+  });
+  await page.goto('/?stage=Metaphase');
+  const host = page.locator('.webgl-host');
+  await expect(host).toHaveAttribute('data-render-pass', 'direct');
+  const builds = await host.getAttribute('data-geometry-builds');
+  const sceneCalls = Number(await host.getAttribute('data-scene-draw-calls'));
+  expect(sceneCalls).toBeGreaterThan(0);
+  expect(sceneCalls).toBeLessThanOrEqual(15);
+
+  await page.locator('.studio-render-modes').getByRole('button', {name: '模拟荧光', exact: true}).click();
+  await expect(host).toHaveAttribute('data-render-pass', 'bloom');
+  await expect(host).toHaveAttribute('data-geometry-builds', builds!);
+  expect(Number(await host.getAttribute('data-draw-calls'))).toBeGreaterThan(sceneCalls);
+
+  await page.getByRole('button', {name: '导出', exact: true}).click();
+  const ready = page.waitForEvent('download');
+  await page.getByRole('button', {name: '导出 PNG', exact: true}).click();
+  const png = await bytes(await ready);
+  const exportPixels = await page.evaluate(async base64 => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + base64;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const center = context.getImageData(image.width / 2 - 16, image.height / 2 - 16, 32, 32).data;
+    return {width: image.width, corner: context.getImageData(0, 0, 1, 1).data[3],
+      hasStructure: center.some((channel, index) => (index % 4 === 3) && channel > 30)};
+  }, png.toString('base64'));
+  expect(exportPixels).toEqual({width: 1920, corner: 0, hasStructure: true});
+  await expect(host).toHaveAttribute('data-render-pass', 'bloom');
+  expect(shaderErrors).toEqual([]);
+});
+
 
 test('fluorescence uses the shared views, preserves paired contours and keeps channel projects isolated', async ({ page, request }) => {
   await page.goto('/?sample=34551');
@@ -202,6 +242,23 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   expect(result.sample_id).toBe('32898_Ch4.ome.jpg');
   expect(result.model_version).toBe('fl-1.0.0');
   await expect(telophase).toHaveAttribute('aria-pressed', 'true');
+  const image = workspace.locator('.original-host .evidence-image').first();
+  await expect(workspace.getByRole('button', { name: '原图与轮廓',exact:true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(workspace.locator('.webgl-host canvas')).toHaveCount(0);
+  await expect(image.locator('.signal-centroids circle')).toHaveCount(2);
+  await expect(workspace.locator('.signal-readout')).toContainText('形心间距');
+  await expect(workspace.locator('.signal-readout')).toContainText('小区 / 大区面积');
+  await workspace.getByRole('button',{name:'纯原图',exact:true}).click();
+  await expect(image.locator('.measured-contours')).toHaveCount(0);
+  await workspace.getByRole('button',{name:'信号轮廓',exact:true}).click();
+  await expect(image.locator('.signal-centroids line')).toBeVisible();
+  await workspace.getByRole('button',{name:'明场对照',exact:true}).click();
+  const pair = workspace.getByRole('img',{name:'Cell 32898 的明场原图',exact:true});
+  await expect(pair).toHaveAttribute('src', /32898_Ch3\.ome\.jpg$/);
+  await expect.poll(() => pair.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await workspace.getByRole('button',{name:'关闭明场对照',exact:true}).click();
+  await expect(pair).toHaveCount(0);
+  await workspace.getByRole('group',{name:'阶段示意',exact:true}).getByRole('button',{name:'3D 细胞示意',exact:true}).click();
   await expect(workspace.locator('.webgl-host canvas')).toBeVisible();
   await workspace.getByRole('button', { name: '2D 细胞插图',exact:true }).click();
   await expect(workspace.locator('.cell-illustration')).toHaveAttribute('aria-label', result.prediction.stage+' 生物学示意图');
@@ -209,7 +266,6 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await expect(workspace.locator('.layer-group')).toBeVisible();
 
   await workspace.getByRole('button', { name: '原图与轮廓',exact:true }).click();
-  const image = workspace.locator('.original-host .evidence-image');
   await expect(image.locator('.measured-contours polygon')).toHaveCount(2);
   await expect(workspace.locator('.original-host .reference-label')).toContainText('Telophase');
   await workspace.getByRole('checkbox', { name: '显示分割遮罩与轮廓' }).uncheck();
@@ -232,6 +288,7 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   const updated=await (await adjusted).json();
   expect(updated.segmentation.modified).toBe(true);
   expect(updated.prediction.probabilities).toEqual(result.prediction.probabilities);
+  await expect(workspace.locator('.signal-readout')).toContainText('已人工修正');
   await workspace.getByRole('button',{name:'去审核',exact:true}).click();
   await workspace.locator('.review-form select').selectOption('Telophase');
 
@@ -245,6 +302,7 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   expect(exported.model_version).toBe('fl-1.0.0');
   expect(exported.reference_stage).toBe('Telophase');
   expect(exported.manual_stage).toBe('Telophase');
+  expect(exported.fluorescence_signal_geometry.regions).toHaveLength(updated.measurements.regions);
 
   await workspace.getByLabel('荧光图像文件').setInputFiles(sample);
   await expect(page.locator('.toast.error')).toContainText('通道不符');
@@ -256,10 +314,12 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await expect(workspace.locator('.original-host .evidence-meta')).toContainText('upload.jpg');
   await expect(workspace.locator('.prob-value')).toBeVisible();
   await expect(workspace.locator('.original-host .reference-label')).toHaveCount(0);
+  await expect(workspace.getByRole('button',{name:'明场对照',exact:true})).toHaveCount(0);
   await expect(telophase).toHaveAttribute('aria-pressed', 'false');
 
   await page.setViewportSize({width:390,height:844});
   await expect(workspace.getByRole('button',{name:'原图与轮廓',exact:true})).toBeVisible();
+  await expect(workspace.getByRole('region',{name:'荧光预测与复核'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await navLinks.nth(0).click();
   await expect(page.locator('.prediction-title')).toHaveText(brightfieldStage!);

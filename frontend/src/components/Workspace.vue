@@ -8,7 +8,7 @@ import {session,activeSample,health,examples as sampleLibraries,addFile,analyzeR
 import { useFileDrop } from '../fileDrop';
 import { notify } from '../feedback';
 import { featureLabels, keyFeatures, fluorescenceFeatures } from '../metrics';
-import { imaging, resultContours } from '../imaging';
+import { imaging, measureFluorescenceContours, resultContours } from '../imaging';
 
 const props = withDefaults(defineProps<{modality?: Modality}>(), {modality:'brightfield'});
 const isFluorescence = computed(() => props.modality === 'fluorescence');
@@ -33,7 +33,10 @@ const showDiagram=computed(()=>!!result.value||previewOnly.value);
 const views = {'3d':'3D 细胞示意','2d':'2D 细胞插图',original:'原图与轮廓'} as const;
 type View = keyof typeof views;
 const initialView = params.get('view') as View;
-const stage=ref<Stage>(stages.includes(params.get('stage') as Stage)?params.get('stage') as Stage:'G1'),view=ref<View>(Object.keys(views).includes(initialView) ? initialView : '3d'),tab=ref('analysis');
+const stage=ref<Stage>(stages.includes(params.get('stage') as Stage)?params.get('stage') as Stage:'G1'),view=ref<View>(
+  Object.keys(views).includes(initialView) ? initialView : isFluorescence.value && !previewOnly.value ? 'original' : '3d',
+),tab=ref('analysis');
+const diagramView = ref<Exclude<View, 'original'>>(initialView === '2d' ? '2d' : '3d');
 const visibleDiagram = computed(() => showDiagram.value && view.value !== 'original');
 const layers=ref(defaultLayers()),membrane=ref(.16),nucleus=ref(.13),rotate=ref(false),motion=ref(false),labels=ref(false),fluorescent=ref(params.get('mode')==='fluorescence'),highlight=ref('');
 const sidebar=ref(innerWidth>1000),inspectorOpen=ref(false),busy=ref(false),query=ref(''),evidence=ref(true),panelWidth=ref(336),presentation=ref(false),cameraPreset=ref<'perspective'|'front'|'side'|'top'>('perspective');
@@ -49,6 +52,15 @@ const info=computed(()=>biology[stage.value]);const pred=computed(()=>result.val
 const conflictWarning=computed(()=>active.value&&conflict(active.value));
 const pendingReview = computed(() => !!active.value && requiresReview(active.value) && !active.value.reviewed);
 const reviewDetails = computed(() => [...new Set([...(pred.value?.review_reasons ?? []), ...(result.value?.quality.warnings ?? [])])]);
+const topCandidates = computed(() => {
+  const prediction = pred.value;
+  return prediction
+    ? stages.map(stage => ({stage, probability:prediction.probabilities[stage]})).sort((a,b) => b.probability-a.probability).slice(0,2)
+    : [];
+});
+const pairedBrightfield = computed(() => isFluorescence.value && active.value?.exampleId
+  ? sampleLibraries.brightfield.find(example => example.id === active.value?.exampleId)
+  : undefined);
 const options=computed<RenderOptions>(()=>({stage:stage.value,layers:layers.value,membrane:membrane.value,nucleus:nucleus.value,rotate:rotate.value,motion:motion.value,labels:labels.value,fluorescent:fluorescent.value,highlight:highlight.value,scale:result.value?.render_params.area_scale||1,aspect:result.value?.render_params.aspect_ratio||1,orientation:result.value?.render_params.orientation_rad||0}));
 const filtered = computed(() => {
   const term = query.value.trim().toLowerCase();
@@ -64,6 +76,7 @@ function setView(next: View) {
   webglReady.value = false;
   view.value = next;
   if (next === 'original') presentation.value = false;
+  else diagramView.value = next;
 }
 function openEditor() { setView('original'); drawOnOpen.value = true; }
 function toggleEvidence() {
@@ -81,10 +94,22 @@ async function goToReview() {
   reviewForm.value?.scrollIntoView({ block: 'nearest' });
   reviewForm.value?.querySelector('select')?.focus({ preventScroll: true });
 }
-function step(delta:number){previewOnly.value=true;stage.value=stages[(stages.indexOf(stage.value)+delta+7)%7];}
+function previewStage(next: Stage) {
+  previewOnly.value = true;
+  stage.value = next;
+  if (isFluorescence.value && view.value === 'original') setView(diagramView.value);
+}
+function step(delta:number){previewStage(stages[(stages.indexOf(stage.value)+delta+7)%7]);}
 watch(stage,async()=>{highlight.value='';await nextTick();const track=viewportArea.value?.parentElement?.querySelector('.timeline-stages');const selected=track?.querySelector<HTMLElement>('button.active');if(track&&selected){const center=selected.offsetLeft-(track as HTMLElement).offsetLeft+selected.offsetWidth/2;track.scrollTo({left:center-track.clientWidth/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}});
 watch(playing,v=>{clearInterval(timer);if(v)timer=setInterval(()=>step(1),4500);});
-watch(()=>active.value?.id,()=>{highlight.value='';if(active.value?.result?.prediction)stage.value=active.value.result.prediction.stage;});
+watch(() => active.value?.id, (_, previous) => {
+  highlight.value = '';
+  if (active.value?.result?.prediction) stage.value = active.value.result.prediction.stage;
+  if (isFluorescence.value && (previous || (!params.has('view') && !params.has('stage')))) {
+    playing.value = false;
+    setView('original');
+  }
+});
 watch(options,o=>{session.settings[settingsKey.value]=o;},{deep:true});
 async function analyze(file:File, reference?:Stage, exampleId?:string){
   busy.value = true;
@@ -163,6 +188,7 @@ function exportResult() {
     modality: props.modality, reference_stage: record.reference ?? null,
     manual_stage: record.manualStage || null, reviewed: record.reviewed, notes: record.notes,
     model_version: record.result.model_info?.version ?? null, ...record.result,
+    ...(isFluorescence.value ? { fluorescence_signal_geometry: measureFluorescenceContours(record.result) } : {}),
   }, null, 2), `CellCycleLab-${props.modality}-result.json`,'application/json');
   notify('已导出分析结果。');
 }
@@ -215,7 +241,17 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <button class="icon-only library-toggle" :aria-label="sidebar?'折叠样本库':'展开样本库'" @click="sidebar=!sidebar">
             <PanelLeftClose v-if="sidebar" :size="15"/><PanelLeftOpen v-else :size="15"/>
           </button>
-          <button v-for="(name,key) in views" :key="key" :class="{active:view===key}" :aria-pressed="view===key" @click="setView(key)">{{name}}</button>
+          <template v-if="isFluorescence">
+            <button :class="{active:view==='original'}" :aria-pressed="view==='original'" @click="setView('original')">原图与轮廓</button>
+            <div class="stage-view-switch" role="group" aria-label="阶段示意">
+              <span aria-hidden="true">阶段示意</span>
+              <button :class="{active:view==='2d'}" :aria-pressed="view==='2d'" :aria-label="views['2d']" @click="setView('2d')">2D</button>
+              <button :class="{active:view==='3d'}" :aria-pressed="view==='3d'" :aria-label="views['3d']" @click="setView('3d')">3D</button>
+            </div>
+          </template>
+          <template v-else>
+            <button v-for="(name,key) in views" :key="key" :class="{active:view===key}" :aria-pressed="view===key" @click="setView(key)">{{name}}</button>
+          </template>
         </div>
         <button class="inspector-toggle" :class="{'needs-review':pendingReview}"
                 :aria-label="pendingReview?'参数与复核':'参数与图层'" :title="pendingReview?'参数与复核':'参数与图层'"
@@ -262,7 +298,16 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <CellIllustration :options="options" :background="background" @select="selectLayer"/>
         </div>
         <div v-else-if="view==='original'&&active" class="original-host">
-          <EvidencePanel large :record="active" :start-drawing="drawOnOpen" @updated="pred&&(stage=pred.stage)"/>
+          <section v-if="isFluorescence&&compactViewport&&(topCandidates.length||pendingReview)" class="signal-mobile-review" aria-label="荧光预测与复核">
+            <div v-if="topCandidates.length" class="signal-mobile-candidates">
+              <span v-for="candidate in topCandidates" :key="candidate.stage">
+                {{biology[candidate.stage].zh}} <strong>{{(candidate.probability*100).toFixed(1)}}%</strong>
+              </span>
+            </div>
+            <button v-if="pendingReview||conflictWarning" type="button" class="quiet" @click="goToReview"><AlertTriangle :size="13"/>去审核</button>
+            <p v-if="pendingReview&&reviewDetails.length">{{reviewDetails[0]}}</p>
+          </section>
+          <EvidencePanel large :record="active" :comparison="pairedBrightfield" :start-drawing="drawOnOpen" @updated="pred&&(stage=pred.stage)"/>
         </div>
         <section v-else-if="!busy" class="studio-empty start-guide">
           <ImageIcon :size="25" aria-hidden="true"/>
@@ -300,7 +345,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
    <div v-if="pendingReview||conflictWarning" class="review-alert" :class="{'reference-conflict':conflictWarning}">
      <AlertTriangle :size="15" aria-hidden="true"/>
      <span v-if="conflictWarning">参考 {{active?.reference}} / 预测 {{pred?.stage}}<small>{{active?.reviewed?'已人工审核':'标签不一致'}}</small></span>
-     <span v-else>建议人工复核<small>{{active?.error?'样本处理失败':pred?'对照原图与轮廓确认':'尚无模型预测'}}</small></span>
+     <span v-else>建议人工复核<small>{{active?.error?'样本处理失败':isFluorescence&&reviewDetails.length?reviewDetails[0]:pred?'对照原图与轮廓确认':'尚无模型预测'}}</small></span>
      <button type="button" @click="goToReview">去审核</button>
    </div>
    <div class="inspector-tabs"><button :class="{active:tab==='analysis'}" @click="tab='analysis'"><SlidersHorizontal :size="13"/>分析</button><button :class="{active:tab==='layers'}" :disabled="!layersAvailable" @click="tab='layers'"><Layers :size="13"/>图层</button><button :class="{active:tab==='export'}" @click="tab='export'"><Download :size="13"/>导出</button></div>
@@ -308,7 +353,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
     <template v-if="tab==='analysis'">
       <section v-if="pred" class="inspector-group candidate-group">
         <h2>预测候选 <span>模型概率</span></h2>
-        <div v-for="[s,p] in Object.entries(pred.probabilities).sort((a,b)=>b[1]-a[1]).slice(0,2)" :key="s" class="candidate"><strong>{{s}}</strong><b>{{(p*100).toFixed(1)}}%</b></div>
+        <div v-for="candidate in topCandidates" :key="candidate.stage" class="candidate"><strong>{{isFluorescence?biology[candidate.stage].zh:candidate.stage}} <small v-if="isFluorescence">{{candidate.stage}}</small></strong><b>{{(candidate.probability*100).toFixed(1)}}%</b></div>
         <details><summary>完整七阶段概率</summary><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
       </section>
       <section v-if="active" ref="reviewForm" class="inspector-group review-form">
@@ -341,9 +386,9 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
      <section class="inspector-group"><h2>分析结果</h2><button class="secondary export" :disabled="!result" @click="exportResult"><Download :size="15"/>导出结果 JSON</button></section>
      <section class="inspector-group"><h2>科研示意图片</h2><p class="muted">导出当前结构与图层设置。二维 SVG 保留可编辑矢量路径。</p><label class="select-label">背景<select v-model="background"><option value="transparent">透明背景</option><option value="#ffffff">白色背景</option><option value="#06090f">深色背景</option></select></label><label class="select-label">输出宽度<select v-model.number="resolution"><option :value="1920">1080p · 1920 px</option><option :value="2560">2K · 2560 px</option><option :value="3840">4K · 3840 px</option></select></label><label class="checkbox-label"><input v-model="labels" type="checkbox"/>结构标注</label><button class="primary export" :disabled="!visibleDiagram||(view==='3d'&&!webglReady)" @click="exportImage('png')"><Download :size="15"/>导出 PNG</button><button class="secondary export" :disabled="!visibleDiagram" @click="exportImage('svg')"><Download :size="15"/>导出矢量 SVG</button><p class="muted">{{view==='original'?'原图与轮廓请使用图像证据面板导出。':'三维支持 PNG；SVG 自动切换二维插图。'}}</p><button class="secondary export" :disabled="!session.samples.length" @click="exportBundle(options).catch(e=>notify(e.message, 'error'))">导出完整结果包 ZIP</button></section>
     </template>
-   </div><div class="inspector-footer"><i></i>所有细胞器位置与数量均为示意</div>
+   </div><div class="inspector-footer"><i></i>{{isFluorescence&&view==='original'?'荧光图的亮度和伪彩仅用于显示':'所有细胞器位置与数量均为示意'}}</div>
   </aside>
-  <footer class="timeline"><div class="timeline-label"><button :aria-label="playing?'暂停周期播放':'自动播放周期'" @click="playing=!playing"><Pause v-if="playing" :size="16"/><Play v-else :size="16"/></button><span>其他阶段示意<small>非该细胞时间序列</small></span></div><button class="timeline-prev" aria-label="上一阶段" @click="step(-1)"><ChevronLeft :size="16"/></button><div class="timeline-stages"><button v-for="(s,i) in stages" :key="s" :class="{active:stage===s,predicted:pred?.stage===s}" @click="previewOnly=true;stage=s"><i>{{i+1}}</i><span>{{s}}<small>{{biology[s].zh}}</small></span><ChevronRight v-if="i<6" :size="13"/></button></div><button class="timeline-next" aria-label="下一阶段" @click="step(1)"><ChevronRight :size="16"/></button></footer>
+  <footer class="timeline"><div class="timeline-label"><button :aria-label="playing?'暂停周期播放':'自动播放周期'" @click="playing=!playing"><Pause v-if="playing" :size="16"/><Play v-else :size="16"/></button><span>其他阶段示意<small>非该细胞时间序列</small></span></div><button class="timeline-prev" aria-label="上一阶段" @click="step(-1)"><ChevronLeft :size="16"/></button><div class="timeline-stages"><button v-for="(s,i) in stages" :key="s" :class="{active:stage===s,predicted:pred?.stage===s}" @click="previewStage(s)"><i>{{i+1}}</i><span>{{s}}<small>{{biology[s].zh}}</small></span><ChevronRight v-if="i<6" :size="13"/></button></div><button class="timeline-next" aria-label="下一阶段" @click="step(1)"><ChevronRight :size="16"/></button></footer>
  </main>
 
 </template>

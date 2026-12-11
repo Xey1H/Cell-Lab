@@ -818,6 +818,64 @@
 .segmentation-actions button, .polygon-tools button { padding-inline: 8px; }
 .draw-controls, .threshold-hint { margin-block: 8px; color: var(--warning); line-height: 1.6; }
 
+.stage-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--border);
+}
+.stage-view-switch > span {
+  margin-inline-end: 3px;
+  color: var(--secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.stage-view-switch button { min-width: 34px; justify-content: center; }
+.signal-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.signal-view-bar button { min-height: 33px; }
+.signal-frames.paired {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.signal-pair-image { display: grid; place-items: center; }
+.signal-pair-image img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.signal-frame .signal-frame-caption { margin-top: 5px; text-align: center; }
+.signal-a { --signal-color: #6de8dc; }
+.signal-b { --signal-color: #ffd083; }
+.signal-centroids { pointer-events: none; }
+.signal-centroids line { stroke: #eaf5fb; stroke-width: 1.1; stroke-dasharray: 4 3; }
+.signal-centroids circle { fill: var(--signal-color); stroke: #0c151e; stroke-width: 1; }
+.signal-centroids text {
+  fill: var(--signal-color);
+  stroke: #0b1119;
+  stroke-width: 2.8;
+  paint-order: stroke;
+  font-family: Consolas, monospace;
+  font-weight: 650;
+}
+.signal-readout {
+  padding: 13px;
+  margin-bottom: 9px;
+  background: #121e29;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.signal-readout h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 8px; margin-bottom: 9px; font-size: 14px; }
+.signal-readout h3 span { font-size: 11px; color: var(--accent); font-weight: 400; }
+.signal-readout dt { color: var(--signal-color, var(--secondary)); }
+.signal-readout p { margin-bottom: 6px; }
+.signal-mobile-review { display: none; }
+.candidate strong small { font-weight: 400; color: var(--secondary); }
+
 .prediction-summary { padding: 11px 14px; }
 .summary-source { margin-bottom: 4px; }
 .prediction-title h1 { font-size: 23px; }
@@ -883,6 +941,13 @@
   }
   .evidence-editor .evidence-preview { position: sticky; top: 0; }
   .evidence-editor .evidence-display-controls { display: flex; flex-direction: column; }
+  .fluorescence-evidence .evidence-body:has(.signal-frames.paired) {
+    grid-template-columns: minmax(300px, 1.55fr) minmax(220px, 1fr);
+  }
+}
+
+@container (max-width: 589px) {
+  .evidence-preview:has(.signal-view-bar) + .evidence-settings { margin-top: 12px; }
 }
 
 @media (max-width: 1000px) {
@@ -909,10 +974,29 @@
   .studio-scene-footer { padding-inline: 6px; }
   .studio-scene-footer p { font-size: 10px; }
   .original-host { padding: 6px; }
+  .fluorescence-evidence .signal-frame .evidence-image { width: min(100%, 290px); }
+  .fluorescence-evidence .evidence-meta { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+  .signal-mobile-review {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    margin: 0 7px 4px;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: #121e29;
+  }
+  .signal-mobile-candidates { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+  .signal-mobile-candidates strong { color: var(--accent); font-family: Consolas, monospace; }
+  .signal-mobile-review p { flex-basis: 100%; color: var(--warning); font-size: 11px; }
+  .signal-mobile-review button { white-space: nowrap; color: var(--warning); }
 }
 
 @media (max-width: 420px) {
   .studio-view-row .inspector-toggle { width: 33px; justify-content: center; padding-inline: 0; }
   .studio-view-row .inspector-toggle span { display: none; }
   .studio-view-row .view-switch button { font-size: 11px; padding-inline: 5px; }
+  .stage-view-switch { padding-inline-start: 4px; }
 }

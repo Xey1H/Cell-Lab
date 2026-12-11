@@ -1,7 +1,12 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { applyCellAppearance, buildCell, dispose } from './cell';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { applyCellAppearance, buildCell, cellMotion, dispose } from './cell';
+import { createCellTextures } from './materials';
 import type { RenderOptions } from '../types';
 
 export type CameraPreset = 'perspective' | 'front' | 'side' | 'top';
@@ -30,7 +35,10 @@ export class CellEngine {
   private scene = new T.Scene();
   private camera = new T.PerspectiveCamera(36, 1, .1, 100);
   private controls: OrbitControls;
-  private root: T.Group | null = null;
+  private root: ReturnType<typeof buildCell> | null = null;
+  private textures = createCellTextures();
+  private optics: { composer: EffectComposer; bloom: UnrealBloomPass; output: OutputPass } | null = null;
+  private darkField = new T.Color('#090d16');
   private observer: ResizeObserver;
   private frame = 0;
   private options: RenderOptions | null = null;
@@ -50,6 +58,7 @@ export class CellEngine {
   private hoverPending = false;
   private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private flight: Flight | null = null;
+  private motionStart: number | null = null;
   private dirty = true;
   private sized = false;
 
@@ -71,6 +80,10 @@ export class CellEngine {
     this.env = this.pmrem.fromScene(room, .04);
     this.scene.environment = this.env.texture;
     room.dispose();
+    this.renderer.info.autoReset = false;
+    this.scene.onAfterRender = () => {
+      this.host.dataset.sceneDrawCalls = String(this.renderer.info.render.calls);
+    };
     this.scene.add(new T.HemisphereLight(0xdce8ff, 0x263a46, .85));
     const lights: [[number, number, number], number, number][] = [
       [[-3, 5, 4], 2.2, 0xdbe9ff], [[4, 1, 2], .7, 0x7cddcf], [[0, 3, -4], 1.4, 0xb9a0e9],
@@ -80,7 +93,7 @@ export class CellEngine {
       light.position.set(...position);
       this.scene.add(light);
     }
-    this.camera.position.copy(directions.perspective).multiplyScalar(11.7);
+    this.camera.position.copy(directions.perspective).multiplyScalar(11);
     const canvas = this.renderer.domElement;
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -147,6 +160,7 @@ export class CellEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.optics?.composer.setSize(width, height);
     this.leaderSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     if (!this.sized) this.reset(true);
     this.sized = true;
@@ -231,10 +245,10 @@ export class CellEngine {
     const first = !this.root;
     const rebuild = !this.options || this.options.stage !== options.stage || this.options.replication !== options.replication;
     this.options = options;
-    this.renderer.toneMappingExposure = options.fluorescent ? .79 : .94;
+    this.renderer.toneMappingExposure = options.fluorescent ? .75 : .94;
     if (rebuild) {
       this.removeRoot();
-      this.root = buildCell(options);
+      this.root = buildCell(options, this.textures);
       this.scene.add(this.root);
       this.indexGeometry();
       this.host.dataset.geometryBuilds = String(++this.builds);
@@ -252,20 +266,54 @@ export class CellEngine {
     if (this.flight) this.moveAlongFlight(now);
     this.controls.autoRotate = !!this.options?.rotate && !this.flight;
     this.controls.update();
-    if (this.root && this.options) {
-      const motion = this.options.motion && !this.reducedMotion.matches ? 1 + Math.sin(now * .00065) * .003 : 1;
-      const scale = this.options.scale * motion;
-      if (this.root.scale.z !== scale) {
-        this.root.scale.z = scale;
-        this.invalidate();
-      }
+    if (this.root) {
+      const motionEnabled = this.options?.motion && !this.reducedMotion.matches;
+      this.motionStart = motionEnabled ? this.motionStart ?? now : null;
+      const time = this.motionStart === null ? 0 : (now - this.motionStart) * .001;
+      if (cellMotion(this.root, time)) this.invalidate();
     }
     if (this.dirty) this.draw();
     if (this.hoverPending) this.paintHover();
   };
 
+  private fluorescenceComposer() {
+    if (!this.optics && this.renderer.extensions.has('EXT_color_buffer_float')) {
+      const size = this.renderer.getSize(new T.Vector2()), ratio = this.renderer.getPixelRatio();
+      const buffer = new T.WebGLRenderTarget(size.x * ratio, size.y * ratio, {
+        type: T.HalfFloatType, samples: Math.min(4, this.renderer.capabilities.maxSamples),
+      });
+      const composer = new EffectComposer(this.renderer, buffer);
+      const bloom = new UnrealBloomPass(size, .28, .49, .56);
+      const output = new OutputPass();
+      composer.addPass(new RenderPass(this.scene, this.camera));
+      composer.addPass(bloom);
+      composer.addPass(output);
+      composer.setSize(size.x, size.y);
+      this.optics = { composer, bloom, output };
+    }
+    return this.optics?.composer;
+  }
+
+  private render(allowBloom: boolean) {
+    this.renderer.info.reset();
+    const composer = allowBloom && this.options?.fluorescent ? this.fluorescenceComposer() : null;
+    if (composer) {
+      const background = this.scene.background;
+      this.scene.background = background ?? this.darkField;
+      try {
+        composer.render();
+      } finally {
+        this.scene.background = background;
+      }
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+    this.host.dataset.renderPass = composer ? 'bloom' : 'direct';
+    this.host.dataset.drawCalls = String(this.renderer.info.render.calls);
+  }
+
   private draw() {
-    this.renderer.render(this.scene, this.camera);
+    this.render(true);
     this.updateLabels();
     this.updateGizmo();
     this.dirty = false;
@@ -306,7 +354,7 @@ export class CellEngine {
 
   reset(immediate = false) {
     const scale = Math.max(.75, this.options?.scale ?? 1);
-    this.fly(new T.Vector3(), directions.perspective, 11.7 * scale * Math.max(1, .85 / this.camera.aspect), immediate);
+    this.fly(new T.Vector3(), directions.perspective, 11 * scale * Math.max(1, .85 / this.camera.aspect), immediate);
   }
 
   fit(preset: CameraPreset = 'perspective') {
@@ -410,17 +458,24 @@ export class CellEngine {
     const old = this.renderer.getSize(new T.Vector2());
     const ratio = this.renderer.getPixelRatio(), oldBackground = this.scene.background;
     const height = Math.round(width * old.y / old.x);
+    const exportColor = background === 'transparent' ? null : new T.Color(background);
+    const useBloom = exportColor !== null && exportColor.getHSL({ h: 0, s: 0, l: 0 }).l < .16;
+    const composer = useBloom && this.options?.fluorescent ? this.fluorescenceComposer() : null;
     let url: string;
     try {
-      this.scene.background = background === 'transparent' ? null : new T.Color(background);
+      this.scene.background = exportColor;
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(width, height, false);
-      this.renderer.render(this.scene, this.camera);
+      composer?.setPixelRatio(1);
+      composer?.setSize(width, height);
+      this.render(useBloom);
       url = this.renderer.domElement.toDataURL('image/png');
     } finally {
       this.scene.background = oldBackground;
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(old.x, old.y, false);
+      composer?.setSize(old.x, old.y);
+      composer?.setPixelRatio(ratio);
       this.invalidate();
     }
     const labels = this.labelPoints(width, height);
@@ -455,7 +510,6 @@ export class CellEngine {
   private removeRoot() {
     if (!this.root) return;
     this.scene.remove(this.root);
-    this.root.userData.texture?.dispose();
     dispose(this.root);
     this.root = null;
   }
@@ -470,6 +524,10 @@ export class CellEngine {
     canvas.removeEventListener('pointermove', this.pointerMove);
     canvas.removeEventListener('pointerleave', this.clearHover);
     this.removeRoot();
+    this.textures.dispose();
+    this.optics?.bloom.dispose();
+    this.optics?.output.dispose();
+    this.optics?.composer.dispose();
     this.env.dispose();
     this.pmrem.dispose();
     this.renderer.dispose();
