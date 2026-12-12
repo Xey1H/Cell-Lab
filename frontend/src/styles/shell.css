@@ -115,6 +115,27 @@
   color: #b5c6d6;
 }
 
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 10px;
+  color: #e4edf5;
+  background: #1c2a36;
+  border: 1px solid #3a4d5e;
+  border-radius: 6px;
+  flex-shrink: 0;
+  transition: background .15s, border-color .15s, color .15s;
+}
+
+.repo-link:hover {
+  background: #243544;
+  border-color: #556e84;
+  color: #ffffff;
+}
+
 .save-state {
   display: flex;
   gap: 6px;
@@ -166,6 +187,10 @@
 
   .topbar nav a span, .save-state {
     display: none;
+  }
+
+  .repo-link {
+    margin-right: 6px;
   }
 }
 
@@ -233,6 +258,11 @@
 
   .project-actions {
     margin-left: 0;
+  }
+
+  .repo-link {
+    width: 34px;
+    margin-right: 4px;
   }
 
   .project-actions button {

@@ -45,3 +45,9 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 - 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 playwright test --config frontend/playwright.config.ts。原有 workflow.spec.ts 的 16 项通过。新增 experiments.spec.ts 检出重传图片自匹配、快捷键提交时引用缺失，修复后定向重跑 2 项均通过。覆盖配对缺图、预测分歧、审核后分母、未知及排除状态、示例开关、刷新恢复和导出转义。
 - 目视核对 1366 × 768 的批量列表、荧光双图、真实案例对照和分组统计（本地 data/new-*.png）。python -I _tools/links.py --skip test-results 检查无断链。
 - 本关口只验收桌面软件流程，不代表模型精度变化或外部验证。
+
+## 2026-12-12 · 顶栏 GitHub 仓库入口检查
+
+- `npm --prefix frontend run build`：通过（`vue-tsc --noEmit` 与 Vite 构建通过）。
+- 浏览器视觉与几何检查：Chromium 实测 1366 × 768 下 `.repo-link` 位于 `.save-state` 左侧且指向 `https://github.com/Xey1H/Cell-Lab`（`target="_blank"`），390 × 844 窄屏无横向溢出（`scrollWidth === innerWidth`），目视核对桌面与手机顶栏截图。
+- `python -I _tools/links.py --skip test-results`：全部文档链接与阶段输入通过，0 断链。
