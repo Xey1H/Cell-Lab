@@ -7,6 +7,10 @@ const sample={name:'34551_Ch3.ome.jpg',mimeType:'image/jpeg',buffer:readFileSync
 test('empty original view and mobile tools stay usable after previewing a stage', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');
+  const repo = page.locator('.project-actions .repo-link');
+  await expect(repo).toBeVisible();
+  await expect(repo).toHaveAttribute('href','https://github.com/Xey1H/Cell-Lab');
+  await expect(repo).toHaveAttribute('target','_blank');
   await expect(page.getByRole('button',{name:'重置视角',exact:true})).toHaveCount(0);
   await page.locator('.timeline-stages button').filter({hasText:'Metaphase'}).click();
   await expect(page.getByRole('group',{name:'三维视角方向'})).toBeVisible();

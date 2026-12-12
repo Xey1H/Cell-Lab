@@ -87,5 +87,3 @@
 .group-plot .batch-toolbar{margin:10px 0}
 .label-counts{display:flex;gap:14px;flex-wrap:wrap;color:var(--secondary);margin-bottom:12px}
 .label-counts b{color:var(--accent)}
-
-@media(min-width:1001px) and (max-width:1280px){.topbar{gap:10px}.topbar nav a{padding:0 8px}.topbar .save-state{display:none}}

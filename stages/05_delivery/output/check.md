@@ -51,3 +51,13 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 - 前端构建通过；依赖分块提示仍在。python -m pytest backend -q 原有 17 项及 backend/test_field.py 新增 4 项通过。
 - Playwright 原有 18 项通过；新流程 field.spec.ts 在增加卷积实验说明后选择器匹配两处，改为定位训练区后通过。覆盖框选、复核、灰度图与 SVG、标注 ZIP、训练数量不足、SQLite 快照。桌面检查 1366×768 与 1440×900 的视野、图表、导览和英文测验。另测 120 张批量裁剪和第二页 60 张显示。
 - python scripts/check_deployment.py 在独立无数据集目录校验首页、模型目录和两种输入推理。单独解压 Windows 包验证文件完整性、权重、首页、每通道 20 张示例和真实预测。依赖沿用本机 Python 环境，未在全新电脑安装。环境未安装 Docker，未验证容器构建、Linux 或 macOS。
+
+## 2026-12-12 · 顶栏 GitHub 仓库入口检查
+
+- `npm --prefix frontend run build`：通过（`vue-tsc --noEmit` 与 Vite 构建通过）。
+- 浏览器视觉与几何检查：Chromium 实测 1366 × 768 下 `.repo-link` 位于 `.save-state` 左侧且指向 `https://github.com/Xey1H/Cell-Lab`（`target="_blank"`），390 × 844 窄屏无横向溢出（`scrollWidth === innerWidth`），目视核对桌面与手机顶栏截图。
+- `python -I _tools/links.py --skip test-results`：全部文档链接与阶段输入通过，0 断链。
+
+## 2026-12-13 · 0.4 顶栏整合
+
+前端构建通过。Chromium 点击唯一仓库入口后，新标签页指向 https://github.com/Xey1H/Cell-Lab，工作台仍在原标签。1366 px 桌面图标距保存状态 12 px；已调整并验证 981、1024 和 1281 px 顶栏宽度。

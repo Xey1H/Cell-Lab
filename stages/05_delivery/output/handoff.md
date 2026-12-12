@@ -51,3 +51,11 @@ README 使用当前桌面版的五张截图，包含明场 G1、荧光双区域�
 [快速上手](../../../docs/quickstart.md)记录整视野、审核、统计、项目库及本地训练。powershell -ExecutionPolicy Bypass -File scripts/start.ps1 -ApiPort 8012 -WebPort 5174 可启动开发版。scripts/weights.py 校验并解包两套默认模型，保留已有文件。npm --prefix frontend run build 后运行 python scripts/windows_bundle.py 生成本地 data/CellCycleLab-0.4-Windows.zip。包中包含两套模型和已准备的 20 组示例。Docker Compose 只对本机开放端口，SQLite 使用命名数据卷。
 
 对照 20 张 Ch4 示例重复拼接为 120 格的 16 位 OME TIFF，直径 25 px 时初始 138 框，30 张裁剪分析失败。用户主动选择相邻小目标合框后 120 框均收到结果。并非独立采样或精度验证；真实实验务必检查漏检、错误拆分或合并。后续需要独立平台数据和多用户、时序功能另行验收。
+
+## 2026-12-12 · 顶栏 GitHub 仓库入口
+
+在顶栏项目区（保存状态左侧）增加 GitHub 仓库圆角线框图标链接，新标签页打开 [Xey1H/Cell-Lab](https://github.com/Xey1H/Cell-Lab)。桌面与窄屏高度及边框与项目按钮对齐，不挤占主导航或引起移动端横向溢出。未修改后端接口、训练代码或冻结模型产物。
+
+## 2026-12-13 · 0.4 顶栏整合
+
+将远端仓库入口与 0.4 新导航合并。复用 lucide-vue-next 的 Github 图标，保留新标签页跳转、无障碍名称和键盘焦点。更新本地 Windows 包。

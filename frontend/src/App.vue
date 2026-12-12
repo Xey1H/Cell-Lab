@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,ref,onMounted,watch,nextTick} from 'vue';import {useRoute} from 'vue-router';
-import {Atom,Scan,Box,Microscope,FlaskConical,BrainCircuit,FolderOpen,Save,Download,HelpCircle,FilePlus2,ChevronDown,Pencil} from 'lucide-vue-next';
+import {Atom,Github,Scan,Box,Microscope,FlaskConical,BrainCircuit,FolderOpen,Save,Download,HelpCircle,FilePlus2,ChevronDown,Pencil} from 'lucide-vue-next';
 import {session,saveStatus,storageError,initializeSession,refreshServices,health,projectFile,importProject,exportBundle,newProject,projectBusy} from './session';
 import { confirmAction, notify } from './feedback';
 import ProjectLibrary from './components/ProjectLibrary.vue';
@@ -63,6 +63,9 @@ async function fresh() {
 <header class="topbar"><RouterLink class="brand" to="/studio"><Atom :size="23"/><strong>CellCycle<span>Lab</span></strong><span class="version">0.4</span></RouterLink>
 <nav aria-label="主导航"><RouterLink to="/studio" :class="{active:route.name==='studio'}"><Box :size="16"/>细胞识别 <span>明场</span></RouterLink><RouterLink to="/fluorescence" :class="{active:fluorescenceRoute}"><Microscope :size="16"/>荧光识别</RouterLink><RouterLink to="/field" :class="{active:route.name==='field'}"><Scan :size="16"/>视野分析</RouterLink><RouterLink to="/analysis" :class="{active:route.name==='analysis'}"><FlaskConical :size="16"/>分析与评估</RouterLink><RouterLink to="/training" :class="{active:route.name==='training'}"><BrainCircuit :size="16"/>模型训练</RouterLink><RouterLink to="/guide" :class="{active:route.name==='guide'}">入门 / Guide</RouterLink></nav>
 <div class="project-actions">
+  <a class="repo-link" href="https://github.com/Xey1H/Cell-Lab" target="_blank" rel="noopener noreferrer" title="GitHub 仓库" aria-label="GitHub 仓库">
+    <Github :size="18" :stroke-width="1.9" aria-hidden="true"/>
+  </a>
   <span class="save-state" :title="storageError||saveStatus"><Save :size="13"/>{{saveStatus}}</span>
   <details ref="menu" class="project-menu" @keydown.esc="closeMenu">
     <summary><FolderOpen :size="16"/>项目<ChevronDown :size="13"/></summary>
