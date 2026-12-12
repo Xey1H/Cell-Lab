@@ -248,6 +248,32 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await expect(image.locator('.signal-centroids circle')).toHaveCount(2);
   await expect(workspace.locator('.signal-readout')).toContainText('形心间距');
   await expect(workspace.locator('.signal-readout')).toContainText('小区 / 大区面积');
+  const profile = workspace.getByRole('slider',{name:'沿剖面查看原图灰度'});
+  await profile.hover();
+  await expect(image.locator('.pixel-probe')).toBeVisible();
+  await profile.focus();
+  await profile.press('Home');
+  await profile.press('ArrowRight');
+  await expect(profile).toHaveAttribute('aria-valuenow','1');
+  await expect(workspace.locator('.signal-profile output')).toContainText('灰度');
+  await profile.blur();
+  const profileDownload = page.waitForEvent('download');
+  await workspace.getByRole('button', {name:'导出灰度剖面 CSV'}).click();
+  const csv = (await bytes(await profileDownload)).toString().trim().split(/\r?\n/);
+  expect(csv[0]).toBe('x_px,y_px,gray_8bit');
+  const decoded = await page.evaluate(async (src:string) => {
+    const original = new Image();
+    original.src = src;
+    await original.decode();
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.drawImage(original,0,0);
+    return Array.from(ctx.getImageData(0,0,66,66).data);
+  },result.preview_png);
+  expect(csv.length).toBe(67);
+  for (const row of csv.slice(1)) {
+    const [x,y,gray] = row.split(',').map(Number);
+    expect(gray).toEqual(decoded[(y*66+x)*4]);
+  }
   await workspace.getByRole('button',{name:'纯原图',exact:true}).click();
   await expect(image.locator('.measured-contours')).toHaveCount(0);
   await workspace.getByRole('button',{name:'信号轮廓',exact:true}).click();
@@ -260,6 +286,13 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   expect(await pair.evaluate(img => img.getBoundingClientRect().width / img.parentElement!.clientWidth)).toBeCloseTo(1.25, 2);
   const zoomedViewBox = await image.locator('svg').getAttribute('viewBox');
   expect(zoomedViewBox?.split(' ').map(Number)[2]).toBeCloseTo(52.8);
+  await workspace.getByRole('button',{name:'叠加',exact:true}).click();
+  await expect(image.locator('.brightfield-overlay')).toHaveAttribute('href', /32898_Ch3\.ome\.jpg$/);
+  await expect(image.locator('svg')).toHaveAttribute('viewBox', zoomedViewBox!);
+  await workspace.getByRole('slider',{name:'明场叠加透明度'}).press('End');
+  await expect(image.locator('.brightfield-overlay')).toHaveAttribute('opacity','1');
+  await workspace.getByRole('button',{name:'并排',exact:true}).click();
+  await expect(pair).toBeVisible();
   await workspace.getByRole('button',{name:'关闭明场对照',exact:true}).click();
   await expect(pair).toHaveCount(0);
   await workspace.getByRole('group',{name:'阶段示意',exact:true}).getByRole('button',{name:'3D 细胞示意',exact:true}).click();
@@ -285,6 +318,9 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
     slider.value='1.6';slider.dispatchEvent(new Event('input',{bubbles:true}));
   });
   await expect(image.locator('feFuncR')).toHaveAttribute('exponent','0.625');
+  await workspace.getByRole('button',{name:'纯原图',exact:true}).click();
+  await expect(image.locator('feFuncR')).toHaveAttribute('exponent','1');
+  await expect(workspace.getByRole('combobox',{name:'荧光图伪彩'})).toHaveValue('gray');
 
   await workspace.getByText('修正分割',{exact:true}).click();
   await workspace.getByRole('checkbox',{name:'手动阈值'}).check();
@@ -340,6 +376,26 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await workspace.getByRole('button',{name:'关闭参数面板'}).click();
   await workspace.getByRole('button',{name:'原图与轮廓',exact:true}).click();
   await expect(workspace.locator('.original-host .evidence-meta')).toContainText('upload.jpg');
+});
+
+test('desktop example navigation follows the filtered list and resets the overlay', async ({page}) => {
+  await page.goto('/#/fluorescence');
+  await page.getByRole('button',{name:'G1 样本',exact:true}).click();
+  const original = page.locator('.original-host');
+  await expect(original.locator('.signal-readout')).toContainText('前景平均灰度');
+  await expect(original.locator('.signal-profile .marker')).toHaveCount(1);
+  await page.getByRole('searchbox',{name:'搜索荧光案例'}).fill('G1');
+  const next = page.getByRole('button',{name:'下一示例'});
+  await expect(page.getByRole('button',{name:'上一示例'})).toBeDisabled();
+  await page.getByRole('button',{name:'明场对照',exact:true}).click();
+  await page.getByRole('button',{name:'叠加',exact:true}).click();
+  await next.click();
+  await expect(original.locator('.evidence-meta')).toContainText('24520_Ch4');
+  await expect(original.locator('.brightfield-overlay')).toHaveCount(0);
+  await expect(page.locator('.example-stepper small')).toHaveText('2 / 3');
+  await page.getByRole('button',{name:'上一示例'}).click();
+  await expect(original.locator('.evidence-meta')).toContainText('34551_Ch4');
+  await expect(page.locator('.recent-row')).toHaveCount(2);
 });
 
 test('fluorescence training detail uses the actual evaluation and is readable on mobile', async ({page}) => {

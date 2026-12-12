@@ -7,6 +7,7 @@ import { useImageView } from '../imageView';
 import { notify } from '../feedback';
 import { measureFluorescenceContours, resultContours } from '../imaging';
 import type { SampleExample } from '../types';
+import SignalProfile from './SignalProfile.vue';
 
 const props = defineProps<{record?: CellRecord; large?: boolean; startDrawing?: boolean; comparison?: SampleExample}>();
 const emit = defineEmits<{updated: []; edit: []}>();
@@ -32,6 +33,19 @@ function adjustZoom(factor: number) {
 }
 const contrast = ref(1), showMask = ref(true), sharpPixels = ref(true);
 const brightness = ref(1), gamma = ref(1), lut = ref('gray');
+const inspectedPixel = ref<{x:number; y:number} | null>(null);
+const enhanced = computed(() => brightness.value !== 1 || gamma.value !== 1 || lut.value !== 'gray');
+function resetEnhancement() {
+  brightness.value = 1;
+  gamma.value = 1;
+  lut.value = 'gray';
+}
+function originalOnly() {
+  overlay.value = false;
+  showMask.value = false;
+  manualThreshold.value = false;
+  resetEnhancement();
+}
 const lutId = useId() + '-signal';
 const colorMatrix = computed(() =>
   (lut.value === 'green' ? [.21,1,.38] : lut.value === 'cyan' ? [.16,.95,1] : [1,1,1])
@@ -44,7 +58,10 @@ const measuredContours = computed(() => resultContours(active.value?.result));
 const fluorescenceDetail = computed(() => isFluorescence.value && props.large);
 const signal = computed(() => fluorescenceDetail.value ? measureFluorescenceContours(active.value?.result) : null);
 const pairOpen = ref(false), pairUnavailable = ref(false);
+const overlay = ref(false), blend = ref(.5);
+const fused = computed(() => pairOpen.value && props.comparison && overlay.value && !pairUnavailable.value);
 function togglePair() {
+  overlay.value = false;
   if (!pairOpen.value) pairUnavailable.value = false;
   pairOpen.value = !pairOpen.value;
 }
@@ -71,11 +88,12 @@ watch(() => active.value?.id, () => {
   clearDrawing();
   error.value = '';
   contrast.value = 1;
-  brightness.value = 1;
-  gamma.value = 1;
-  lut.value = 'gray';
+  resetEnhancement();
+  inspectedPixel.value = null;
   if (isFluorescence.value) showMask.value = true;
   pairOpen.value = false;
+  overlay.value = false;
+  blend.value = .5;
   pairUnavailable.value = false;
   manualThreshold.value = false;
   threshold.value = active.value?.result?.segmentation?.threshold ?? .5;
@@ -156,7 +174,8 @@ const rubberBand = computed(() => {
 });
 const handleRadius = computed(() => Math.max(size.value.width, size.value.height) / (115 * zoom.value));
 
-watch([source, manualThreshold], async ([url, enabled], _, cleanup) => {
+const needsPixels = computed(() => manualThreshold.value || (fluorescenceDetail.value && !!signal.value));
+watch([source, needsPixels], async ([url, enabled], _, cleanup) => {
   let current = true;
   cleanup(() => { current = false; });
   pixels.value = undefined;
@@ -188,11 +207,12 @@ watch([source, manualThreshold], async ([url, enabled], _, cleanup) => {
   } catch {
     if (current) thresholdOverlay.value = '';
   }
-});
+}, { immediate: true });
 
 const overlayCanvas = document.createElement('canvas');
-watch([pixels, threshold, polarity], () => {
+watch([pixels, threshold, polarity, manualThreshold], () => {
   cancelAnimationFrame(thresholdFrame);
+  if (!manualThreshold.value) { thresholdOverlay.value = ''; return; }
   thresholdFrame = requestAnimationFrame(() => {
     const preview = pixels.value;
     if (!preview) return;
@@ -228,6 +248,7 @@ async function process(manual = false, reset = false) {
     if (item.error) throw new Error(item.error);
     if (active.value?.id === item.id) {
       clearDrawing();
+      showMask.value = true;
       manualThreshold.value = false;
       threshold.value = item.result?.segmentation?.threshold ?? .5;
       if (reset) polarity.value = isFluorescence.value ? 'bright' : 'auto';
@@ -244,7 +265,7 @@ async function process(manual = false, reset = false) {
 function exportOverlay() {
   if (!active.value?.result) return;
   const { width, height } = size.value;
-  textFile(imageContourSvg(source.value, width, height, measuredContours.value),
+  textFile(imageContourSvg(source.value, width, height, measuredContours.value, isFluorescence.value),
     isFluorescence.value ? 'CellCycleLab-fluorescence-image-and-contours.svg' : 'CellCycleLab-measured-image-and-contour.svg',
     'image/svg+xml');
   notify('已导出原图与轮廓。');
@@ -259,14 +280,22 @@ function exportOverlay() {
       <div class="evidence-preview">
       <div v-if="fluorescenceDetail" class="signal-view-bar">
         <div class="segmented" role="group" aria-label="荧光图层">
-          <button type="button" :class="{active:showMask}" :aria-pressed="showMask" :disabled="!active.result||drawing" @click="showMask=true;manualThreshold=false">信号轮廓</button>
-          <button type="button" :class="{active:!showMask}" :aria-pressed="!showMask" :disabled="drawing" @click="showMask=false;manualThreshold=false">纯原图</button>
+          <button type="button" :class="{active:showMask&&!manualThreshold}" :aria-pressed="showMask&&!manualThreshold" :disabled="!active.result||drawing" @click="showMask=true;manualThreshold=false">信号轮廓</button>
+          <button type="button" :class="{active:!showMask&&!enhanced&&!manualThreshold&&!fused}" :aria-pressed="!showMask&&!enhanced&&!manualThreshold&&!fused" :disabled="drawing" @click="originalOnly">纯原图</button>
         </div>
         <button v-if="comparison" type="button" class="quiet signal-compare" :aria-expanded="pairOpen" @click="togglePair">
           <Columns2 :size="14"/>{{pairOpen?'关闭明场对照':'明场对照'}}
         </button>
       </div>
-      <div class="signal-frames" :class="{paired:pairOpen&&comparison}">
+      <div v-if="pairOpen&&comparison&&!pairUnavailable" class="blend-controls">
+        <div class="segmented" role="group" aria-label="对照方式">
+          <button :class="{active:!overlay}" :aria-pressed="!overlay" @click="overlay=false">并排</button>
+          <button :class="{active:overlay}" :aria-pressed="overlay" @click="overlay=true">叠加</button>
+        </div>
+        <label v-if="fused">明场 {{Math.round(blend*100)}}%<input v-model.number="blend" type="range" aria-label="明场叠加透明度" min="0" max="1" step=".05"/></label>
+        <span v-else>同步缩放与平移</span>
+      </div>
+      <div class="signal-frames" :class="{paired:pairOpen&&comparison&&!fused, fused}">
       <div class="signal-frame">
       <div class="evidence-image interactive-image" :class="{drawing, 'can-pan':zoom>1}">
         <svg ref="svg" :viewBox="viewBox" aria-label="原图、分割与轮廓编辑区"
@@ -284,10 +313,13 @@ function exportOverlay() {
             </filter>
           </defs>
           <image :href="source" :width="size.width" :height="size.height"
-                 :class="{pixelated:sharpPixels}" :filter="isFluorescence?`url(#${lutId})`:undefined"
+                 :class="{pixelated:sharpPixels}" :filter="isFluorescence&&enhanced?`url(#${lutId})`:undefined"
                  :style="isFluorescence?undefined:{filter:`contrast(${contrast})`}" />
+          <image v-if="fused&&comparison" class="brightfield-overlay" :class="{pixelated:sharpPixels}"
+                 :href="'/api/samples/'+encodeURIComponent(comparison.file)" :width="size.width" :height="size.height"
+                 :opacity="blend" style="mix-blend-mode:screen" @error="pairUnavailable=true"/>
           <image v-if="manualThreshold&&thresholdOverlay&&!drawing" :href="thresholdOverlay" :width="size.width" :height="size.height" class="pixelated" />
-          <g v-else-if="showMask&&active.result" class="measured-contours" fill="#45d6c522" stroke="#45d6c5">
+          <g v-else-if="showMask&&active.result" class="measured-contours" fill="#45d6c51a" stroke="#45d6c5" :transform="isFluorescence?'translate(.5 .5)':undefined">
             <polygon v-for="(contour,index) in measuredContours" :key="index" :points="svgPoints(contour)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
             <g v-if="signal&&!drawing" class="signal-centroids" role="img" aria-label="荧光区域形心">
               <line v-if="signal.regions.length===2" :x1="signal.regions[0].x" :y1="signal.regions[0].y" :x2="signal.regions[1].x" :y2="signal.regions[1].y" vector-effect="non-scaling-stroke"/>
@@ -296,6 +328,11 @@ function exportOverlay() {
                 <text :x="1.25/zoom" :y="-1/zoom" :font-size="3/zoom" vector-effect="non-scaling-stroke">{{i===0?'A':'B'}}</text>
               </g>
             </g>
+          </g>
+          <g v-if="inspectedPixel&&!manualThreshold&&!drawing" class="pixel-probe" :transform="`translate(${inspectedPixel.x+.5} ${inspectedPixel.y+.5}) scale(${1/zoom})`" fill="none" stroke="#ffda8c">
+            <circle r="1" stroke="#17202c" stroke-width=".52"/>
+            <circle r="1" stroke-width=".29"/>
+            <path d="M-2.3 0h1 M1.3 0h1 M0 -2.3v1 M0 1.3v1" stroke-width=".26"/>
           </g>
           <polygon v-for="(contour,index) in completedContours" :key="index" :points="svgPoints(contour)" fill="#e6b86a25" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
           <polygon v-if="closed" :points="polygon" fill="#e6b86a25" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
@@ -307,9 +344,9 @@ function exportOverlay() {
                   :data-vertex="i" fill="#e6b86a" stroke="#352819" stroke-width="1" vector-effect="non-scaling-stroke"/>
         </svg>
       </div>
-      <p v-if="pairOpen&&comparison" class="signal-frame-caption">荧光原图 · Ch4</p>
+      <p v-if="pairOpen&&comparison" class="signal-frame-caption">{{fused?'Ch4 + Ch3 · 按像素叠加，未校正通道偏移':enhanced?'荧光增强 · Ch4':'荧光 · Ch4'}}</p>
       </div>
-      <div v-if="pairOpen&&comparison" class="signal-frame">
+      <div v-if="pairOpen&&comparison&&!fused" class="signal-frame">
         <div class="evidence-image signal-pair-image">
           <img v-if="!pairUnavailable" :src="'/api/samples/'+encodeURIComponent(comparison.file)" :alt="'Cell '+comparison.id+' 的明场原图'"
                :class="{pixelated:sharpPixels}" :style="pairedImageStyle" @error="pairUnavailable=true"/>
@@ -324,7 +361,7 @@ function exportOverlay() {
           <button type="button" aria-label="重置原图视野" :aria-description="'当前缩放 '+zoomPercent" title="重置原图视野" @click="resetView">{{zoomPercent}}</button>
           <button type="button" aria-label="放大原图" title="放大原图" :disabled="zoom>=4" @click="adjustZoom(1.25)"><Plus :size="15"/></button>
         </div>
-        <span>{{pairOpen&&comparison?'从荧光图拖动可同步平移':'滚轮缩放 · 放大后可拖动'}}</span>
+        <span>{{pairOpen&&comparison&&!fused?'从荧光图拖动可同步平移':'滚轮缩放 · 放大后可拖动'}}</span>
       </div>
       <div class="evidence-meta"><strong>{{active.name}}</strong><span v-if="active.result">{{size.width}} × {{size.height}} px</span></div>
       <p v-if="pairOpen&&comparison" class="muted">配对案例 · Cell {{comparison.id}}</p>
@@ -336,7 +373,11 @@ function exportOverlay() {
         <dl class="measurement-grid">
           <div><dt>前景面积</dt><dd>{{active.result.features.foreground_px2}} px²</dd></div>
           <div><dt>分割区域</dt><dd>{{active.result.features.regions}} 个</dd></div>
-          <div v-for="(region,i) in signal?.regions" :key="i">
+          <template v-if="signal?.regions.length===1">
+            <div><dt>前景平均灰度</dt><dd>{{active.result.features.mean_gray?.toFixed(1)??'—'}} / 255</dd></div>
+            <div><dt>形心 A · x, y</dt><dd>{{signal.regions[0].x.toFixed(1)}}, {{signal.regions[0].y.toFixed(1)}} px</dd></div>
+          </template>
+          <div v-for="(region,i) in signal?.regions.length===2?signal.regions:[]" :key="i">
             <dt :class="i?'signal-b':'signal-a'">区域 {{i===0?'A':'B'}} · 轮廓面积</dt><dd>{{region.area_px2.toFixed(1)}} px²</dd>
           </div>
           <template v-if="signal?.center_distance_px!=null&&signal.small_to_large_area_ratio!=null">
@@ -345,22 +386,24 @@ function exportOverlay() {
           </template>
         </dl>
         <p v-if="active.result.quality.warnings.length" class="quality-warning">{{active.result.quality.warnings[0]}}</p>
-        <small>轮廓标记荧光信号范围，A/B 和间距按分割轮廓计算。</small>
+        <small>{{signal?.regions.length===2?'A、B 标记两处荧光区域的形心。':'轮廓标记荧光信号范围。'}}</small>
       </div>
+      <SignalProfile v-if="signal?.regions.length&&pixels&&!manualThreshold&&!drawing" :sample-name="active.name" :pixels="pixels" :regions="signal.regions" @inspect="inspectedPixel=$event"/>
       <div class="evidence-display-controls">
         <label class="compact-slider canvas-zoom-slider"><ZoomIn :size="13"/>缩放 <input v-model.number="zoom" type="range" min="1" max="4" step=".1" aria-label="原图缩放"/></label>
         <button v-if="zoom>1" type="button" class="quiet canvas-zoom-slider" @click="resetView">重置视野</button>
         <label v-if="!isFluorescence" class="compact-slider">显示对比度<input v-model.number="contrast" type="range" min=".6" max="2.5" step=".1" aria-label="原图显示对比度"/></label>
         <label class="checkbox-label"><input v-model="sharpPixels" type="checkbox"/>像素锐利显示</label>
+        <label v-if="fluorescenceDetail" class="quick-lut">伪彩<select v-model="lut" aria-label="荧光图伪彩"><option value="gray">灰度</option><option value="green">绿荧光</option><option value="cyan">青荧光</option></select></label>
         <label class="checkbox-label" :class="{'signal-overlay-option':fluorescenceDetail}"><input v-model="showMask" type="checkbox"/>显示分割遮罩与轮廓</label>
       </div>
-      <small class="canvas-display-hint"><span>滚轮缩放，放大后可拖动。</span>显示设置仅用于查看。</small>
-      <details v-if="isFluorescence">
+      <small class="canvas-display-hint"><span>滚轮缩放，放大后可拖动。</span>{{isFluorescence?'显示增强不影响测量与预测。':'显示设置仅用于查看。'}}</small>
+      <details v-if="isFluorescence" class="signal-settings">
         <summary>荧光图像显示设置</summary>
         <label class="compact-slider">亮度 <b>{{brightness.toFixed(1)}}</b><input v-model.number="brightness" type="range" min=".5" max="3" step=".1" aria-label="荧光图亮度"/></label>
         <label class="compact-slider">伽马 <b>{{gamma.toFixed(1)}}</b><input v-model.number="gamma" type="range" min=".5" max="2.5" step=".1" aria-label="荧光图伽马"/></label>
-        <label class="select-label">伪彩<select v-model="lut" aria-label="荧光图伪彩"><option value="gray">灰度</option><option value="green">绿荧光</option><option value="cyan">青荧光</option></select></label>
-        <button class="quiet" @click="brightness=1;gamma=1;lut='gray'">重置显示增强</button>
+        <label v-if="!fluorescenceDetail" class="select-label">伪彩<select v-model="lut" aria-label="荧光图伪彩"><option value="gray">灰度</option><option value="green">绿荧光</option><option value="cyan">青荧光</option></select></label>
+        <button class="quiet" :disabled="!enhanced" @click="resetEnhancement">重置显示增强</button>
       </details>
       <details :open="correctionsOpen" @toggle="correctionsOpen=($event.target as HTMLDetailsElement).open">
         <summary>修正分割</summary>

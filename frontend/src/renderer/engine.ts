@@ -163,12 +163,14 @@ export class CellEngine {
     this.optics?.composer.setSize(width, height);
     this.leaderSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     if (!this.sized) this.reset(true);
+    else if (this.framedPreset && !this.options?.rotate) this.fit(this.framedPreset, true);
     this.sized = true;
     this.invalidate();
   }
 
   private invalidate = () => { this.dirty = true; };
-  private interactionStarted = () => { this.flight = null; this.clearHover(); };
+  private framedPreset: CameraPreset | null = 'perspective';
+  private interactionStarted = () => { this.framedPreset = null; this.flight = null; this.clearHover(); };
   private pointerDown = (event: PointerEvent) => { this.down.set(event.clientX, event.clientY); };
   private pointerUp = (event: PointerEvent) => {
     if (event.button === 0 && Math.hypot(event.clientX - this.down.x, event.clientY - this.down.y) <= 5) {
@@ -243,9 +245,11 @@ export class CellEngine {
 
   update(options: RenderOptions) {
     const first = !this.root;
+    const geometryChanged = this.options?.scale !== options.scale || this.options.aspect !== options.aspect ||
+      this.options.orientation !== options.orientation || this.options.stage !== options.stage;
     const rebuild = !this.options || this.options.stage !== options.stage || this.options.replication !== options.replication;
     this.options = options;
-    this.renderer.toneMappingExposure = options.fluorescent ? .75 : .94;
+    this.renderer.toneMappingExposure = options.fluorescent ? .64 : .89;
     if (rebuild) {
       this.removeRoot();
       this.root = buildCell(options, this.textures);
@@ -253,10 +257,11 @@ export class CellEngine {
       this.indexGeometry();
       this.host.dataset.geometryBuilds = String(++this.builds);
       this.clearHover();
-      if (first) this.reset(true);
     } else if (this.root) {
       applyCellAppearance(this.root, options);
     }
+    if (first) this.reset(true);
+    else if (geometryChanged && this.framedPreset && !options.rotate) this.fit(this.framedPreset);
     this.invalidate();
   }
 
@@ -352,20 +357,35 @@ export class CellEngine {
     this.invalidate();
   }
 
-  reset(immediate = false) {
-    const scale = Math.max(.75, this.options?.scale ?? 1);
-    this.fly(new T.Vector3(), directions.perspective, 11 * scale * Math.max(1, .85 / this.camera.aspect), immediate);
+  reset(immediate = false) { this.fit('perspective', immediate); }
+
+  fit(preset: CameraPreset = 'perspective', immediate = false) {
+    if (!this.root) return;
+    this.framedPreset = preset;
+    this.frameMeshes(this.geometry.get('membrane')!.meshes, new T.Vector3(), directions[preset], immediate);
   }
 
-  fit(preset: CameraPreset = 'perspective') {
-    if (!this.root) return;
-    const box = new T.Box3().setFromObject(this.root);
-    const radius = box.getSize(new T.Vector3()).length() / 2;
-    const angle = Math.atan(Math.tan(T.MathUtils.degToRad(this.camera.fov / 2)) * Math.min(1, this.camera.aspect));
-    this.fly(box.getCenter(new T.Vector3()), directions[preset], radius / Math.sin(angle) * 1.06);
+  // Fit the projected surface in both axes, accounting for each vertex's depth.
+  private frameMeshes(meshes: T.Mesh[], target: T.Vector3, eye: T.Vector3, immediate: boolean) {
+    this.root?.updateMatrixWorld(true);
+    const right = new T.Vector3().crossVectors(this.camera.up, eye).normalize();
+    const up = new T.Vector3().crossVectors(eye, right);
+    const padding = 1.16 / Math.tan(T.MathUtils.degToRad(this.camera.fov / 2));
+    const p = new T.Vector3();
+    let distance = 0;
+    for (const mesh of meshes) {
+      const positions = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < positions.count; i++) {
+        p.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld).sub(target);
+        const extent = Math.max(Math.abs(p.dot(right)) / this.camera.aspect, Math.abs(p.dot(up)));
+        distance = Math.max(distance, p.dot(eye) + extent * padding);
+      }
+    }
+    this.fly(target, eye, distance, immediate);
   }
 
   zoom(factor: number) {
+    this.framedPreset = null;
     const offset = this.camera.position.clone().sub(this.controls.target);
     const distance = (this.flight?.distance ?? offset.length()) * factor;
     this.fly(this.controls.target, offset.normalize(), distance);
@@ -376,7 +396,8 @@ export class CellEngine {
     if (!group?.visible || !this.geometry.has(id)) return;
     const bounds = new T.Box3().setFromObject(group);
     const direction = this.camera.position.clone().sub(this.controls.target).normalize();
-    this.fly(bounds.getCenter(new T.Vector3()), direction, Math.max(4.5, bounds.getSize(new T.Vector3()).length() * 2));
+    this.framedPreset = null;
+    this.frameMeshes(this.geometry.get(id)!.meshes, bounds.getCenter(new T.Vector3()), direction, false);
   }
 
   private updateGizmo() {

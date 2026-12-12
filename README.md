@@ -2,7 +2,9 @@
 
 上传单细胞明场或同类 Ch4 荧光裁剪图，检查分割并查看阶段预测及对应结构示意。两个入口使用同一套单细胞工作台。G1、S、G2、前期、中期、后期和末期均可进行独立的结构示意预览。
 
-![单细胞识别工作台](docs/screenshots/v3-studio/1366x768.png)
+![Cell 34551 的明场原图、G1 结构示意和预测结果](docs/screenshots/desktop-review/workbench.png)
+
+第一次运行可以先点底部的阶段名称，直接查看 2D 插图或 3D 模型。要用自己的图像预测阶段，请先按[数据与训练](#数据与训练)准备对应通道的模型。仓库提供评价报告和数据划分，模型权重与示例图需在本地生成。
 
 ## 当前功能 · v0.3.1
 
@@ -13,10 +15,16 @@
 - **荧光识别**：支持 BBBC048 Ch4 同类型的 66 × 66 px、8 位灰度单细胞裁剪图。与明场共用样本、3D／2D／原图工作区、图层、复核和导出操作，并额外提供荧光显示增强。20 个配对案例覆盖七阶段。详见[荧光识别说明](docs/fluorescence-development.md)。
 - **项目保存**：IndexedDB 自动保存、项目 JSON 导入导出、原图 SHA-256 与测量历史。旧版结果不会被静默覆盖，可使用当前模型重新分析。
 
+**试一张荧光图**　在「荧光识别」里搜索 `32898`。图中两个亮区的形心相距 18.8 px，灰度曲线沿两点连线取样。把鼠标移到曲线上，原图会标出对应像素。点击 CSV 可以下载像素坐标和原始灰度。
+
+![Cell 32898 的荧光轮廓和灰度剖面](docs/screenshots/desktop-review/fluorescence.png)
+
+点击「明场对照」可并排查看同一编号的两张图，也可[叠加查看](docs/screenshots/desktop-review/overlay.png)。叠加按像素坐标对齐，未校正通道偏移。明场图只用于目视核对。调节亮度或伪彩不会改变灰度数据和预测结果。
+
 独立 Cell Atlas 页面已取消；旧 `#atlas` / `#/atlas` 链接兼容跳转到识别工作台。
 
-![中期结构示意](docs/screenshots/v3-metaphase/1366x768.png)
-![二维细胞插图](docs/screenshots/v3-illustration/1366x768.png)
+![中期结构示意](docs/screenshots/desktop-review/metaphase.png)
+![末期二维细胞插图](docs/screenshots/desktop-review/illustration.png)
 
 ## 安装与运行
 
@@ -40,9 +48,15 @@ npm --prefix frontend run dev
 
 启动脚本支持 `-ApiPort 8012 -WebPort 5174`，不会停止其他程序。缺少模型时仍提供图像测量和示意预览，不显示虚构概率。Linux 启动脚本见 scripts/start.sh，尚未在本环境验证。
 
+按默认端口启动后，可直接打开[明场工作台](http://127.0.0.1:5173/#/studio)或[荧光工作台](http://127.0.0.1:5173/#/fluorescence)。在 [API 状态页](http://127.0.0.1:8011/api/health)查看 `model_ready` 和 `fluorescence_ready`，两项分别表示明场和荧光模型是否已加载。
+
 ## 数据与训练
 
-真实数据为 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 的 32,266 个 Jurkat 单细胞，仅输入 Ch3 明场；不使用荧光通道。图像为 66×66 像素。真实类别、通道核验、下载校验和许可见[数据来源](docs/data-provenance.md)。
+真实数据为 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 的 32,266 个 Jurkat 单细胞。明场模型仅输入 Ch3 明场图，不使用荧光通道。图像为 66×66 像素。真实类别、通道核验、下载校验和许可见[数据来源](docs/data-provenance.md)。
+
+**荧光模型**单独读取 Ch4。只需荧光识别时，在仓库根目录运行 `.\.venv\Scripts\python.exe -m training.fluorescence`。脚本默认读取 `data/CellCycle.zip`，文件缺失时会下载官方归档。已有内层归档可追加 `--source D:/datasets/CellCycle.zip`。脚本会生成模型和 20 张示例图，完成后重启 API。具体参数见[荧光模型重建](docs/fluorescence-development.md#重建)。
+
+**明场模型**按下面的顺序重建。前两条数据准备命令任选一条，再从 `training.rebuild_baseline` 开始依次运行。两种通道的示例都准备好后，荧光页才会显示配对明场图。
 
 ```powershell
 .\.venv\Scripts\python.exe training/prepare_dataset.py
@@ -65,6 +79,10 @@ npm --prefix frontend run dev
 中间特征缓存按处理代码、描述特征代码、数据清单和请求 ID 校验，变更时重新计算。模型产物写入 artifacts；重启 API 后才加载新模型。旧基线 recipe 和归档评价在 artifacts/baseline-v02；模型二进制、完整数据和缓存不纳入 Git。
 
 ## 实际评价
+
+[荧光模型 fl-1.0.0](artifacts/fluorescence/eval_report.json) 使用 22,310 张图训练。4,840 张内部留出图中有 4,772 张通过前处理，准确率为 **80.93%**，Macro-F1 为 **0.7568**。其中后期只有 2 张，末期只有 4 张。两个通道通过前处理的样本不同，不能直接用准确率差值判断哪个模型更适合自己的图像。
+
+**明场模型**
 
 以下来自当前 [eval_report.json](artifacts/eval_report.json)，比较相同的内部留出测试集。该集合已用于多轮开发报告，不是新的盲测或外部验证。
 
@@ -93,6 +111,8 @@ npm --prefix frontend run dev
 
 ## 成像逻辑与边界
 
+Vue 工作台把图像发给本地 FastAPI 服务。后端按通道分割图像并调用对应模型，前端用 Three.js 绘制三维结构，用 SVG 绘制二维插图。荧光轮廓只标记信号范围，同一阶段的荧光样本共用结构示意。核对单个样本时，请看原图和灰度剖面。
+
 染色体使用有着丝粒收缩、渐细末端和轻微表面变化的曲面。中期在赤道面分布，后期单体分离向两极，末期形成双核和连续收缩膜。染色质改为较短的局部纤维；微管按阶段连接，线粒体受膜内约束。二维插图采用错落布局、曲线染色单体和带嵴的线粒体。结构规则依据 [NCBI Bookshelf：Mitosis](https://www.ncbi.nlm.nih.gov/books/NBK26934/)。
 
 细胞器位置、数量、内部三维形状和 DNA 含量没有从当前图像实测；形态只约束外形缩放、长宽比和方向。代表性染色体不是完整人类核型。其他阶段预览、自动播放和模拟荧光都属于示意，不表示同一个细胞被连续观测。
@@ -100,6 +120,8 @@ npm --prefix frontend run dev
 支持 PNG / JPEG / TIFF、单图最大 10 MB；不支持任意成像类型、多细胞视野或组织切片。当前模型尚无其他细胞系、批次或显微平台验证。
 
 ## 检查与目录
+
+浏览器测试需要先准备两个通道的模型与示例，并启动本地服务。若使用 5174 端口，运行测试前在 PowerShell 中设置 `$env:CELLCYCLE_TEST_URL='http://127.0.0.1:5174'`。后端全部测试可用 `.\.venv\Scripts\python.exe -m pytest backend -q` 运行。
 
 ```powershell
 npm --prefix frontend run build

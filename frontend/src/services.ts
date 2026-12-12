@@ -23,9 +23,10 @@ export function serializeSvg(svg: SVGSVGElement, background: string, stage?: str
   return new XMLSerializer().serializeToString(copy);
 }
 
-export function imageContourSvg(source: string, width: number, height: number, contours: number[][][]) {
+export function imageContourSvg(source: string, width: number, height: number, contours: number[][][], pixelCentered = false) {
   const safe = source.replaceAll('&','&amp;').replaceAll('"','&quot;');
   const lines = contours.map(points => `<polygon points="${points.map(p => p.join(',')).join(' ')}" fill="none" stroke="#45d6c5" stroke-width=".35"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width*8}" height="${height*8}" viewBox="0 0 ${width} ${height}"><image href="${safe}" width="${width}" height="${height}" style="image-rendering:pixelated"/>${lines}</svg>`;
+  const outlines = pixelCentered ? `<g transform="translate(.5 .5)">${lines}</g>` : lines;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width*8}" height="${height*8}" viewBox="0 0 ${width} ${height}"><image href="${safe}" width="${width}" height="${height}" style="image-rendering:pixelated"/>${outlines}</svg>`;
 }
 export async function svgPng(svg:string,width:number){const img=new Image();const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{img.src=url;await img.decode();const canvas=document.createElement('canvas');canvas.width=width;canvas.height=Math.round(width*560/720);canvas.getContext('2d')!.drawImage(img,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png');}finally{URL.revokeObjectURL(url);}}

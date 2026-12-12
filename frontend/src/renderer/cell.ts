@@ -119,7 +119,7 @@ function interphase(groups: Cell['userData']['groups'], centers: T.Vector3[], la
           }
           points.push(pos.clone().add(center));
         }
-        const thickness = (peripheral ? .017 : .011) * (late ? .73 : 1);
+        const thickness = (peripheral ? .021 : .014) * (late ? .73 : 1);
         const curve = new T.CatmullRomCurve3(points);
         const geometry = taperedTube(curve, t => thickness * rounded(t) ** .3 * (1 + .20 * Math.sin(t * 102 + j)), 44, 6);
         mesh(groups.dna, geometry, peripheral ? dense : loose);
@@ -141,7 +141,7 @@ type Attachment = { end: T.Vector3; sign: number };
 function chromosomes(group: T.Group, stage: string, rand: Random, texture: T.Texture) {
   const anaphase = stage === 'Anaphase', prophase = stage === 'Prophase';
   const dna = tissue(new T.MeshStandardMaterial({
-    bumpMap: texture, bumpScale: .0045, roughnessMap: texture, roughness: .75, envMapIntensity: .13,
+    bumpMap: texture, bumpScale: .006, roughnessMap: texture, roughness: .62, envMapIntensity: .13,
   }));
   const kinetochore = tone(tissue(new T.MeshStandardMaterial({ roughness: .4, envMapIntensity: .35 })), .95, .65);
   kinetochore.userData.warm = true;
@@ -190,7 +190,7 @@ function centrosomesAndSpindle(groups: Cell['userData']['groups'], stage: string
   const pole = mitotic ? spindlePole : late ? 2.05 : 1.63;
   const spindle = tissue(new T.MeshStandardMaterial({ vertexColors: true, roughness: .48,
     transparent: true, depthWrite: false, envMapIntensity: .19 }));
-  spindle.userData.opacity = .81;
+  spindle.userData.opacity = .9;
   const centriole = tone(tissue(new T.MeshStandardMaterial({ roughness: .5 })), 1, .09);
   const rod = new T.CylinderGeometry(.012, .015, .18, 8);
   const poles: T.Vector3[] = [];
@@ -227,7 +227,7 @@ function centrosomesAndSpindle(groups: Cell['userData']['groups'], stage: string
       microtubule(groups.spindle, [
         poles[0], V(-.82, Math.cos(angle) * radius, Math.sin(angle) * radius),
         V(.82, Math.cos(angle + .11) * radius, Math.sin(angle + .11) * radius), poles[1],
-      ], spindle, .0058, 54);
+      ], spindle, .007, 54);
     }
   } else if (late) {
     for (let j = 0; j < 12; j++) {
@@ -287,17 +287,25 @@ function mitochondria(group: T.Group, stage: string, rand: Random, outsideNucleu
   textures: CellTextures, clock: CellClock) {
   const coat = film('mitochondria', false, clock, textures.micro);
   coat.userData.opacity = .66;
-  coat.userData.tint = .76;
+  coat.userData.tint = .88;
   const inner = tone(tissue(new T.MeshStandardMaterial({
     side: T.DoubleSide, vertexColors: true, roughness: .68, envMapIntensity: .10,
   })), .84, .21);
   const late = stage === 'Telophase';
+  const placed: T.Vector3[] = [];
+  const mitotic = ['Metaphase', 'Prophase', 'Anaphase'].includes(stage);
   let count = 0;
   for (let attempt = 0; attempt < 3000 && count < 20; attempt++) {
     const center = V((rand() - .5) * (late ? 5.6 : 4.6), (rand() - .5) * 4.4, (rand() - .5) * 4.4);
     if (!cellContains(center, stage, .33) || !outsideNucleus(center)) continue;
+    // Reserve the spindle volume and leave clear gaps in the frontal projection.
+    if (mitotic && Math.hypot(center.y, center.z) < 1.27 - .31 * Math.abs(center.x)) continue;
+    if (attempt < 1200 && Math.hypot(center.x, center.y) < (late ? .85 : 1.43)) continue;
+    if (!late && attempt < 900 && Math.hypot(center.x - .62 * center.z, center.y - .2 * center.z) < 1.42) continue;
+    if (placed.some(p => p.distanceToSquared(center) < .27 ||
+      (attempt < 1200 && Math.hypot(p.x - center.x, p.y - center.y) < .44))) continue;
     const axis = direction(rand), bend = axis.clone().cross(direction(rand)).normalize();
-    const length = .28 + rand() * .29, radius = .063 + rand() * .033;
+    const length = .32 + rand() * .23, radius = .055 + rand() * .023;
     const curve = new T.CatmullRomCurve3([
       center.clone().addScaledVector(axis, -length / 2),
       center.clone().addScaledVector(axis, -.15 * length).addScaledVector(bend, .05 + rand() * .07),
@@ -308,6 +316,7 @@ function mitochondria(group: T.Group, stage: string, rand: Random, outsideNucleu
     const shell = taperedTube(curve, t => radius * rounded(t), 44, 14);
     mesh(group, shell, coat, 5);
     mesh(group, cristae(curve, shell, radius), inner);
+    placed.push(center);
     count++;
   }
   return count;
@@ -337,12 +346,12 @@ export function buildCell(options: RenderOptions, sharedTextures?: CellTextures)
   for (const group of Object.values(groups)) batchLayer(group);
 
   const dust = [];
-  for (let j = 0; j < 850 && dust.length < 238; j++) {
+  for (let j = 0; j < 1600 && dust.length < 430; j++) {
     const point = V((rand() - .5) * (late ? 5.6 : 4.6), (rand() - .5) * 4.6, (rand() - .5) * 4.6);
     if (cellContains(point, stage, .16) && outsideNucleus(point)) dust.push(point);
   }
   const particles = softPoints(dust, new T.PointsMaterial({
-    color: '#86bab7', size: .074, transparent: true, opacity: .35, map: textures.point, depthWrite: false,
+    color: '#81d8ea', size: .105, transparent: true, opacity: .35, map: textures.point, depthWrite: false,
   }), root, 4);
   particles.material.onBeforeCompile = shader => {
     shader.uniforms.cellTime = clock;
@@ -350,21 +359,21 @@ export function buildCell(options: RenderOptions, sharedTextures?: CellTextures)
       #include <begin_vertex>
       vec3 phase = vec3(position.y + 0.5 * position.z, position.x - position.z, position.x + position.y) * 4.2;
       transformed += (sin(phase + cellTime * vec3(0.83, 0.65, 0.51)) - sin(phase)) * 0.058;
-    `);
+    `).replace('gl_PointSize = size;', 'gl_PointSize = size * (0.75 + 0.47 * sin(position.x * 37.0 + position.y * 61.0));');
   };
   root.userData = { groups, clock, texture: textures.point, ownedTextures: sharedTextures ? undefined : textures, particles, mitochondriaCount };
   applyCellAppearance(root, options);
   return root;
 }
 
-const fluorescence: Record<string, number> = { dna: 1.48, spindle: 1.36, centrosome: 1.42 };
+const fluorescence: Record<string, number> = { dna: 1.6, spindle: 1.42, centrosome: 1.48 };
 const warm = new T.Color('#f7d098');
 const violet = new T.Color('#6a437f');
 
 export function applyCellAppearance(root: Cell, options: RenderOptions) {
   const { groups, particles } = root.userData;
   const focused = options.layers.some(layer => layer.id === options.highlight && layer.visible && groups[layer.id].children.length);
-  particles.material.opacity = options.fluorescent ? .065 : focused ? .11 : .35;
+  particles.material.opacity = options.fluorescent ? .065 : focused ? .11 : .52;
   for (const layer of options.layers) {
     const group = groups[layer.id];
     group.visible = layer.visible;

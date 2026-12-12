@@ -56,13 +56,24 @@ const edge = 'pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2
 
 export function tissue(material: T.MeshStandardMaterial) {
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader
+    // Express depth relative to the layer origin, independent of camera zoom.
+    shader.vertexShader = 'varying float layerDepth;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+       layerDepth = (mvPosition.z - modelViewMatrix[3].z) / max(length(modelViewMatrix[2].xyz), 0.01);`,
+    );
+    shader.fragmentShader = 'varying float layerDepth;\n' + shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', wrapLighting)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         #ifdef USE_COLOR
           totalEmissiveRadiance *= vColor.rgb;
         #endif`)
-      .replace(beforeOutput, `outgoingLight += diffuseColor.rgb * (0.075 + 0.28 * ${edge});\n${beforeOutput}`);
+      .replace(beforeOutput, `
+        float foreground = smoothstep(-1.9, 1.65, layerDepth);
+        float facing = saturate(dot(normal, normalize(vec3(-0.58, 0.74, 0.36))));
+        outgoingLight *= mix(vec3(0.29,0.38,0.48), vec3(1.0), foreground) * (0.70 + 0.45 * facing);
+        outgoingLight += diffuseColor.rgb * (0.035 + 0.64 * ${edge});
+        ${beforeOutput}`);
   };
   material.customProgramCacheKey = () => 'cell-tissue';
   return material;
@@ -88,13 +99,19 @@ export function film(kind: 'cell' | 'nucleus' | 'mitochondria', back: boolean, c
         transformed += normal * (wave - still) * 0.039;`,
       );
     }
-    const opacity = back ? '0.40 + 0.32 * rim'
-      : kind === 'mitochondria' ? '0.34 + 0.75 * rim' : '0.15 + 1.14 * rim';
-    const tintGlow = kind === 'mitochondria' ? '0.06 + 0.92 * rim' : '0.095 + 0.58 * rim';
+    const opacity = back ? '0.65 + 0.82 * rim'
+      : kind === 'mitochondria' ? '0.44 + 0.66 * rim' : '0.12 + rim + 4.0 * lip + 1.15 * sheen + 1.28 * band';
+    const tint = kind === 'mitochondria' ? '0.46 + 0.67 * rim'
+      : back ? '0.19 + 0.43 * rim' : '0.33 + 0.68 * rim + 2.7 * lip + 2.5 * sheen + 1.35 * band';
     shader.fragmentShader = shader.fragmentShader.replace(beforeOutput, `
       float rim = ${edge};
-      outgoingLight += diffuseColor.rgb * (${back ? '0.12 + 0.18 * rim' : tintGlow});
-      diffuseColor.a *= ${opacity};
+      float lip = rim * rim * rim;
+      float band = exp(-240.0 * (rim - 0.48) * (rim - 0.48)) * (0.25 + 0.75 * abs(normal.y));
+      vec3 reflected = reflect(-normalize(vViewPosition), normal);
+      float sheen = pow(saturate(dot(reflected, normalize(vec3(-0.54, 0.75, -0.39)))), 10.0)
+                  + 0.45 * pow(saturate(dot(reflected, normalize(vec3(0.73, -0.47, -0.52)))), 14.0);
+      outgoingLight = mix(outgoingLight, diffuseColor.rgb * (${tint}), ${kind === 'mitochondria' ? '0.52' : '0.84'});
+      diffuseColor.a = saturate(diffuseColor.a * (${opacity}));
       ${beforeOutput}
     `);
   };

@@ -9,20 +9,26 @@ export const biology:Record<Stage,{zh:string;title:string;description:string;dna
  Telophase:{zh:'末期',title:'两个新细胞核形成',description:'染色体到达两极并开始解凝聚，核膜重新形成。连续细胞膜上的分裂沟示意胞质分裂。',dna:'2C / 子核'}
 };
 export const defaultLayers=()=>[
- {id:'membrane',name:'细胞膜',en:'Cell membrane',color:'#68bdb6',visible:true},
- {id:'nucleus',name:'细胞核',en:'Nucleus',color:'#9a83c7',visible:true},
- {id:'dna',name:'染色质 / 染色体',en:'Chromatin / Chromosomes',color:'#c79adb',visible:true},
+ {id:'membrane',name:'细胞膜',en:'Cell membrane',color:'#49ccdb',visible:true},
+ {id:'nucleus',name:'细胞核',en:'Nucleus',color:'#a58cef',visible:true},
+ {id:'dna',name:'染色质 / 染色体',en:'Chromatin / Chromosomes',color:'#c07bf6',visible:true},
  {id:'centrosome',name:'中心体',en:'Centrosomes',color:'#ebc477',visible:true},
- {id:'spindle',name:'纺锤体',en:'Spindle microtubules',color:'#79c9e8',visible:true},
- {id:'mitochondria',name:'线粒体',en:'Mitochondria',color:'#da9b67',visible:true}
+ {id:'spindle',name:'纺锤体',en:'Spindle microtubules',color:'#69dff7',visible:true},
+ {id:'mitochondria',name:'线粒体',en:'Mitochondria',color:'#f79454',visible:true}
 ];
 
 const defaultColors = new Map(defaultLayers().map(layer => [layer.id, layer.color]));
+// Projects saved before the palette update still use these defaults.
+const priorColors: Record<string, string> = {
+  membrane: '#68bdb6', nucleus: '#9a83c7', dna: '#c79adb',
+  spindle: '#79c9e8', mitochondria: '#da9b67',
+};
 const fluorescenceColors: Record<string, string> = {
   membrane: '#39776b', nucleus: '#7e58b2', dna: '#d490fb',
   centrosome: '#edc879', spindle: '#53e1dd', mitochondria: '#a57553',
 };
 
 export function layerColor(id: string, color: string, fluorescent: boolean) {
-  return fluorescent && defaultColors.get(id) === color ? fluorescenceColors[id] ?? color : color;
+  const useDefault = defaultColors.get(id) === color || priorColors[id] === color;
+  return fluorescent && useDefault ? fluorescenceColors[id] ?? color : color;
 }

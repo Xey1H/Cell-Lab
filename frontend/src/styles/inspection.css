@@ -1,0 +1,149 @@
+/* Controls common to the two image workspaces. */
+.example-stepper { display: none; }
+.blend-controls, .blend-controls label, .start-kicker, .start-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.blend-controls {
+  margin-bottom: 9px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.blend-controls label { margin: 0; white-space: nowrap; }
+.blend-controls input { width: clamp(85px, 10vw, 160px); }
+.interactive-image svg { isolation: isolate; }
+.pixel-probe { pointer-events: none; }
+.quick-lut { display: inline-flex; align-items: center; gap: 8px; color: var(--secondary); }
+.quick-lut select { min-width: 80px; padding: 5px; }
+
+.start-kicker { color: var(--accent); font-size: 13px; margin-bottom: 12px; }
+.start-caption { margin-top: 24px; justify-content: space-between; font-weight: 600; }
+.start-caption small { font-weight: 400; margin: 0; }
+.start-drop { margin-top: 16px; }
+.start-actions img { width: 38px; aspect-ratio: 1; image-rendering: pixelated; border-radius: 4px; }
+.start-actions button { flex: 1; justify-content: flex-start; text-align: left; }
+.start-actions button > svg { margin-left: auto; }
+.start-actions button small { margin: 0; }
+.workflow-tips ol { counter-reset: tip; }
+.workflow-tips li { margin-top: 20px; padding-left: 35px; position: relative; }
+.workflow-tips li::before {
+  counter-increment: tip;
+  content: counter(tip, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  color: var(--accent);
+  font: 13px Consolas, monospace;
+}
+.workflow-tips p { margin-top: 4px; color: var(--secondary); line-height: 1.7; }
+.candidate-group .candidate {
+  display: grid;
+  grid-template-columns: minmax(99px, auto) 1fr 51px;
+  gap: 10px;
+  align-items: center;
+  border-bottom: none;
+}
+.candidate b { text-align: right; }
+.candidate-track { height: 5px; border-radius: 2px; overflow: hidden; background: #29394a; }
+.candidate-track i { display: block; height: 100%; background: var(--purple); }
+.candidate:first-of-type i { background: var(--accent); }
+
+@media (min-width: 1001px) {
+  .studio-viewport { container: studio / inline-size; }
+  .studio-scene:has(.webgl-host), .studio-scene:has(.start-guide) {
+    background: radial-gradient(ellipse at 48% 45%, #102432 0, #09131f 49%, #060b13 84%);
+  }
+  .studio-scene:has(.webgl-host)::before, .studio-scene:has(.start-guide)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(#79b3c92e .85px, transparent 1px) center / 22px 22px;
+    mask-image: radial-gradient(ellipse, transparent 28%, #000 80%, transparent);
+  }
+  .studio-empty.start-guide {
+    position: relative;
+    display: block;
+    width: min(640px, 100%);
+    padding: clamp(12px, 3cqw, 30px);
+    border: none;
+    background: transparent;
+  }
+  .studio-empty h2 { font-size: clamp(22px, 3.2cqw, 30px); letter-spacing: .015em; }
+  .studio-empty p { font-size: 14px; }
+  .start-drop {
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    padding: clamp(16px, 4vh, 42px) 12px;
+    border: 1px dashed #407078;
+    border-radius: 10px;
+    background: #12303866;
+  }
+  .start-drop .start-upload { margin: 0; min-height: 42px; padding: 10px 22px; font-size: 14px; }
+  .start-drop small, .start-caption small { font-size: 12px; }
+  .start-actions { gap: 10px; }
+  .start-actions button {
+    min-width: 130px;
+    padding: 12px;
+    gap: 10px;
+    background: #13202c;
+    border: 1px solid #2c4052;
+    border-radius: 7px;
+    color: #e5eff8;
+  }
+  .start-actions img { width: clamp(36px, 5cqw, 53px); }
+  .start-actions button > svg { align-self: flex-start; color: var(--secondary); }
+  .start-actions button:hover { background: #193238; border-color: var(--accent); }
+  .start-actions button:hover > svg { color: var(--accent); }
+  .library-caption, .evidence-meta, .model-caption, .signal-frame-caption { font-size: 12px; }
+  .studio-toolbar { background: #0e1822; padding: 8px 12px; gap: 6px; }
+  .studio-toolbar .view-switch { border-color: transparent; background: transparent; padding: 0; }
+  .studio-toolbar .view-switch button { font-size: 13px; }
+  .studio-toolbar .view-switch button.active { color: #86f1e3; background: #1b3b40; }
+  .studio-dock, .studio-view-actions { border-color: #263847; background: #121f2c; }
+  .studio-scene-footer { background: #0a111b; border-top: 1px solid #1b2935; }
+  .studio-scene-footer p { font-size: 12px; }
+  .timeline-stages button.predicted:not(.active) { background: #20293f; box-shadow: inset 0 2px #9caaf1; }
+  .timeline-stages button.active { box-shadow: inset 0 2px var(--accent); }
+  .prediction-summary { background: linear-gradient(115deg, #182735, #14202d); }
+  .prediction-summary > h1 { margin: 8px 0; font-size: 21px; }
+  .prediction-title .prob-value { font-size: 26px; font-weight: 500; }
+  .inspector-content .candidate-group { padding-block: 11px; }
+  .review-form .review-evidence-link { width: 100%; border-color: #334756; }
+  .original-host .evidence-panel { width: min(100%, 1180px); padding: 6px 10px; }
+  .original-host .evidence-image { width: min(100%, 54vh, 590px); }
+  .original-host .signal-frames.fused .evidence-image { width: min(100%, max(240px, 100vh - 410px), 590px); }
+  .original-host .fluorescence-evidence .evidence-display-controls {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    margin-block: 6px;
+  }
+  .original-host .evidence-display-controls label { margin: 0; }
+  .original-host .fluorescence-evidence .canvas-display-hint { display: none; }
+  .original-host .signal-view-bar .signal-compare { color: #97ede4; border-color: #35535d; }
+  .original-host .evidence-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+  .original-host .signal-readout { margin-bottom: 0; padding: 12px 14px 10px; }
+  .original-host .signal-readout .measurement-grid > div { min-height: 0; padding-block: 4px; }
+  .signal-readout dd { font-size: 14px; }
+  .original-host .signal-readout dt { font-size: 12px; }
+  .original-host .evidence-settings > details { margin-top: 4px; }
+  .original-host .signal-profile { margin-bottom: 5px; }
+  .signal-view-bar .segmented button.active, .blend-controls .segmented button.active { color: #8ef4e4; background: #1b3b40; }
+}
+
+@container studio (min-width: 568px) {
+  .example-stepper { display: flex; gap: 8px; align-items: center; font: 13px Consolas, monospace; }
+  .example-stepper button { width: 30px; height: 30px; padding: 0; border-color: var(--border); }
+  .example-stepper small { font-size: 12px; color: var(--secondary); }
+}
+
+@container (min-width: 720px) {
+  .evidence-editor .evidence-body { grid-template-columns: 1.3fr 1fr; gap: clamp(18px, 3cqw, 40px); }
+}
