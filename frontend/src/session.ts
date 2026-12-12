@@ -5,7 +5,7 @@ import {zipSync,strToU8} from 'fflate';
 import { confirmAction, notify } from './feedback';
 import { fluorescenceResult, imaging } from './imaging';
 
-export interface CellRecord {id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;exampleId?:string;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string}[]}
+export interface CellRecord {group?:string;pairId?:string;checked?:boolean;disposition?:'unknown'|'excluded';id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;exampleId?:string;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string;manualStage?:Stage|'';reviewed?:boolean;disposition?:'unknown'|'excluded';notes?:string}[]}
 export const session=reactive({version:2,name:'未命名项目',samples:[] as CellRecord[],activeId:'',fluorescenceActiveId:'',batchIds:[] as string[],settings:{} as Record<string,unknown>,updated:''});
 export const recordModality = (sample: CellRecord): Modality => sample.modality === 'fluorescence' ? 'fluorescence' : 'brightfield';
 function activeKey(modality: Modality) { return modality === 'fluorescence' ? 'fluorescenceActiveId' : 'activeId'; }
@@ -19,12 +19,12 @@ const processing = reactive(new Set<string>());
 export const projectBusy = computed(() => batchBusy.value || pendingReads.value > 0 || processing.size > 0);
 export const health=ref<{model_ready:boolean;model_version:string|null;fluorescence_ready?:boolean;fluorescence_version?:string|null}|null>(null),metrics=ref<any>(null);
 export const examples = reactive<Record<Modality,SampleExample[]>>({brightfield:[],fluorescence:[]});
-const fluorescenceReport = ref<unknown>(null);
+const fluorescenceReport = ref<any>(null);
 let ready=false,saveTimer:ReturnType<typeof setTimeout>,controller:AbortController|null=null;
 function database(){return new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open('cellcyclelab',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function storage(write=false){const db=await database();return new Promise<any>((resolve,reject)=>{const tx=db.transaction('projects',write?'readwrite':'readonly');let result:any;const req=write?tx.objectStore('projects').put(JSON.parse(JSON.stringify(session)),'current'):tx.objectStore('projects').get('current');req.onsuccess=()=>result=req.result;tx.oncomplete=()=>{db.close();resolve(result);};tx.onerror=()=>{db.close();reject(tx.error);};});}
-function validProject(data:any){return data?.version===2&&Array.isArray(data.samples)&&data.samples.length<=100&&Array.isArray(data.batchIds)&&typeof data.settings==='object'&&data.samples.every((s:any)=>typeof s.id==='string'&&typeof s.name==='string'&&typeof s.image==='string'&&/^data:image\//.test(s.image)&&(!s.reference||stages.includes(s.reference))&&(!s.manualStage||stages.includes(s.manualStage))&&(!s.result||(s.result.image_size?.width>0&&Array.isArray(s.result.contour)&&s.result.features&&s.result.render_params&&(!s.result.prediction||stages.includes(s.result.prediction.stage)))));}
-function assignProject(data:any){session.version=2;session.name=String(data.name||'未命名项目').slice(0,120);session.samples=data.samples;for(const sample of session.samples)if(!sample.result&&!sample.error)sample.error='上次处理已中断，可重试';session.activeId=typeof data.activeId==='string'?data.activeId:'';session.fluorescenceActiveId=typeof data.fluorescenceActiveId==='string'?data.fluorescenceActiveId:'';session.batchIds=data.batchIds.filter((id:unknown)=>typeof id==='string');session.settings=data.settings||{};session.updated=String(data.updated||'');batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;}
+function validProject(data:any){return data?.version===2&&Array.isArray(data.samples)&&data.samples.length<=100&&Array.isArray(data.batchIds)&&typeof data.settings==='object'&&data.samples.every((s:any)=>typeof s.id==='string'&&(!s.group||typeof s.group==='string')&&(!s.pairId||typeof s.pairId==='string')&&(!s.disposition||['unknown','excluded'].includes(s.disposition))&&typeof s.name==='string'&&typeof s.image==='string'&&/^data:image\//.test(s.image)&&(!s.reference||stages.includes(s.reference))&&(!s.manualStage||stages.includes(s.manualStage))&&(!s.result||(s.result.image_size?.width>0&&Array.isArray(s.result.contour)&&s.result.features&&s.result.render_params&&(!s.result.prediction||stages.includes(s.result.prediction.stage)))));}
+function assignProject(data:any){session.version=2;session.name=String(data.name||'未命名项目').slice(0,120);session.samples=data.samples;for(const s of session.samples){s.checked ??= s.reviewed;if(!s.manualStage && !s.disposition) s.reviewed=false;}for(const sample of session.samples)if(!sample.result&&!sample.error)sample.error='上次处理已中断，可重试';session.activeId=typeof data.activeId==='string'?data.activeId:'';session.fluorescenceActiveId=typeof data.fluorescenceActiveId==='string'?data.fluorescenceActiveId:'';session.batchIds=data.batchIds.filter((id:unknown)=>typeof id==='string');session.settings=data.settings||{};session.updated=String(data.updated||'');batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;}
 export async function initializeSession(){try{const saved=await storage();if(saved&&validProject(saved))assignProject(saved);saveStatus.value=saved?'已恢复本地项目':'自动保存在此浏览器';}catch{saveStatus.value='自动保存不可用';storageError.value='浏览器未允许本地存储，请导出项目文件保存工作。';}ready=true;}
 export async function saveProject(){try{await storage(true);saveStatus.value='已保存到此浏览器';storageError.value='';}catch{saveStatus.value='保存失败';storageError.value='本地空间不足或存储被禁用，请导出项目文件。';}}
 watch(()=>[session.name,session.samples,session.activeId,session.fluorescenceActiveId,session.batchIds,session.settings],()=>{if(!ready)return;session.updated=new Date().toISOString();saveStatus.value='正在保存…';clearTimeout(saveTimer);saveTimer=setTimeout(saveProject,600);},{deep:true});
@@ -77,21 +77,109 @@ export async function analyzeRecord(item: CellRecord, settings?: {threshold?: nu
     const next = modality === 'fluorescence' ? fluorescenceResult(response) : response as Result;
     if (item.result) {
       item.history ??= [];
-      item.history.push({ result: JSON.parse(JSON.stringify(item.result)), recorded: new Date().toISOString() });
+      item.history.push({ manualStage:item.manualStage, reviewed:item.reviewed, disposition:item.disposition, notes:item.notes, result: JSON.parse(JSON.stringify(item.result)), recorded: new Date().toISOString() });
       if (item.history.length > 10) item.history.splice(1, 1);
     }
     item.result = next;
-    item.reviewed = false;
+    resetReview(item);
   } catch (error) {
     item.error = (error as Error).name === 'AbortError' ? '已取消，可重新处理' : (error as Error).message;
   } finally {
     processing.delete(item.id);
   }
 }
-export function restoreMeasurement(item:CellRecord,index:number){const previous=item.history?.[index];if(!previous)return;const result=JSON.parse(JSON.stringify(previous.result));if(item.result)item.history!.push({result:JSON.parse(JSON.stringify(item.result)),recorded:new Date().toISOString()});item.result=result;item.reviewed=false;item.error=null;}
-export function requiresReview(item:CellRecord){return !!(item.error||!item.result?.prediction||item.reference&&item.reference!==item.result.prediction.stage||item.result.prediction.uncertain||item.result.quality.status!=='ok');}
+export function restoreMeasurement(item:CellRecord,index:number){const previous=item.history?.[index];if(!previous)return;const result=JSON.parse(JSON.stringify(previous.result));if(item.result)item.history!.push({result:JSON.parse(JSON.stringify(item.result)),recorded:new Date().toISOString()});item.result=result;resetReview(item);item.error=null;}
+
+function resetReview(item: CellRecord) {
+  item.reviewed = false;
+  item.checked = false;
+  item.manualStage = '';
+  delete item.disposition;
+}
+export function finalStage(item: CellRecord) {
+  return item.reviewed && !!item.result && !item.error && !item.disposition && item.manualStage || '';
+}
+export function outcome(item: CellRecord) {
+  if (item.error) return '处理失败';
+  if (!item.result) return '等待处理';
+  if (item.reviewed && item.disposition) return item.disposition === 'excluded' ? '已排除' : '无法判断';
+  const stage = finalStage(item);
+  if (!stage) return '待审核';
+  return item.result.prediction ? (stage === item.result.prediction.stage ? '已确认' : '已改判') : '人工标注';
+}
+export function testEvidence(item: CellRecord) {
+  const stage = item.result?.prediction?.stage;
+  const version = item.result?.model_info?.version;
+  if (!stage || !version) return;
+  if (recordModality(item) === 'fluorescence') {
+    const report = fluorescenceReport.value;
+    if (report?.version === version) return report.test?.classes?.[stage];
+  } else {
+    const report = metrics.value;
+    if (report?.metadata?.version === version) return report.models?.[report.selected_model]?.test?.seven?.per_class?.[stage];
+  }
+}
+export function mate(item: CellRecord) {
+  if (item.pairId) return session.samples.find(s => s.pairId === item.pairId && recordModality(s) !== recordModality(item));
+}
+export function pairStatus(item: CellRecord) {
+  const other = mate(item);
+  if (!other) return item.pairId ? '缺少配对' : '';
+  const a = item.result?.prediction, b = other.result?.prediction;
+  if (item.error || other.error || !a || !b) return '配对未完成';
+  return a.stage === b.stage ? '预测一致' : '预测分歧';
+}
+export function requiresReview(item:CellRecord){return !!(pairStatus(item)==='预测分歧'||item.error||!item.result?.prediction||item.reference&&item.reference!==item.result.prediction.stage||item.result.prediction.uncertain||item.result.quality.status!=='ok');}
 export function conflict(item:CellRecord){return !!(item.reference&&item.result?.prediction&&item.reference!==item.result.prediction.stage);}
-export async function runBatch(files:File[]){if(batchBusy.value)return;batchBusy.value=true;batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;batchNotice.value='';controller=new AbortController();const queue:CellRecord[]=[];try{if(files.length>50)throw new Error('一次最多上传 50 张图像');if(files.length+session.samples.length>100)throw new Error('项目最多 100 张图像，请先导出或建立新项目');for(const file of files){try{const item=await addFile(file);session.batchIds.push(item.id);queue.push(item);}catch(e){batchNotice.value=(e as Error).message;}}for(const item of queue){if(controller.signal.aborted){item.error='未处理：任务已取消，可重试';continue;}await analyzeRecord(item,undefined,controller.signal);batchProgress.value++;}}catch(e){batchNotice.value=(e as Error).message;}finally{batchBusy.value=false;controller=null;}}
+
+export type ImportMode = Modality | 'paired';
+function planBatch(files: File[], mode: ImportMode) {
+  const pairs = new Map<string, {id:string; channels:Set<Modality>}>();
+  const plan = files.map(file => {
+    if (file.size > 10 * 1024 * 1024) throw new Error(file.name + ' 超过 10 MB，请移除后重新选择');
+    if (mode !== 'paired') return {file, modality:mode, pairId:undefined};
+    const match = /^(.+?)[_.-]ch([34])(?:\.ome)?\.(?:png|jpe?g|tiff?)$/i.exec(file.name);
+    if (!match) throw new Error(file.name + ' 无法配对。请使用 编号_Ch3 和 编号_Ch4，扩展名可不同。');
+    const key = match[1];
+    const pair = pairs.get(key) ?? {id:crypto.randomUUID(), channels:new Set<Modality>()};
+    const modality: Modality = match[2] === '3' ? 'brightfield' : 'fluorescence';
+    if (pair.channels.has(modality)) throw new Error(key + ' 存在重复通道，请检查文件名');
+    pair.channels.add(modality);
+    pairs.set(key, pair);
+    return {file, modality, pairId:pair.id};
+  });
+  for (const [key,pair] of pairs) if (pair.channels.size !== 2)
+    throw new Error(key + ' 缺少 ' + (pair.channels.has('brightfield') ? 'Ch4 荧光图' : 'Ch3 明场图') + '，本次未导入');
+  return plan;
+}
+
+export async function runBatch(files:File[], mode:ImportMode='brightfield', group='') {
+  if (batchBusy.value) return;
+  batchBusy.value=true;
+  batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;
+  batchNotice.value='';
+  controller=new AbortController();
+  const queue:CellRecord[]=[];
+  try {
+    if(files.length>50) throw new Error('一次最多上传 50 张图像');
+    if(files.length+session.samples.length>100) throw new Error('项目最多 100 张图像，请先导出或建立新项目');
+    for(const {file,modality,pairId} of planBatch(files,mode)){
+      const item=await addFile(file,undefined,undefined,modality);
+      item.group=group.trim();
+      item.pairId=pairId;
+      session.batchIds.push(item.id);
+      queue.push(item);
+    }
+    for(const item of queue){
+      if(controller.signal.aborted) item.error='未处理：任务已取消，可重试';
+      else await analyzeRecord(item,undefined,controller.signal);
+      batchProgress.value++;
+    }
+  }catch(e){
+    batchNotice.value=(e as Error).message;
+    for(const item of queue) if (!item.result && !item.error) item.error='导入中断，可重试';
+  }finally{batchBusy.value=false;controller=null;}
+}
 export function cancelBatch(){controller?.abort();batchNotice.value='已取消剩余任务，完成的结果已保留';}
 export async function retryBatch(){if(batchBusy.value)return;batchBusy.value=true;controller=new AbortController();try{for(const item of session.samples.filter(s=>session.batchIds.includes(s.id)&&s.error)){if(controller.signal.aborted)break;await analyzeRecord(item,undefined,controller.signal);}}finally{batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;batchBusy.value=false;controller=null;}}
 export function clearBatch(){if(batchBusy.value)return;session.batchIds=[];batchProgress.value=0;}
@@ -113,8 +201,8 @@ export async function removeSample(item: CellRecord) {
   if (session[key] === item.id) session[key] = session.samples.filter(sample => recordModality(sample) === modality).at(-1)?.id ?? '';
   notify('样本已删除。');
 }
-function csvCell(v:unknown){let s=String(v??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
-export function fullCsv(items:CellRecord[]){const features=[...new Set(items.flatMap(s=>Object.keys(s.result?.features||{})))];const headings=['sample','modality','reference_stage','predicted_stage','max_probability','reviewed','manual_stage','quality','error','image_sha256','model_name','model_version','notes',...features,...stages.map(s=>'p_'+s),'p4_G1','p4_S','p4_G2','p4_M'];const rows=items.map(s=>[s.name,recordModality(s),s.reference,s.result?.prediction?.stage,s.result?.prediction?.max_probability,s.reviewed,s.manualStage,s.result?.quality.status,s.error,s.result?.image_sha256,s.result?.model_info?.name,s.result?.model_info?.version,s.notes,...features.map(f=>s.result?.features[f]),...stages.map(k=>s.result?.prediction?.probabilities[k]),...['G1','S','G2','M'].map(k=>s.result?.prediction?.four_phase_summary[k])]);return '\ufeff'+[headings,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n');}
+function csvCell(v:unknown){let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
+export function fullCsv(items:CellRecord[]){const features=[...new Set(items.flatMap(s=>Object.keys(s.result?.features||{})))];const headings=['sample','modality','group','pair_id','pair_status','review_status','final_stage','reference_stage','predicted_stage','max_probability','reviewed','manual_stage','quality','error','image_sha256','model_name','model_version','notes',...features,...stages.map(s=>'p_'+s),'p4_G1','p4_S','p4_G2','p4_M'];const rows=items.map(s=>[s.name,recordModality(s),s.group,s.pairId,pairStatus(s),outcome(s),finalStage(s),s.reference,s.result?.prediction?.stage,s.result?.prediction?.max_probability,s.reviewed,s.manualStage,s.result?.quality.status,s.error,s.result?.image_sha256,s.result?.model_info?.name,s.result?.model_info?.version,s.notes,...features.map(f=>s.result?.features[f]),...stages.map(k=>s.result?.prediction?.probabilities[k]),...['G1','S','G2','M'].map(k=>s.result?.prediction?.four_phase_summary[k])]);return '\ufeff'+[headings,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n');}
 export function exportCsv(items:CellRecord[]){textFile(fullCsv(items),'CellCycleLab-full-results.csv','text/csv;charset=utf-8');}
 export async function exportBundle(options?:RenderOptions){const files:Record<string,Uint8Array>={};files['project.cellcycle.json']=strToU8(JSON.stringify(session,null,2));files['features-and-predictions.csv']=strToU8(fullCsv(session.samples));files['render-settings.json']=strToU8(JSON.stringify(options||session.settings,null,2));files['model-evaluation.json']=strToU8(JSON.stringify(metrics.value,null,2));if(fluorescenceReport.value)files['fluorescence-evaluation.json']=strToU8(JSON.stringify(fluorescenceReport.value,null,2));for(let i=0;i<session.samples.length;i++){const s=session.samples[i];files[`samples/${i+1}/input-image`+(s.image.startsWith('data:image/png')?'.png':s.image.startsWith('data:image/jpeg')?'.jpg':'.tiff')]=new Uint8Array(await(await fetch(s.image)).arrayBuffer());files[`samples/${i+1}/analysis.json`]=strToU8(JSON.stringify(s,null,2));}
 files['README.txt']=strToU8('CellCycleLab reproducible result bundle\nRaw model predictions, reference labels and human annotations are separate. image_sha256 identifies original bytes. Three-dimensional structures are illustrative, not reconstructed. Any BBBC048 images retain Andrew Filby CC BY-NC-SA 3.0 licensing. Manual segmentation or spatial calibration does not retrain the model.');

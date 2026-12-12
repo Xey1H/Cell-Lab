@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { Download } from 'lucide-vue-next';
+import { stages, type Modality } from '../types';
+import { imaging } from '../imaging';
+
+import { exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
+import { textFile } from '../services';
+
+const includeExamples = ref(false);
+const exampleCount=computed(()=>session.samples.filter(x=>!!x.exampleId).length);
+const pool=computed(()=>session.samples.filter(x=>includeExamples.value || !x.exampleId));
+const channel = ref<Modality>((pool.value[0]??session.samples[0])?.modality??'brightfield');
+const four = ref(false);
+const rows = computed(()=>pool.value.filter(s=>recordModality(s)===channel.value));
+const labels = computed(()=>four.value ? ['G1','S','G2','M'] : [...stages]);
+const table = ref<HTMLElement>();
+function distribution(items:CellRecord[], reviewed:boolean) {
+  const values=items.map(s=>reviewed?finalStage(s):!s.error && s.result?.prediction?.stage)
+    .filter(Boolean).map(v=>four.value && !['G1','S','G2'].includes(String(v))?'M':v);
+  return { total:values.length, counts:labels.value.map(label=>values.filter(v=>v===label).length) };
+}
+const groups=computed(()=>{
+  const entries = new Map<string,CellRecord[]>();
+  for(const s of rows.value){
+    const key=s.group || '';
+    if(!entries.has(key)) entries.set(key,[]);
+    entries.get(key)!.push(s);
+  }
+  return [{name:'全部样本', items:rows.value}, ...Array.from(entries,([key,items])=>({name:key||'未分组',items}))]
+    .map(({name,items})=>({name,n:items.length,model:distribution(items,false),final:distribution(items,true)}));
+});
+const stats = computed(()=>['待审核','无法判断','已排除','处理失败','等待处理'].map(name=>({name,n:rows.value.filter(x=>outcome(x)===name).length})));
+function report(){
+  if(!table.value) return;
+  const content = table.value.cloneNode(true) as HTMLElement;
+  content.querySelectorAll('button').forEach(b=>b.remove());
+  const doc = document.implementation.createHTMLDocument('CellCycleLab · 实验报告');
+  doc.body.append(content);
+  // Only Vue-escaped text and static table markup, no embedded project files or scripts.
+  textFile('<!doctype html><meta charset="utf-8"><style>body{font:14px/1.7 system-ui;color:#172839;margin:4%}h2{color:#12665f;margin-top:28px}table{table-layout:fixed;border-collapse:collapse;width:100%;font-size:12px}td,th{text-align:left;padding:7px;border-bottom:1px solid #ccd8dc;overflow-wrap:anywhere}th{background:#eaf4f4}tr{break-inside:avoid}small{display:block;color:#48586e}section{margin-bottom:22px}.totals{display:flex;gap:20px;flex-wrap:wrap} @page{size:landscape}</style>'+doc.body.innerHTML,
+    'CellCycleLab-'+channel.value+'-report.html','text/html;charset=utf-8');
+}
+</script>
+<template>
+  <div class="batch-toolbar">
+    <div class="segmented"><button v-for="(p,key) in imaging" :key="key" :class="{active:channel===key}" @click="channel=key">{{p.label}} · {{pool.filter(s=>recordModality(s)===key).length}}</button></div>
+    <div class="segmented"><button :class="{active:!four}" @click="four=false">七阶段</button><button :class="{active:four}" @click="four=true">四阶段</button></div>
+    <label v-if="exampleCount" class="checkbox-label"><input type="checkbox" v-model="includeExamples"/>纳入内置示例（{{exampleCount}}）</label>
+    <button class="secondary" :disabled="!rows.length||projectBusy" @click="exportCsv(rows)">导出明细 CSV</button>
+    <button class="primary" :disabled="!rows.length||projectBusy" @click="report"><Download :size="15"/>下载 HTML 报告</button>
+  </div>
+  <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2>导入单图或一组样本后，可在这里对比各实验组。</div>
+  <article v-else ref="table" class="lab-report">
+    <section>
+      <h2>{{session.name}} · {{imaging[channel].label}}实验报告</h2>
+      <small>CellCycleLab · 项目更新于 {{new Date(session.updated).toLocaleString("zh-CN",{hour12:false})}} · 按单通道图像计数，{{includeExamples?'含内置示例':'不含内置示例'}}</small>
+      <div class="totals"><div>总样本 <b>{{rows.length}}</b></div><div>已采用 <b>{{groups[0].final.total}}</b></div><div v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></div></div>
+    </section>
+    <section v-for="kind in (['final','model'] as const)" :key="kind">
+      <h2>{{kind==='final'?'复核后采用':'模型原始预测'}}</h2>
+      <small>{{kind==='final'?'仅计入已确认、已改判或人工标注的有效阶段。':'计入所有成功预测，包括待审核、无法判断和已排除的样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':''}}</small>
+      <table><thead><tr><th>实验组</th><th>纳入 / 总数</th><th v-for="label in labels" :key="label">{{label}}</th></tr></thead>
+        <tbody><tr v-for="(g,i) in groups" :key="i"><th>{{g.name}}</th><td>{{g[kind].total}} / {{g.n}}</td>
+          <td v-for="(n,j) in g[kind].counts" :key="j">{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section><h2>逐图记录</h2><small>模型在 BBBC048 内部评价。概率不代表单例可靠性。{{channel==='fluorescence'?'修正信号轮廓仅更新测量，分类使用自动分割。':''}}</small>
+      <table><thead><tr><th>样本 / 实验组</th><th>模型 / 版本</th><th>测量 · px²</th><th>预测 / 参考</th><th>质量 / 分割</th><th>复核 / 采用</th><th>配对 / 备注</th></tr></thead>
+        <tbody><tr v-for="s in rows" :key="s.id">
+          <td>{{s.name}}<small>{{s.group||'未分组'}} {{s.exampleId?'· 示例':''}}</small></td>
+          <td>{{s.result?.model_info?.name||'—'}}<small>{{s.result?.model_info?.version}}</small></td>
+          <td>{{channel==='fluorescence'?'荧光前景':'细胞面积'}}<small>{{(s.result?.features.foreground_px2??s.result?.features.area_px2)?.toFixed(1)??'—'}}</small></td>
+          <td>{{s.error?'—':s.result?.prediction?.stage||'—'}}<small>参考 {{s.reference||'—'}}</small></td>
+          <td>{{s.error||s.result?.quality?.warnings?.join('；')||s.result?.quality?.status||'—'}}<small v-if="s.result">{{s.result.segmentation?.modified?'人工修正':'自动分割'}}</small></td>
+          <td>{{outcome(s)}} <strong v-if="finalStage(s)">{{finalStage(s)}}</strong></td>
+          <td>{{pairStatus(s)}} {{s.notes||'—'}}<small v-if="s.pairId">配对 {{s.pairId}}</small></td>
+        </tr></tbody>
+      </table>
+    </section>
+  </article>
+</template>

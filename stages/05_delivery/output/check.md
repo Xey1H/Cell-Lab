@@ -38,3 +38,10 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 ## 桌面工作台与荧光分析发布检查
 
 使用本地虚拟环境运行 `python -m pytest backend -q`，17 项通过，依赖库给出弃用提示。前端构建与 16 项浏览器流程通过。用 Chromium 查看 README 的五张 1440 × 900 桌面截图，核对示例 ID、灰度剖面、阶段预览和人工复核提示。运行 `python -I _tools/links.py --skip test-results` 检查文档链接。截图中的真实样本遵循 BBBC048 数据许可。独立绘图小样未集成到工作台。
+
+## 2026-12-12 · 批量导入、复核、实验统计
+
+- npm --prefix frontend run build 通过。Vite 仍提示 Three.js 和图表分块较大。
+- 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 playwright test --config frontend/playwright.config.ts。原有 workflow.spec.ts 的 16 项通过。新增 experiments.spec.ts 检出重传图片自匹配、快捷键提交时引用缺失，修复后定向重跑 2 项均通过。覆盖配对缺图、预测分歧、审核后分母、未知及排除状态、示例开关、刷新恢复和导出转义。
+- 目视核对 1366 × 768 的批量列表、荧光双图、真实案例对照和分组统计（本地 data/new-*.png）。python -I _tools/links.py --skip test-results 检查无断链。
+- 本关口只验收桌面软件流程，不代表模型精度变化或外部验证。

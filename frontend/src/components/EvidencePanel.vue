@@ -6,10 +6,10 @@ import { imageContourSvg, textFile } from '../services';
 import { useImageView } from '../imageView';
 import { notify } from '../feedback';
 import { measureFluorescenceContours, resultContours } from '../imaging';
-import type { SampleExample } from '../types';
+
 import SignalProfile from './SignalProfile.vue';
 
-const props = defineProps<{record?: CellRecord; large?: boolean; startDrawing?: boolean; comparison?: SampleExample}>();
+const props = defineProps<{record?: CellRecord; large?: boolean; startDrawing?: boolean; comparison?: {id:string;file:string;src?:string}}>();
 const emit = defineEmits<{updated: []; edit: []}>();
 const active = computed(() => props.record);
 const isFluorescence = computed(() => !!active.value && recordModality(active.value) === 'fluorescence');
@@ -316,7 +316,7 @@ function exportOverlay() {
                  :class="{pixelated:sharpPixels}" :filter="isFluorescence&&enhanced?`url(#${lutId})`:undefined"
                  :style="isFluorescence?undefined:{filter:`contrast(${contrast})`}" />
           <image v-if="fused&&comparison" class="brightfield-overlay" :class="{pixelated:sharpPixels}"
-                 :href="'/api/samples/'+encodeURIComponent(comparison.file)" :width="size.width" :height="size.height"
+                 :href="comparison.src||'/api/samples/'+encodeURIComponent(comparison.file)" :width="size.width" :height="size.height"
                  :opacity="blend" style="mix-blend-mode:screen" @error="pairUnavailable=true"/>
           <image v-if="manualThreshold&&thresholdOverlay&&!drawing" :href="thresholdOverlay" :width="size.width" :height="size.height" class="pixelated" />
           <g v-else-if="showMask&&active.result" class="measured-contours" fill="#45d6c51a" stroke="#45d6c5" :transform="isFluorescence?'translate(.5 .5)':undefined">
@@ -348,7 +348,7 @@ function exportOverlay() {
       </div>
       <div v-if="pairOpen&&comparison&&!fused" class="signal-frame">
         <div class="evidence-image signal-pair-image">
-          <img v-if="!pairUnavailable" :src="'/api/samples/'+encodeURIComponent(comparison.file)" :alt="'Cell '+comparison.id+' 的明场原图'"
+          <img v-if="!pairUnavailable" :src="comparison.src||'/api/samples/'+encodeURIComponent(comparison.file)" :alt="'Cell '+comparison.id+' 的明场原图'"
                :class="{pixelated:sharpPixels}" :style="pairedImageStyle" @error="pairUnavailable=true"/>
           <p v-else class="inline-empty" role="status">明场图加载失败</p>
         </div>
@@ -364,7 +364,7 @@ function exportOverlay() {
         <span>{{pairOpen&&comparison&&!fused?'从荧光图拖动可同步平移':'滚轮缩放 · 放大后可拖动'}}</span>
       </div>
       <div class="evidence-meta"><strong>{{active.name}}</strong><span v-if="active.result">{{size.width}} × {{size.height}} px</span></div>
-      <p v-if="pairOpen&&comparison" class="muted">配对案例 · Cell {{comparison.id}}</p>
+      <p v-if="pairOpen&&comparison" class="muted">{{comparison.src?'已配对':'配对案例 · Cell'}} {{comparison.id}}</p>
       <p v-if="active.reference" class="reference-label">官方参考标签 <b>{{active.reference}}</b></p>
       </div>
       <div class="evidence-settings">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,onBeforeUnmount,onActivated,onDeactivated,watch,nextTick} from 'vue';
-import {useRoute} from 'vue-router';
+import {useRoute,useRouter} from 'vue-router';
 import {Atom,Upload,ChevronRight,ChevronLeft,RotateCcw,Rotate3D,Maximize,Tags,Play,Pause,Eye,EyeOff,Download,Layers,SlidersHorizontal,Image as ImageIcon,PanelLeftClose,PanelLeftOpen,Info,LoaderCircle,AlertTriangle,Search,Columns2,Focus,Expand,Minimize2,Plus,Minus,Sparkles,ArrowUpRight,Trash2} from 'lucide-vue-next';
 import CellViewport from './CellViewport.vue';import CellIllustration from './CellIllustration.vue';import EvidencePanel from './EvidencePanel.vue';
 import {stages,type Stage,type RenderOptions,type Modality,type SampleExample} from '../types';import {biology,defaultLayers} from '../renderer/stages';import {download,textFile,serializeSvg,svgPng} from '../services';
@@ -21,6 +21,17 @@ const visibleFeatures = computed(() => isFluorescence.value ? fluorescenceFeatur
 const settingsKey = computed(() => isFluorescence.value ? 'fluorescenceRender' : 'render');
 const sampleUrl = (example: SampleExample) => '/api/' + profile.value.samplesEndpoint + '/' + encodeURIComponent(example.file);
 const route = useRoute();
+import { mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
+import ReviewActions from './ReviewActions.vue';
+import ReferenceMatch from './ReferenceMatch.vue';
+const router = useRouter();
+const partner = computed(()=>active.value && mate(active.value));
+const validation = computed(()=>active.value && testEvidence(active.value));
+function showPartner(){
+  if (!partner.value) return;
+  selectSample(partner.value);
+  router.push(isFluorescence.value?'/studio':'/fluorescence');
+}
 // Legacy URL parameters belong to the original brightfield workspace. Both routes
 // also accept parameters inside their own hash route.
 const params = new URLSearchParams(isFluorescence.value ? '' : location.search);
@@ -62,9 +73,15 @@ const topCandidates = computed(() => {
     ? stages.map(stage => ({stage, probability:prediction.probabilities[stage]})).sort((a,b) => b.probability-a.probability).slice(0,2)
     : [];
 });
-const pairedBrightfield = computed(() => isFluorescence.value && active.value?.exampleId
+const pairedBrightfield = computed(() => {
+  const other=partner.value;
+  if (isFluorescence.value && other && !other.error && other.result && result.value &&
+      other.result.image_size.width===result.value.image_size.width && other.result.image_size.height===result.value.image_size.height)
+    return {id:other.name,file:other.name,src:other.result.preview_png||other.image};
+  return isFluorescence.value && active.value?.exampleId
   ? sampleLibraries.brightfield.find(example => example.id === active.value?.exampleId)
-  : undefined);
+  : undefined;
+});
 const options=computed<RenderOptions>(()=>({stage:stage.value,layers:layers.value,membrane:membrane.value,nucleus:nucleus.value,rotate:rotate.value,motion:motion.value,labels:labels.value,fluorescent:fluorescent.value,highlight:highlight.value,scale:result.value?.render_params.area_scale||1,aspect:result.value?.render_params.aspect_ratio||1,orientation:result.value?.render_params.orientation_rad||0}));
 const filtered = computed(() => {
   const term = query.value.trim().toLowerCase();
@@ -209,6 +226,7 @@ function exportResult() {
   const record = active.value;
   if (!record?.result) return;
   textFile(JSON.stringify({
+    group:record.group, pair_id:record.pairId, pair_status:pairStatus(record), review_status:outcome(record), final_stage:finalStage(record)||null,
     modality: props.modality, reference_stage: record.reference ?? null,
     manual_stage: record.manualStage || null, reviewed: record.reviewed, notes: record.notes,
     model_version: record.result.model_info?.version ?? null, ...record.result,
@@ -380,15 +398,16 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
      <p class="model-caption">{{active?.error || (result?'已保留图像测量，当前模型不可用。':'可从左侧样本库选择示例。')}}</p>
    </div>
    <div v-else class="prediction-summary">
-     <div class="summary-source"><span>{{pred?'阶段识别结果':'阶段结构示意'}}</span><span :class="pred?'source-predicted':'source-illustrative'">{{pred?'Predicted':'Illustrative'}}</span></div>
+     <div class="summary-source"><span>{{pred?(active?.reviewed?outcome(active)+' '+finalStage(active)+' · 原预测':pendingReview?'候选阶段 · 待复核':'模型候选阶段'):'阶段结构示意'}}</span><span :class="pred?'source-predicted':'source-illustrative'">{{pred?'模型概率':'Illustrative'}}</span></div>
      <div class="prediction-title"><div><h1>{{pred?biology[pred.stage].zh:showDiagram?info.zh:'从显微图像开始'}}</h1><span class="stage-en">{{pred?.stage||(showDiagram?stage:'单细胞 · '+profile.label)}}</span></div><div v-if="pred" class="prob-value" title="模型概率，不代表单例可靠性">{{(pred.max_probability*100).toFixed(1)}}<small>%</small></div><Atom v-else :size="28" class="faint"/></div>
      <p class="model-caption">{{pred?`${result?.model_info?.name} · ${result?.model_info?.version} · ${result?.model_info?.probability_calibrated?'内部校准概率':'未校准概率'}`:result?'已提取实测结果 · 模型未加载':active?.error?'图像未能完成分析':'导入单细胞图像进行预测'}}</p>
+     <div v-if="validation" class="stage-evidence" :class="{scarce:validation.support<30}"><span>该阶段内部测试 {{validation.support}} 张</span><span>F1 {{validation['f1-score'].toFixed(3)}}</span></div>
      <p v-if="result?.model_info&&modelVersion&&result.model_info.version!==modelVersion" class="quality-warning">旧版模型结果</p>
    </div>
    <div v-if="!busy&&(pendingReview||conflictWarning)" class="review-alert" :class="{'reference-conflict':conflictWarning}">
      <AlertTriangle :size="15" aria-hidden="true"/>
      <span v-if="conflictWarning">参考 {{active?.reference}} / 预测 {{pred?.stage}}<small>{{active?.reviewed?'已人工审核':'标签不一致'}}</small></span>
-     <span v-else>建议人工复核<small>{{active?.error?'样本处理失败':isFluorescence&&reviewDetails.length?reviewDetails[0]:pred?'对照原图与轮廓确认':'尚无模型预测'}}</small></span>
+     <span v-else>建议人工复核<small>{{active?.error?'样本处理失败':partner&&active&&pairStatus(active)==='预测分歧'?'两个通道预测不同，请核对配对原图':reviewDetails.length?reviewDetails[0]:pred?'对照原图与轮廓确认':'尚无模型预测'}}</small></span>
      <button type="button" @click="goToReview">去审核</button>
    </div>
    <div class="inspector-tabs"><button :class="{active:tab==='analysis'}" @click="tab='analysis'"><SlidersHorizontal :size="13"/>分析</button><button :class="{active:tab==='layers'}" :disabled="!layersAvailable" @click="tab='layers'"><Layers :size="13"/>图层</button><button :class="{active:tab==='export'}" @click="tab='export'"><Download :size="13"/>导出</button></div>
@@ -402,6 +421,10 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <li><strong>记录判断</strong><p>填写人工标签与审核备注。下方可预览各阶段的典型结构。</p></li>
         </ol>
       </section>
+      <section v-if="active&&partner" class="inspector-group channel-link">
+        <button @click="showPartner"><img :src="partner.result?.preview_png||partner.image" alt=""/><span>{{isFluorescence?'明场':'荧光'}} · {{partner.result?.prediction?.stage||'无预测'}}<small :class="{'pair-conflict':pairStatus(active)==='预测分歧'}">{{pairStatus(active)}} · 切换通道</small></span><ArrowUpRight :size="15"/></button>
+        <small v-if="isFluorescence&&partner.result&&!pairedBrightfield">两图尺寸不同，仅支持切换查看。</small>
+      </section>
       <section v-if="pred" class="inspector-group candidate-group">
         <h2>预测候选 <span>模型概率</span></h2>
         <div v-for="candidate in topCandidates" :key="candidate.stage" class="candidate">
@@ -409,16 +432,20 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <span class="candidate-track"><i :style="{width:candidate.probability*100+'%'}"></i></span>
           <b>{{(candidate.probability*100).toFixed(1)}}%</b>
         </div>
+        <ReferenceMatch v-if="active" :record="active" @open="sample"/>
         <details><summary>完整七阶段概率</summary><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
       </section>
       <section v-if="active" ref="reviewForm" class="inspector-group review-form">
-        <h2>人工审核 <span>{{active.reviewed?'已确认':'待审核'}}</span></h2>
+        <h2>人工审核 <span>{{outcome(active)}} {{finalStage(active)}}</span></h2>
         <button v-if="!compactViewport&&view!=='original'" class="quiet review-evidence-link" type="button" @click="showReviewEvidence"><ImageIcon :size="14"/>查看原图与轮廓</button>
-        <label class="select-label">人工阶段标签<select v-model="active.manualStage"><option value="">尚未指定</option><option v-for="s in stages" :key="s" :value="s">{{biology[s].zh}} · {{s}}</option></select></label>
-        <label>审核备注<textarea v-model="active.notes" rows="2" placeholder="分割质量、异常或判定依据"/></label>
-        <label class="checkbox-label"><input v-model="active.reviewed" type="checkbox"/>已检查原图与分割</label>
+        <ReviewActions :sample="active"/>
         <details v-if="reviewDetails.length||active.error"><summary>查看复核依据</summary><p v-if="active.error">{{active.error}}</p><ul><li v-for="reason in reviewDetails" :key="reason">{{reason}}</li></ul></details>
         <button class="quiet model-refresh" :disabled="busy||projectBusy||!modelReady" @click="rerun"><RotateCcw :size="13"/>使用当前模型重新分析</button>
+      </section>
+      <section v-if="measured&&result?.segmentation?.modified&&active?.history?.length" class="inspector-group revision">
+        <h2>分割修正 <span>上次 → 当前</span></h2>
+        <div v-for="key in visibleFeatures" :key="key"><small>{{featureLabels[key]}}</small><b>{{active.history.at(-1)?.result.features[key]?.toFixed(2)}} → {{measured[key]?.toFixed(2)}}</b></div>
+        <small v-if="isFluorescence">测量已更新，分类仍使用自动分割。</small>
       </section>
       <section v-if="measured" class="inspector-group">
         <h2>质量与关键测量 <span>Measured</span></h2>
