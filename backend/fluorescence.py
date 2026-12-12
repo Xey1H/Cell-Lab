@@ -35,16 +35,16 @@ def decode(raw: bytes) -> np.ndarray:
             if original.format not in {"PNG", "JPEG", "TIFF"} or getattr(original, "n_frames", 1) != 1:
                 raise ImageFailure("FL_FORMAT", "请上传单帧 PNG、JPEG 或 TIFF 荧光裁剪图")
             if original.size != SIZE:
-                raise ImageFailure("FL_SIZE", "当前模型仅分析 66 × 66 px 单细胞裁剪图")
+                raise ImageFailure("FL_SIZE", "请从「视野分析」导入并核对裁剪框，单图模型需 66 × 66 px")
             im = ImageOps.exif_transpose(original)
             if im.mode in {"RGB", "RGBA"}:
                 bands = np.asarray(im)[..., :3]
                 if not (np.array_equal(bands[..., 0], bands[..., 1]) and
                         np.array_equal(bands[..., 0], bands[..., 2])):
-                    raise ImageFailure("FL_CHANNELS", "请上传单通道灰度图，彩色合并图无法分析")
+                    raise ImageFailure("FL_CHANNELS", "请在「视野分析」选择 R、G 或 B 信号通道，避免使用伪彩合成图")
                 return bands[..., 0].astype(np.float32) / 255
             if im.mode != "L":
-                raise ImageFailure("FL_BIT_DEPTH", "请上传 8 位单通道灰度图")
+                raise ImageFailure("FL_BIT_DEPTH", "请从「视野分析」选择 TIFF 平面，转换为 8 位灰度裁剪图")
             return np.asarray(im, dtype=np.float32) / 255
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ImageFailure("INVALID_IMAGE", "无法读取荧光图像，请检查文件格式") from exc
@@ -67,6 +67,7 @@ def contour_evidence(image: np.ndarray, mask: np.ndarray, regions: int):
         "contours": [[[round(float(x - 1), 2), round(float(y - 1), 2)] for y, x in outline]
                      for outline in find_contours(np.pad(mask, 1), .5)],
         "measurements": {"foreground_px2": int(mask.sum()), "regions": regions,
+                         "integrated_gray": int(np.rint(image[mask]*255).sum()),
                          "mean_gray": round(float(image[mask].mean() * 255), 2)},
     }
 

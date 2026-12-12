@@ -21,7 +21,7 @@ const visibleFeatures = computed(() => isFluorescence.value ? fluorescenceFeatur
 const settingsKey = computed(() => isFluorescence.value ? 'fluorescenceRender' : 'render');
 const sampleUrl = (example: SampleExample) => '/api/' + profile.value.samplesEndpoint + '/' + encodeURIComponent(example.file);
 const route = useRoute();
-import { mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
+import { localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
 import ReviewActions from './ReviewActions.vue';
 import ReferenceMatch from './ReferenceMatch.vue';
 const router = useRouter();
@@ -227,7 +227,7 @@ function exportResult() {
   if (!record?.result) return;
   textFile(JSON.stringify({
     group:record.group, pair_id:record.pairId, pair_status:pairStatus(record), review_status:outcome(record), final_stage:finalStage(record)||null,
-    modality: props.modality, reference_stage: record.reference ?? null,
+    field:record.field, modality: props.modality, reference_stage: record.reference ?? null,
     manual_stage: record.manualStage || null, reviewed: record.reviewed, notes: record.notes,
     model_version: record.result.model_info?.version ?? null, ...record.result,
     ...(isFluorescence.value ? { fluorescence_signal_geometry: measureFluorescenceContours(record.result) } : {}),
@@ -351,7 +351,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
             <p>{{isFluorescence?'请使用与 BBBC048 Ch4 同类的暗背景单细胞图像，66 × 66 px，8 位灰度。':'拖入一张明场单细胞裁剪图，查看分割轮廓、阶段预测和结构示意。'}}</p>
             <div class="start-drop">
               <button class="primary start-upload" @click="upload?.click()"><Upload :size="16"/>{{view==='original'?profile.upload:'选择显微图像'}}</button>
-              <small>或将图像拖到这里 · PNG / JPEG / TIFF</small>
+              <small>或将单细胞图拖到这里 · <RouterLink to="/field">多细胞视野或 16 位 TIFF →</RouterLink></small>
             </div>
             <template v-if="starterExamples.length">
               <div class="start-caption">试用示例 <small>BBBC048 · 按参考标签选取</small></div>
@@ -398,9 +398,11 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
      <p class="model-caption">{{active?.error || (result?'已保留图像测量，当前模型不可用。':'可从左侧样本库选择示例。')}}</p>
    </div>
    <div v-else class="prediction-summary">
-     <div class="summary-source"><span>{{pred?(active?.reviewed?outcome(active)+' '+finalStage(active)+' · 原预测':pendingReview?'候选阶段 · 待复核':'模型候选阶段'):'阶段结构示意'}}</span><span :class="pred?'source-predicted':'source-illustrative'">{{pred?'模型概率':'Illustrative'}}</span></div>
+     <div class="summary-source"><span>{{pred?(active?.reviewed?outcome(active)+' '+finalStage(active)+' · 原预测':pendingReview?'候选阶段 · 待复核':'模型候选阶段'):'阶段结构示意'}}</span><span :class="pred?'source-predicted':'source-illustrative'">{{pred?'候选概率':'Illustrative'}}</span></div>
      <div class="prediction-title"><div><h1>{{pred?biology[pred.stage].zh:showDiagram?info.zh:'从显微图像开始'}}</h1><span class="stage-en">{{pred?.stage||(showDiagram?stage:'单细胞 · '+profile.label)}}</span></div><div v-if="pred" class="prob-value" title="模型概率，不代表单例可靠性">{{(pred.max_probability*100).toFixed(1)}}<small>%</small></div><Atom v-else :size="28" class="faint"/></div>
      <p class="model-caption">{{pred?`${result?.model_info?.name} · ${result?.model_info?.version} · ${result?.model_info?.probability_calibrated?'内部校准概率':'未校准概率'}`:result?'已提取实测结果 · 模型未加载':active?.error?'图像未能完成分析':'导入单细胞图像进行预测'}}</p>
+     <div v-if="active?.field" class="quality-warning">视野 #{{active.field.index}} · 原图 ({{active.field.x}}, {{active.field.y}}) · {{active.field.size}} px → 66 px</div>
+     <div v-if="pred" class="reliability" :class="{caution:pendingReview||validation?.support<30||!!active?.field}">{{active?.field?'外部视野 · 仅作候选':validation?.['f1-score']===0?'该阶段测试 F1 为零 · 请独立判读':validation?.support<30?'该阶段测试样本少 · 人工判读':pendingReview?'需核对原图':'仅供筛查 · 限相近成像条件'}}</div>
      <div v-if="validation" class="stage-evidence" :class="{scarce:validation.support<30}"><span>该阶段内部测试 {{validation.support}} 张</span><span>F1 {{validation['f1-score'].toFixed(3)}}</span></div>
      <p v-if="result?.model_info&&modelVersion&&result.model_info.version!==modelVersion" class="quality-warning">旧版模型结果</p>
    </div>
@@ -432,6 +434,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <span class="candidate-track"><i :style="{width:candidate.probability*100+'%'}"></i></span>
           <b>{{(candidate.probability*100).toFixed(1)}}%</b>
         </div>
+        <p class="muted" v-if="active&&localCandidate(active)">本地适配候选 · {{localCandidate(active)}}</p>
         <ReferenceMatch v-if="active" :record="active" @open="sample"/>
         <details><summary>完整七阶段概率</summary><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
       </section>

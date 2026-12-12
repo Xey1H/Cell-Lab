@@ -1,0 +1,27 @@
+{
+  "name": "Conv16",
+  "status": "experimental",
+  "seed": 73,
+  "train": 22586,
+  "selection": 1576,
+  "training_counts": {
+    "G1": 10033,
+    "S": 6031,
+    "G2": 6021,
+    "Prophase": 424,
+    "Metaphase": 48,
+    "Anaphase": 10,
+    "Telophase": 19
+  },
+  "accuracy": 0.7347715736040609,
+  "macro_f1": 0.5169455239591115,
+  "per_class_f1": {
+    "G1": 0.8573426573426574,
+    "S": 0.5100864553314121,
+    "G2": 0.7554630593132154,
+    "Prophase": 0.05128205128205128,
+    "Metaphase": 0.1111111111111111,
+    "Anaphase": 0.3333333333333333,
+    "Telophase": 1.0
+  }
+}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LocalTraining from './LocalTraining.vue';
 import { featureLabels, formatF1 } from '../metrics';
 import {computed,onMounted,ref,watch} from 'vue';
 import {useRoute} from 'vue-router';
@@ -37,8 +38,9 @@ onMounted(load);
 
 <template>
  <main class="training-page scroll">
-  <header class="training-heading"><div><h1>模型训练</h1><p>查看模型、训练数据与评价记录</p></div><span class="development-state training-development"><Wrench :size="14"/>正在开发中</span></header>
-  <div class="training-notice" role="status"><Info :size="17"/><p>训练操作正在开发中。本阶段仅查看已有模型资料；选择模型不会切换当前识别模型，也不会启动新的训练。</p></div>
+  <header class="training-heading"><div><h1>模型训练</h1><p>查看模型、训练数据与评价记录</p></div><span class="development-state training-development"><Wrench :size="14"/>本地训练</span></header>
+  <LocalTraining/>
+  <details class="local-tools"><summary>明场卷积模型实验 · 22,586 张训练图 · 未启用</summary><p>在冻结的 1,576 张模型选择集上，Conv16 的 Macro-F1 为 0.517，现用组合模型为 0.618。前期 F1 仅 0.051，中期 0.111。扩充部分来自常见阶段，没有新增稀有样本。未用测试集选择或替换模型。</p></details>
   <div v-if="loading" class="training-loading" role="status"><RefreshCw class="spin" :size="20"/>正在读取真实模型资料…</div>
   <section v-else-if="error" class="training-error" role="alert"><AlertTriangle :size="24"/><h2>模型资料暂时无法读取</h2><p>{{error}}</p><button class="secondary" @click="load"><RefreshCw :size="14"/>重新读取资料</button></section>
   <template v-else-if="report">

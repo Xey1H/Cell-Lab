@@ -45,3 +45,9 @@ README 使用当前桌面版的五张截图，包含明场 G1、荧光双区域�
 批量分析支持明场、荧光和按编号配对（如 01_Ch3.ome.jpg、01_Ch4.ome.jpg）。手动关联入口在人工审核区。结果保留独立预测、参考、人工意见与最终阶段。按通道分组统计成功预测与人工采用数，默认排除内置示例，支持 CSV 与离线 HTML。四阶段图按最终标签汇总，非重新计算概率。相似案例使用现有同通道示例做灰度外观对比，排除相同原文件与重复灰度网格，不参与推理。
 
 使用说明见 README。运行 scripts/start.ps1 -ApiPort 8012 -WebPort 5174 后访问 /#/analysis。复核快捷键 Ctrl + Enter 限当前通道及同类来源。分割更新会清除当前采用状态，需复核。测试样本 32898 的两通道输出不同，已验证可对照原图与查看分歧。未改变模型或扩大输入适用范围。下一步如增加完整视野分析，需要独立验证检测和裁剪后的输入兼容性。
+
+## 2026-12-12 · 工作台 0.4
+
+[快速上手](../../../docs/quickstart.md)记录整视野、审核、统计、项目库及本地训练。powershell -ExecutionPolicy Bypass -File scripts/start.ps1 -ApiPort 8012 -WebPort 5174 可启动开发版。scripts/weights.py 校验并解包两套默认模型，保留已有文件。npm --prefix frontend run build 后运行 python scripts/windows_bundle.py 生成本地 data/CellCycleLab-0.4-Windows.zip。包中包含两套模型和已准备的 20 组示例。Docker Compose 只对本机开放端口，SQLite 使用命名数据卷。
+
+对照 20 张 Ch4 示例重复拼接为 120 格的 16 位 OME TIFF，直径 25 px 时初始 138 框，30 张裁剪分析失败。用户主动选择相邻小目标合框后 120 框均收到结果。并非独立采样或精度验证；真实实验务必检查漏检、错误拆分或合并。后续需要独立平台数据和多用户、时序功能另行验收。

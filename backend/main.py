@@ -9,9 +9,13 @@ from .inference import Predictor, ROOT
 from .fluorescence import FluorescencePredictor
 from .preprocessing import ImageFailure
 from .schemas import Result
+from .experiments import router as experiment_router
+from .library import router as projects_router
 from .model_catalog import catalog
 
 app = FastAPI(title='CellCycleLab',version='0.3.0')
+app.include_router(projects_router)
+app.include_router(experiment_router)
 predictor = Predictor()
 fluorescence = FluorescencePredictor(ROOT / 'artifacts/fluorescence')
 FLUORESCENCE_EXAMPLES = ROOT / 'data/fluorescence-examples'
@@ -91,3 +95,17 @@ def sample(name:str):
     p=ROOT/'data/examples'/Path(name).name
     if not p.is_file(): return error('NOT_FOUND','样本不存在',404)
     return FileResponse(p)
+
+from typing import Literal
+from .field import detect
+
+
+@app.post('/api/field')
+async def field(file: UploadFile, mode: Literal['brightfield','fluorescence'] = Form(),
+                diameter: int = Form(32, ge=6, le=512), sensitivity: float = Form(1., ge=.25, le=2.5),
+                plane: int = Form(1, ge=1), channel: Literal['gray','r','g','b'] = Form('gray'),
+                split: bool = Form(True)):
+    raw = await file.read(64*1024**2+1)
+    if len(raw)>64*1024**2:
+        raise ImageFailure('FIELD_SIZE','视野文件超过 64 MB，请按平面或区域拆分。')
+    return await run_in_threadpool(detect, raw, mode, diameter, sensitivity, plane-1, channel, split)

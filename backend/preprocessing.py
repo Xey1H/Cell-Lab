@@ -20,6 +20,8 @@ class ImageFailure(ValueError):
 def extract(raw: bytes, threshold_override=None, polarity='auto', manual_contour=None):
     try:
         with Image.open(io.BytesIO(raw)) as im:
+            if im.mode.startswith(('I','F')) or getattr(im,'n_frames',1)>1:
+                raise ImageFailure('FIELD_REQUIRED','高位深或多页图请从「视野分析」导入并选择平面。')
             if im.width * im.height > 16_000_000:
                 raise ImageFailure('IMAGE_TOO_LARGE', '图像超过 1600 万像素')
             a = np.asarray(ImageOps.exif_transpose(im).convert('L'), dtype=np.float64) / 255

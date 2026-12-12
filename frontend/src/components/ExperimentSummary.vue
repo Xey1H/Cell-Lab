@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import GroupPlot from './GroupPlot.vue';
 import { Download } from 'lucide-vue-next';
 import { stages, type Modality } from '../types';
 import { imaging } from '../imaging';
@@ -34,7 +35,7 @@ const stats = computed(()=>['待审核','无法判断','已排除','处理失败
 function report(){
   if(!table.value) return;
   const content = table.value.cloneNode(true) as HTMLElement;
-  content.querySelectorAll('button').forEach(b=>b.remove());
+  content.querySelectorAll('button,[data-controls]').forEach(b=>b.remove());
   const doc = document.implementation.createHTMLDocument('CellCycleLab · 实验报告');
   doc.body.append(content);
   // Only Vue-escaped text and static table markup, no embedded project files or scripts.
@@ -66,6 +67,7 @@ function report(){
         </tr></tbody>
       </table>
     </section>
+    <GroupPlot :groups="groups" :labels="labels" :rows="rows" :fluorescence="channel==='fluorescence'"/>
     <section><h2>逐图记录</h2><small>模型在 BBBC048 内部评价。概率不代表单例可靠性。{{channel==='fluorescence'?'修正信号轮廓仅更新测量，分类使用自动分割。':''}}</small>
       <table><thead><tr><th>样本 / 实验组</th><th>模型 / 版本</th><th>测量 · px²</th><th>预测 / 参考</th><th>质量 / 分割</th><th>复核 / 采用</th><th>配对 / 备注</th></tr></thead>
         <tbody><tr v-for="s in rows" :key="s.id">

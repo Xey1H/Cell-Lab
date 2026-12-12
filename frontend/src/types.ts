@@ -20,7 +20,7 @@ export interface FluorescenceResult {
   model_version: string | null;
   preview_png: string;
   contours: number[][][];
-  measurements: { foreground_px2: number; regions: number; mean_gray: number };
+  measurements: { foreground_px2: number; regions: number; integrated_gray?:number; mean_gray: number };
   warnings: string[];
   segmentation?: Segmentation;
   prediction: {

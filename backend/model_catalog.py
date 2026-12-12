@@ -67,7 +67,7 @@ def catalog(root:Path, deployed_metadata=None, fluorescence_report=None, fluores
     if not path.exists():
         if not fluorescence_report:
             raise FileNotFoundError('No evaluated model artifacts')
-        return {'training_enabled': False, 'deployed_version': None, 'deployed_model_id': None,
+        return {'training_enabled': True, 'deployed_version': None, 'deployed_model_id': None,
                 'artifact_version': None, 'models': [fluorescence_entry(fluorescence_report, fluorescence_version)]}
     report=json.loads(path.read_text(encoding='utf-8'))
     meta=report['metadata'];counts=report['processed_counts'];selected=report['models'][report['selected_model']]
@@ -116,5 +116,5 @@ def catalog(root:Path, deployed_metadata=None, fluorescence_report=None, fluores
         'limits':['训练、参数编辑、数据上传和模型部署均尚未开放。']})
     if fluorescence_report:
         models.append(fluorescence_entry(fluorescence_report, fluorescence_version))
-    return {'training_enabled':False,'deployed_version':live_version,'deployed_model_id':'brightfield-current' if active else None,
+    return {'training_enabled':True,'deployed_version':live_version,'deployed_model_id':'brightfield-current' if active else None,
             'artifact_version':meta['version'],'models':models}

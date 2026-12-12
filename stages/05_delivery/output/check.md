@@ -45,3 +45,9 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 - 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 playwright test --config frontend/playwright.config.ts。原有 workflow.spec.ts 的 16 项通过。新增 experiments.spec.ts 检出重传图片自匹配、快捷键提交时引用缺失，修复后定向重跑 2 项均通过。覆盖配对缺图、预测分歧、审核后分母、未知及排除状态、示例开关、刷新恢复和导出转义。
 - 目视核对 1366 × 768 的批量列表、荧光双图、真实案例对照和分组统计（本地 data/new-*.png）。python -I _tools/links.py --skip test-results 检查无断链。
 - 本关口只验收桌面软件流程，不代表模型精度变化或外部验证。
+
+## 2026-12-12 · 工作台 0.4 验收
+
+- 前端构建通过；依赖分块提示仍在。python -m pytest backend -q 原有 17 项及 backend/test_field.py 新增 4 项通过。
+- Playwright 原有 18 项通过；新流程 field.spec.ts 在增加卷积实验说明后选择器匹配两处，改为定位训练区后通过。覆盖框选、复核、灰度图与 SVG、标注 ZIP、训练数量不足、SQLite 快照。桌面检查 1366×768 与 1440×900 的视野、图表、导览和英文测验。另测 120 张批量裁剪和第二页 60 张显示。
+- python scripts/check_deployment.py 在独立无数据集目录校验首页、模型目录和两种输入推理。单独解压 Windows 包验证文件完整性、权重、首页、每通道 20 张示例和真实预测。依赖沿用本机 Python 环境，未在全新电脑安装。环境未安装 Docker，未验证容器构建、Linux 或 macOS。

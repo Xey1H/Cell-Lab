@@ -1,0 +1,9 @@
+services:
+  cell-lab:
+    build: .
+    ports:
+      - "127.0.0.1:8011:8011"
+    volumes:
+      - projects:/var/lib/cellcyclelab
+volumes:
+  projects:

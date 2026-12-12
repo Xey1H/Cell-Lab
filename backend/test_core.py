@@ -117,7 +117,7 @@ def test_model_catalog_is_read_only_and_matches_real_artifacts():
     if not (ROOT/'artifacts/eval_report.json').exists():pytest.skip('Train before catalog checks')
     from backend.model_catalog import catalog
     report=json.loads((ROOT/'artifacts/eval_report.json').read_text());client=TestClient(app);response=client.get('/api/model-catalog')
-    assert response.status_code==200;data=response.json();assert data['training_enabled'] is False
+    assert response.status_code==200;data=response.json();assert data['training_enabled'] is True
     current=data['models'][0];forest=data['models'][1];planned=data['models'][2]
     assert current['dataset']['training_count']==report['processed_counts']['train']
     assert current['metrics']['accuracy']==report['models'][report['selected_model']]['test']['seven']['accuracy']

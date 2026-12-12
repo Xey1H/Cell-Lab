@@ -23,10 +23,11 @@ export const featureLabels: Record<string, string> = {
   glcm_correlation: 'GLCM 相关性',
   foreground_px2: '荧光前景 · px²',
   regions: '分割区域数',
+  integrated_gray:'积分灰度 · 8 位',
   mean_gray: '平均灰度 · 0–255',
 };
 
-export const fluorescenceFeatures = ['foreground_px2', 'regions', 'mean_gray'] as const;
+export const fluorescenceFeatures = ['foreground_px2', 'regions', 'mean_gray', 'integrated_gray'] as const;
 
 export const formatF1 = (value: number) => value.toFixed(3);
 export const formatPercent = (value: number, digits = 1) => (value * 100).toFixed(digits) + '%';

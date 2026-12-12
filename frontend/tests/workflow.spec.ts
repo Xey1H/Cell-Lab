@@ -415,9 +415,9 @@ test('fluorescence training detail uses the actual evaluation and is readable on
   await expect(page.getByRole('link',{name:'前往荧光识别'})).toBeVisible();
 });
 
-test('training overview is read only and model selection preserves deployed inference',async({page})=>{
+test('catalog browsing does not train and model selection preserves deployed inference',async({page})=>{
  const requests:string[]=[];page.on('request',r=>{if(r.method()==='POST')requests.push(r.url());});
- await page.goto('/#/training');await expect(page.getByRole('heading',{name:'模型训练',exact:true})).toBeVisible();await expect(page.locator('.training-development')).toContainText('正在开发中');await expect(page.locator('.training-model-status')).toContainText('当前识别使用');
+ await page.goto('/#/training');await expect(page.getByRole('heading',{name:'模型训练',exact:true})).toBeVisible();await expect(page.locator('.training-development')).toContainText('本地训练');await expect(page.locator('.training-model-status')).toContainText('当前识别使用');
  await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/1366x768.png'});await page.setViewportSize({width:1920,height:1080});await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/1920x1080.png'});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/390x844.png'});await page.setViewportSize({width:1366,height:768});
  const catalog=await(await page.request.get('/api/model-catalog')).json();const deployment=await page.locator('.training-deployment').innerText();await expect(page.locator('.training-data').first()).toContainText(catalog.models[0].dataset.training_count.toLocaleString());await expect(page.locator('.training-metrics')).toContainText((catalog.models[0].metrics.accuracy*100).toFixed(2)+'%');
  await page.getByRole('combobox',{name:'查看模型',exact:true}).selectOption('random-forest-reference');await expect(page.locator('.training-model-status')).toContainText('对照');await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/forest.png'});await expect(page.locator('.training-data').first()).toContainText(catalog.models[1].dataset.training_count.toLocaleString());expect(await page.locator('.training-deployment').innerText()).toBe(deployment);

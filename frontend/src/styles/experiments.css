@@ -47,3 +47,45 @@
 
 .group-name select {min-width:0;flex:1}
 .match-list button {align-self:stretch;display:flex;flex-direction:column;justify-content:flex-start;gap:2px}
+
+.field-page {display:grid;grid-template-columns:290px minmax(0,1fr);min-height:0;flex:1;background:#080d13}
+.field-page aside {background:var(--panel);border-right:1px solid var(--border);padding:20px}
+.field-page h1 {font-size:21px;font-weight:600}
+.field-page p,.field-page footer {font-size:12px;line-height:1.8;color:var(--secondary);margin:10px 0}
+.field-page fieldset {display:grid;gap:12px;margin:16px 0}
+.field-page .segmented button {flex:1}
+.field-page small {overflow-wrap:anywhere}
+.field-page label {display:flex;align-items:center;justify-content:space-between}
+.field-page input:not([type=checkbox]),.field-page label select {width:120px;padding:6px 9px}
+.field-page .primary {width:100%;min-height:38px}
+.field-page section {display:flex;flex-direction:column;min-height:0}
+.field-page header,.field-page footer {display:flex;align-items:center;flex-wrap:wrap;padding:12px 18px;gap:12px;background:#101923;margin:0}
+.field-page header b,.field-idle svg {color:var(--accent)}
+.field-page header select {margin-left:auto}
+.field-canvas {flex:1;min-height:0;overflow:auto}
+.field-canvas>div {position:relative;cursor:crosshair}
+.field-canvas img {width:100%;display:block}
+.field-canvas svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.field-idle {margin:auto;max-width:520px;display:grid;justify-items:center;text-align:center;gap:12px;padding:45px 32px;border-radius:12px;border:1px dashed #36626a;background:#0d1b24}
+.field-idle h2 {font-size:20px}
+.field-idle .primary {width:auto}
+.prediction-title .prob-value {font-size:16px;color:var(--secondary)}
+.reliability {color:var(--accent);font-size:13px;line-height:1.6;margin-top:5px}
+.reliability.caution {color:var(--warning)}
+.project-library {margin:auto;background:var(--panel);color:inherit;border:1px solid var(--border);border-radius:8px;padding:22px;width:min(650px,90vw)}
+.project-library::backdrop {background:#030811aa}
+.project-library header,.project-row {display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.project-library p {color:var(--secondary);margin:12px 0}
+.project-row span {flex:1;overflow-wrap:anywhere}
+.project-row small {display:block}
+.local-tools {margin:16px 0;padding:18px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.local-tools p {margin:10px 0;color:var(--secondary);line-height:1.6}
+.local-tools .batch-toolbar {margin:12px 0}
+
+.group-plot>svg {margin:14px auto;border-radius:4px;display:block}
+.group-plot p {margin:10px 0;line-height:1.7;color:var(--secondary)}
+.group-plot .batch-toolbar{margin:10px 0}
+.label-counts{display:flex;gap:14px;flex-wrap:wrap;color:var(--secondary);margin-bottom:12px}
+.label-counts b{color:var(--accent)}
+
+@media(min-width:1001px) and (max-width:1280px){.topbar{gap:10px}.topbar nav a{padding:0 8px}.topbar .save-state{display:none}}

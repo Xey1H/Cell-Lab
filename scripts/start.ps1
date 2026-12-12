@@ -3,6 +3,10 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $pythonExe = Join-Path $projectRoot '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $pythonExe)) { throw '请先执行 py -3.11 -m venv .venv，并安装 requirements.txt。' }
+if (Test-Path (Join-Path $projectRoot 'artifacts/pretrained.zip')) {
+    & $pythonExe (Join-Path $projectRoot 'scripts/weights.py')
+    if ($LASTEXITCODE -ne 0) { throw 'Invalid model archive' }
+}
 foreach ($port in @($ApiPort, $WebPort)) {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "端口 $port 已被占用；请关闭已有服务或指定其他端口。" }
 }

@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import {computed,ref,watch} from 'vue';
+import {api,textFile} from '../services';
+import {finalStage,type CellRecord} from '../session';
+
+type Group={name:string;final:{total:number;counts:number[]}};
+const props=defineProps<{groups:Group[];labels:string[];rows:CellRecord[];fluorescence:boolean}>();
+const plot=ref<SVGSVGElement>();
+const groupIndex=ref(0),histogram=ref(false),independent=ref(false);
+const result=ref(''),waiting=ref(false);
+const selected=computed(()=>props.groups[groupIndex.value]??props.groups[0]);
+const values=computed(()=>props.rows.filter(row=>finalStage(row)&&(!groupIndex.value||(row.group||'未分组')===selected.value.name))
+  .map(row=>row.result?.features.integrated_gray).filter((x):x is number=>typeof x==='number'&&Number.isFinite(x)));
+const hist=computed(()=>{
+  const peak=values.value.reduce((a,b)=>Math.max(a,b),1);
+  const step=Math.ceil(peak/12);
+  const bins=new Array<number>(12).fill(0);
+  for(const x of values.value)bins[Math.min(Math.floor(x/step),11)]++;
+  return {step,bins};
+});
+const counts=computed(()=>histogram.value?hist.value.bins:selected.value.final.counts);
+const total=computed(()=>histogram.value?values.value.length:selected.value.final.total);
+const top=computed(()=>histogram.value?4*Math.ceil(Math.max(1,...counts.value)/4):100);
+const width=computed(()=>828/counts.value.length);
+function wilson(x:number,n:number,sign:number){
+  if(!n)return 0;
+  const z=1.96,p=x/n;
+  return (p+z*z/(2*n)+sign*z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n)))/(1+z*z/n)*100;
+}
+const bars=computed(()=>counts.value.map((n,i)=>{
+  const height=histogram.value?n:100*n/(total.value||1);
+  const lower=wilson(n,total.value,-1),upper=wilson(n,total.value,1);
+  return {x:66+width.value*(i+.5),height,n,lower,upper,label:histogram.value?i*hist.value.step:props.labels[i]};
+}));
+function y(v:number){return 252-180*v/top.value}
+function save(){
+  if(plot.value)textFile(new XMLSerializer().serializeToString(plot.value),'CellCycleLab-'+(histogram.value?'intensity':'distribution')+'.svg','image/svg+xml');
+}
+const eligible=computed(()=>props.groups.slice(1).filter(g=>g.final.total>0));
+const duplicated=computed(()=>{
+  const sources=props.rows.filter(s=>finalStage(s)).map(s=>s.field?.sha256||s.result?.image_sha256);
+  return sources.includes(undefined)||sources.length!==new Set(sources).size;
+});
+let sequence=0;
+watch(()=>props.groups,()=>{sequence++;independent.value=false;result.value='';waiting.value=false;groupIndex.value=0});
+watch(()=>props.fluorescence,()=>histogram.value=false);
+async function compare(){
+  const request=++sequence;
+  waiting.value=true;
+  try{
+    const data=await api('experiments/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rows:eligible.value.map(g=>g.final.counts)})});
+    if(request===sequence)result.value=data.reason||('Pearson χ² = '+data.chi.toFixed(3)+' · df = '+data.df+' · p = '+data.p.toPrecision(4));
+  }catch(e){if(request===sequence)result.value=(e as Error).message}
+  finally{if(request===sequence)waiting.value=false}
+}
+</script>
+<template>
+<section class="group-plot">
+  <div class="batch-toolbar" data-controls>
+    <h2>已采用样本</h2>
+    <select aria-label="统计图分组" v-model.number="groupIndex"><option v-for="(g,i) in groups" :key="i" :value="i">{{g.name}}</option></select>
+    <div v-if="fluorescence" class="segmented">
+      <button :class="{active:!histogram}" @click="histogram=false">阶段占比</button>
+      <button :class="{active:histogram}" @click="histogram=true">积分灰度直方图</button>
+    </div>
+    <button class="secondary" :disabled="!total" @click="save">导出 SVG</button>
+  </div>
+  <svg v-if="total" ref="plot" viewBox="0 0 920 330" width="920" height="330" style="width:100%;max-width:920px;height:auto" xmlns="http://www.w3.org/2000/svg" fill="#193448" font-family="Arial, sans-serif" font-size="13">
+    <rect width="920" height="330" fill="#fff"/>
+    <text x="24" y="33" font-size="17" font-weight="bold">{{selected.name}} · {{histogram?'积分灰度分布': '阶段占比与 95% Wilson 区间'}} · n = {{total}}</text>
+    <g v-for="step in [0,.25,.5,.75,1]" :key="step">
+      <path :d="'M66 '+y(top*step)+' H894'" stroke="#d1dce4"/>
+      <text x="57" :y="y(top*step)+4" text-anchor="end">{{+(top*step).toFixed(2)}}{{histogram?'':'%'}}</text>
+    </g>
+    <g v-for="bar in bars" :key="bar.x" :transform="'translate('+bar.x+' 0)'" text-anchor="middle">
+      <rect :x="-width*.35" :width="width*.7" :height="252-y(bar.height)" :y="y(bar.height)" fill="#1c9189"/>
+      <path v-if="!histogram" :d="'M-6 '+y(bar.upper)+'h12m-6 0V'+y(bar.lower)+'m-6 0h12'" stroke="#143749" stroke-width="1.6" fill="none"/>
+      <text :y="y(histogram?bar.height:bar.upper)-8">{{histogram?bar.n:bar.height.toFixed(1)+'%'}}</text>
+      <text y="276">{{bar.label}}</text>
+      <title>{{histogram?bar.label+' – '+(+bar.label+hist.step):bar.lower.toFixed(1)+'% – '+bar.upper.toFixed(1)+'%'}} · n={{bar.n}}</title>
+    </g>
+    <text x="460" y="310" text-anchor="middle">{{histogram?'积分灰度 · 横轴为组距起点，组距 '+hist.step+'，纵轴为图像数':'周期阶段 · 按图像计数'}}</text>
+  </svg>
+  <p v-else>没有可绘制的已采用{{histogram?'积分灰度':'阶段'}}数据。</p>
+  <small v-if="histogram">分割区域内 8 位灰度总和。视野裁剪经过缩放和灰度映射，跨图比较须核对采集与处理条件。未校准 DNA 含量，不标注 2C / 4C。</small>
+  <small v-else>区间按独立图像计算；同一视野内的相关性未纳入。组间检验只使用已采用且已分组的样本。</small>
+  <template v-if="!histogram&&eligible.length>1">
+    <p v-if="duplicated||rows.some(r=>!r.group&&finalStage(r))">存在重复来源、同一视野的多个细胞或未分组记录，暂不执行独立性检验。</p>
+    <div v-else class="batch-toolbar" data-controls>
+      <label class="checkbox-label"><input type="checkbox" v-model="independent" @change="result=''"/>已确认各组观测相互独立</label>
+      <button class="secondary" :disabled="!independent||waiting" @click="compare">组间卡方检验</button>
+    </div>
+    <p v-if="result">{{result}}</p>
+  </template>
+</section>
+</template>
