@@ -20,11 +20,10 @@
 .lab-report td i {display:block;height:3px;background:var(--accent);margin-top:4px}
 .lab-report section:nth-child(3) i {background:var(--purple)}
 .lab-report tbody tr:hover {background:var(--hover)}
-.stage-evidence,.revision>div,.channel-link button,.match-dialog header,.group-name {
+.revision>div,.channel-link button,.match-dialog header,.group-name {
   display:flex;align-items:center;gap:8px;justify-content:space-between;
 }
-.stage-evidence {font-size:12px;margin-top:6px;color:var(--secondary)}
-.stage-evidence.scarce,.batch-cell .pair-conflict,.channel-link .pair-conflict {color:var(--warning)}
+.batch-cell .pair-conflict,.channel-link .pair-conflict {color:var(--warning)}
 .channel-link button {width:100%;justify-content:flex-start;text-align:left;padding:0}
 .channel-link img {width:42px;image-rendering:pixelated}
 .channel-link small {display:block}
@@ -70,8 +69,6 @@
 .field-idle h2 {font-size:20px}
 .field-idle .primary {width:auto}
 .prediction-title .prob-value {font-size:16px;color:var(--secondary)}
-.reliability {color:var(--accent);font-size:13px;line-height:1.6;margin-top:5px}
-.reliability.caution {color:var(--warning)}
 .project-library {margin:auto;background:var(--panel);color:inherit;border:1px solid var(--border);border-radius:8px;padding:22px;width:min(650px,90vw)}
 .project-library::backdrop {background:#030811aa}
 .project-library header,.project-row {display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
@@ -87,3 +84,72 @@
 .group-plot .batch-toolbar{margin:10px 0}
 .label-counts{display:flex;gap:14px;flex-wrap:wrap;color:var(--secondary);margin-bottom:12px}
 .label-counts b{color:var(--accent)}
+
+/* Project workflow */
+.flow-notice {display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:#10262d;color:#c3dbe1;padding:13px 18px;border-block:1px solid #23464a;font-size:13px;line-height:1.6}
+.flow-notice button:not(.secondary),.flow-notice a,.example-row button {color:var(--accent)}
+.flow-notice :is(button,a):hover,.example-row button:hover {text-decoration:underline}
+.analysis-page .flow-notice {margin-bottom:16px;border-radius:7px}
+.flow-notice :first-child {margin-right:auto}
+.field-page label.range-setting {display:grid;grid-template-columns:1fr auto;gap:5px}
+.range-setting output {justify-self:end;color:var(--accent);font-variant-numeric:tabular-nums}
+.field-page .range-setting input[type=range] {grid-column:1/-1;width:100%;padding:0;accent-color:var(--accent);cursor:pointer}
+.example-row {display:flex;gap:16px;justify-content:center}
+.example-row button {font-size:13px;padding:6px 0}
+.field-page .demo-note {color:var(--warning)}
+.field-page .drawing {touch-action:none;user-select:none}
+.field-page section {min-width:0}
+.field-idle {width:min(95%,540px)}
+.field-canvas>div {margin:auto}
+.field-canvas {background:#080e15;container-type:size}
+.field-page footer {justify-content:space-between}
+.field-page footer .primary {width:auto;min-width:158px;padding-inline:14px}
+.field-steps {margin-top:10px;border-top:1px solid var(--divider);padding:20px 0}
+.field-steps h2 {font-size:14px;font-weight:550}
+.field-steps ol {list-style:decimal-leading-zero inside;color:var(--secondary);line-height:2.5;margin-top:8px}
+.field-steps li::marker {color:var(--accent);font:12px monospace}
+.example-cards {display:flex;gap:12px;width:100%;margin-top:14px;padding-top:20px;border-top:1px solid #234149}
+.example-cards button {flex:1;gap:10px;text-align:left;justify-content:space-between;padding:14px 12px;background:#142932;border:1px solid #2b4754}
+.example-cards button:hover {border-color:var(--accent);background:#173438}
+.example-cards svg {color:var(--accent)}
+.example-cards span {flex:1}
+.example-cards small {display:block;font-size:11px;color:var(--secondary);margin-top:4px}
+
+.workspace-channel {flex-shrink:0}
+.workspace-channel button {flex:1;white-space:nowrap;padding:6px 11px}
+.studio-view-row .workspace-channel + .view-switch {margin-right:auto}
+.prediction-info {position:relative;display:inline-flex;vertical-align:middle;padding:4px;color:var(--secondary)}
+.prediction-info [role=tooltip] {position:absolute;top:100%;right:0;z-index:20;display:none;width:min(255px,72vw);padding:12px 14px;white-space:normal;line-height:1.7;text-align:left;font:400 13px/1.7 system-ui;color:#dae7ee;background:#192a38;border:1px solid #38556a;border-radius:7px;box-shadow:0 10px 28px #0006}
+.prediction-info:is(:hover,:focus) [role=tooltip],.prediction-info [role=tooltip] span {display:block}
+.prediction-info:is(:hover,:focus) {color:var(--accent)}
+.baseline-heading {font-size:18px;font-weight:580;margin:24px 0 12px}
+.label-counts .scarce,.label-counts .scarce b {color:#ff9b91}
+.label-counts strong {font-weight:500;color:var(--primary)}
+/* The standalone SVG and HTML keep their print palette. */
+.group-plot>svg {fill:#dfebf3;background:#101a26}
+.group-plot>svg>rect {fill:#101a26}
+.group-plot>svg g rect {fill:#36b8ad}
+.group-plot>svg path {stroke:#2e4357}
+.group-plot>svg path[stroke-width] {stroke:#e2edf8}
+.preliminary {padding:12px 18px;margin-bottom:18px;border:1px dashed #906538;border-radius:8px}
+.preliminary h2 {color:var(--warning)}
+.preliminary>svg g rect {fill:#ba904f}
+@media(max-width:767px) {
+  .field-page {display:flex;flex-direction:column;overflow:auto}
+  .field-page aside {flex:none;overflow:visible;padding:14px}
+  .field-page fieldset {grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+  .field-page label,.field-page fieldset small {flex-wrap:wrap;min-width:0}
+  .field-page label:has(input:not([type=checkbox])),.field-page label:has(select) {gap:4px}
+  .field-page label input:not([type=checkbox]),.field-page label select {width:100%;min-width:0}
+  .field-page section {min-height:420px;flex:1 0 auto}
+  .field-steps {display:none}
+  .field-canvas {min-height:clamp(260px,90vw,62vh)}
+  .field-page footer .primary {width:100%}
+  .example-cards {flex-wrap:wrap;gap:6px}
+  .example-cards button {padding:10px 6px;gap:5px}
+  .example-cards button svg:last-child {display:none}
+  .field-page header,.field-page footer {padding:10px;gap:9px}
+  .field-page header .segmented {flex-wrap:wrap}
+  .field-page header .segmented button {white-space:nowrap}
+  .field-idle {padding:20px}
+}

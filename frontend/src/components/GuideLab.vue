@@ -17,6 +17,7 @@ const descriptions:Record<Stage,string>={
  Anaphase:'Sister chromatids separate and move towards opposite poles.',
  Telophase:'Two nuclei re-form as the cell begins to divide.'
 };
+const prompt=computed(()=>quiz.value?biology[current.value].description.replace(/[。；](这里|本示意|图中|细胞大小).*$/, '。'):biology[current.value].description);
 const options=computed<RenderOptions>(()=>({stage:current.value,scale:1,aspect:1,orientation:0,highlight:'',
   rotate:false,labels:false,fluorescent:false,motion:false,layers:defaultLayers(),membrane:.18,nucleus:.12}));
 let timer:number|undefined;
@@ -34,15 +35,16 @@ onDeactivated(stop);onBeforeUnmount(stop);
   <header><h1>{{t('入门与教学','Learn CellCycleLab')}}</h1><button class="secondary" @click="english=!english">{{t('English','简体中文')}}</button></header>
   <nav>
     <RouterLink to="/field"><strong>01 · {{t('导入视野','Import a field')}}</strong>{{t('多细胞或 16 位 TIFF，先选成像方式，设定直径并检查选框。','Choose brightfield or fluorescence, set the expected diameter and check each box before cropping.')}}</RouterLink>
-    <RouterLink to="/analysis"><strong>02 · {{t('复核样本','Review images')}}</strong>{{t('从审核队列核对原图和分割。Ctrl + Enter 保存并继续。','Check the original and mask. Use Ctrl + Enter to save a decision and move on.')}}</RouterLink>
+    <RouterLink to="/analysis?review=1"><strong>02 · {{t('复核样本','Review images')}}</strong>{{t('从审核队列核对原图和分割。Ctrl + Enter 保存并继续。','Check the original and mask. Use Ctrl + Enter to save a decision and move on.')}}</RouterLink>
     <RouterLink to="/analysis?summary=1"><strong>03 · {{t('统计与导出','Compare groups')}}</strong>{{t('查看已采用的阶段占比，按实验组导出报告和 SVG 图。','Compare reviewed proportions and download the report and SVG plot.')}}</RouterLink>
   </nav>
+  <details><summary>{{t('工作台快捷键','Workspace shortcuts')}}</summary><p>{{t('← / → 切换阶段 · 空格播放或暂停 · R 重置视角 · F 适合画布 · Esc 退出聚焦 · Ctrl + Enter 保存并继续审核','← / → change stage · Space play or pause · R reset · F fit · Esc exit focus · Ctrl + Enter save and advance')}}</p></details>
   <section>
-    <div class="lesson-art"><Transition name="lesson" ><CellIllustration :key="current" :options="options" background="#06090f"/></Transition></div>
+    <div class="lesson-art"><div v-if="quiz&&answer!==current" class="quiz-hidden">? <small>{{t('答对后显示插图','Answer correctly to reveal the diagram')}}</small></div><Transition v-else name="lesson"><CellIllustration :key="current" :options="options" background="#06090f"/></Transition></div>
     <article>
       <small>{{quiz?t('阶段测验','Quiz'):t('周期导览','Cell cycle')}} · {{index+1}} / 7</small>
       <h2>{{quiz?t('描述对应哪个阶段？','Which stage fits this description?'):t(biology[current].zh,current)}}</h2>
-      <p>{{t(biology[current].description,descriptions[current])}}</p>
+      <p>{{t(prompt,descriptions[current])}}</p>
       <div class="lesson-list"><button v-for="(s,i) in stages" :key="s" :class="{chosen:quiz?answer===s:current===s}" @click="quiz?answer=s:index=i">{{t(i<3?s:biology[s].zh,s)}}</button></div>
       <p v-if="quiz&&answer" role="status">{{answer===current?t('回答正确。','Correct.'):t('再看一次结构变化，试试其他阶段。','Look at the structural changes and try again.')}}</p>
       <button v-if="!quiz" class="primary" @click="start">{{playing?t('暂停','Pause'):t('播放讲解','Play tour')}}</button>
@@ -61,6 +63,7 @@ nav{margin:24px 0;align-items:stretch}
 nav a{flex:1;background:var(--panel);color:var(--secondary);line-height:1.7;padding:15px 20px;border-radius:8px;border:1px solid var(--border)}
 nav a:hover{border-color:var(--accent)}
 strong{display:block;color:var(--accent);margin-bottom:5px}
+details{margin:0 0 16px;color:var(--secondary)}
 section{background:#06090f;border-radius:8px;overflow:hidden}
 .lesson-art{position:relative;width:53%;aspect-ratio:720/560}
 .lesson-art :deep(svg){position:absolute;inset:0;width:100%;height:100%}
@@ -71,4 +74,14 @@ p{color:var(--secondary);font-size:15px}
 .lesson-list button{border:1px solid var(--border);padding:6px 10px}
 .chosen{color:var(--accent);background:#193538}
 @media(prefers-reduced-motion:no-preference){.lesson-enter-active,.lesson-leave-active{transition:opacity .35s}.lesson-enter-from,.lesson-leave-to{opacity:0}}
+.quiz-hidden{height:100%;display:grid;place-content:center;text-align:center;color:var(--accent);font-size:74px}
+.quiz-hidden small{font-size:14px;color:var(--secondary)}
+@media(max-width:767px){
+  .guide-lab{padding:12px;min-height:0}
+  nav,section{flex-direction:column;align-items:stretch}
+  nav{margin:12px 0;gap:8px}
+  nav a,article{padding:12px}
+  .lesson-art{width:100%}
+  .lesson-art:has(.quiz-hidden){aspect-ratio:auto;height:120px}
+}
 </style>

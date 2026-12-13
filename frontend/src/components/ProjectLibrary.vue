@@ -32,9 +32,9 @@ async function remove(id:string){
 }
 </script>
 <template>
-  <dialog class="project-library" ref="modal" aria-label="本机项目库">
-    <header><h2>本机项目库</h2><button @click="modal?.close()">关闭</button></header>
-    <p>浏览器自动保存当前工作。点下方按钮另存到后端所在电脑的 SQLite，每次保存一个新版本。</p>
+  <dialog class="project-library" ref="modal" aria-label="本机历史快照">
+    <header><h2>本机历史快照</h2><button @click="modal?.close()">关闭</button></header>
+    <p>浏览器自动保存当前工作。每次手动保存都会在运行服务的电脑上创建一份快照。</p>
     <button class="primary" :disabled="busy||projectBusy||!session.samples.length" @click="save">保存当前快照 · {{session.samples.length}} 张</button>
     <p v-if="busy">正在读取或写入…</p>
     <p v-else-if="!list.length">尚未保存项目快照。</p>

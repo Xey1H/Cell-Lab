@@ -22,6 +22,7 @@ class Annotation(BaseModel):
 
 
 class Fit(BaseModel):
+    phases: Literal[4,7] = 7
     modality: Literal['brightfield','fluorescence']
     version: str = Field(max_length=80)
     rows: list[Annotation] = Field(max_length=20000)
@@ -29,34 +30,41 @@ class Fit(BaseModel):
 
 @router.post('/fit')
 def fit(request: Fit):
+    classes = ['G1','S','G2','M'] if request.phases == 4 else list(STAGES)
+    def label(row):
+        return row.stage if row.stage in classes else 'M'
+
     unique={}
     for row in request.rows:
         if any(not isfinite(v) or not 0<=v<=1 for v in row.scores) or abs(sum(row.scores)-1)>.001:
             raise ImageFailure('SCORES','请使用当前模型重新分析，候选概率不完整。')
-        if row.digest in unique and unique[row.digest].stage!=row.stage:
+        if row.digest in unique and label(unique[row.digest])!=label(row):
             raise ImageFailure('CONFLICT','同一图像有不同人工标签，请先核对重复样本。')
         unique[row.digest]=row
     rows=list(unique.values())
-    counts=np.bincount([STAGES.index(r.stage) for r in rows],minlength=7)
+    counts=np.bincount([classes.index(label(r)) for r in rows],minlength=len(classes))
     if (counts<3).any():
-        missing='、'.join(f'{k} 缺 {3-n}' for k,n in zip(STAGES,counts) if n<3)
+        missing='、'.join(f'{k} 缺 {3-n}' for k,n in zip(classes,counts) if n<3)
         raise ImageFailure('TRAIN_SIZE','每阶段至少需要 3 张不同的已确认图像：'+missing)
-    x=np.log(np.maximum([r.scores for r in rows],1e-6))
-    y=np.array([STAGES.index(r.stage) for r in rows])
+    scores = np.array([r.scores for r in rows])
+    if request.phases == 4:
+        scores = np.column_stack((scores[:, :3], scores[:, 3:].sum(axis=1)))
+    x=np.log(np.maximum(scores,1e-6))
+    y=np.array([classes.index(label(r)) for r in rows])
     groups=np.array([r.source for r in rows])
     def head():
         return LogisticRegression(C=.25,class_weight='balanced',max_iter=1000)
     pred=np.empty_like(y)
     evaluated=False
-    if all(len(set(groups[y==i]))>=3 for i in range(7)):
+    if all(len(set(groups[y==i]))>=3 for i in range(len(classes))):
         for train,val in StratifiedGroupKFold(3,shuffle=True,random_state=73).split(x,y,groups):
-            if len(set(y[train]))<7:
+            if len(set(y[train]))<len(classes):
                 break
             pred[val]=head().fit(x[train],y[train]).predict(x[val])
         else:
             evaluated=True
     model=head().fit(x,y)
-    return dict(modality=request.modality,version=request.version,counts=counts.tolist(),
+    return dict(classes=classes,modality=request.modality,version=request.version,counts=counts.tolist(),
                 coef=model.coef_.tolist(),bias=model.intercept_.tolist(),n=len(y),
                 digests=[r.digest for r in rows],sources=sorted(set(groups)),
                 macro_f1=float(f1_score(y,pred,average='macro')) if evaluated else None,

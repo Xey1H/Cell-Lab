@@ -15,6 +15,7 @@ function connect(event:Event){
   target.value='';
   if(!other)return;
   const id=crypto.randomUUID();
+  delete s.value.policyAdopted;delete other.policyAdopted;
   s.value.pairId=id;
   other.pairId=id;
   s.value.group=other.group=s.value.group||other.group||'';
@@ -22,7 +23,8 @@ function connect(event:Event){
 }
 function detach(){
   const other=mate(s.value);
-  if(other)delete other.pairId;
+  if(other){delete other.pairId;delete other.policyAdopted;}
+  delete s.value.policyAdopted;
   delete s.value.pairId;
 }
 const next=computed(()=>{
@@ -32,6 +34,7 @@ const next=computed(()=>{
     !!x.exampleId===!!s.value.exampleId&&recordModality(x)===recordModality(s.value)&&outcome(x)==='待审核');
 });
 function reopen(){
+  delete s.value.policyAdopted;
   s.value.reviewed=false;
   delete s.value.disposition;
 }
@@ -45,6 +48,7 @@ function commit(disposition?:CellRecord['disposition']){
     row.manualStage=stage;
   }else row.manualStage='';
   row.disposition=disposition;
+  delete row.policyAdopted;
   row.reviewed=true;
   notify(row.name+' · '+outcome(row)+' '+finalStage(row));
 }
@@ -54,7 +58,7 @@ function advance(){
 }
 function key(event:KeyboardEvent){
   if(event.ctrlKey&&event.key==='Enter'&&!event.repeat&&!document.querySelector('dialog[open]')&&
-    router.currentRoute.value.name===(recordModality(s.value)==='fluorescence'?'fluorescence':'studio')){
+    router.currentRoute.value.name==='studio'){
     event.preventDefault();
     if(!s.value.reviewed) commit();
     if(s.value.reviewed) advance();
@@ -74,7 +78,7 @@ function groupChange(){
   <label>审核备注<textarea v-model="s.notes" rows="2" placeholder="分割质量、异常或判定依据"/></label>
   <label class="checkbox-label"><input v-model="s.checked" @change="reopen" type="checkbox"/>已检查原图与分割</label>
   <div v-if="s.result&&!s.error" class="decision-grid">
-    <template v-if="!s.reviewed">
+    <template v-if="!s.reviewed&&!s.policyAdopted">
       <button class="primary" :disabled="projectBusy||!s.checked||(!s.manualStage&&!s.result.prediction)" @click="commit()">{{s.manualStage && s.manualStage!==s.result.prediction?.stage?'采用 '+s.manualStage:'确认预测'}}</button>
       <button class="secondary" :disabled="projectBusy" @click="advance" v-if="next">稍后复核</button>
       <button v-else disabled>无其他待审</button>
@@ -84,7 +88,7 @@ function groupChange(){
     <template v-else>
       <button class="secondary" @click="reopen">重新审核</button>
       <button v-if="next" class="primary" @click="advance">下一张</button>
-      <RouterLink v-else to="/analysis?summary=1">查看实验统计 →</RouterLink>
+      <RouterLink v-else :to="{path:'/analysis',query:{summary:'1',channel:recordModality(s)}}">查看实验统计 →</RouterLink>
     </template>
   </div>
   <small v-if="next">Ctrl + Enter · 保存并转到同通道下一张</small>

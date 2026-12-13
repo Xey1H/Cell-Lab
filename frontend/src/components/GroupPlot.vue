@@ -4,7 +4,7 @@ import {api,textFile} from '../services';
 import {finalStage,type CellRecord} from '../session';
 
 type Group={name:string;final:{total:number;counts:number[]}};
-const props=defineProps<{groups:Group[];labels:string[];rows:CellRecord[];fluorescence:boolean}>();
+const props=defineProps<{preview?:boolean;groups:Group[];labels:string[];rows:CellRecord[];fluorescence:boolean}>();
 const plot=ref<SVGSVGElement>();
 const groupIndex=ref(0),histogram=ref(false),independent=ref(false);
 const result=ref(''),waiting=ref(false);
@@ -34,7 +34,7 @@ const bars=computed(()=>counts.value.map((n,i)=>{
 }));
 function y(v:number){return 252-180*v/top.value}
 function save(){
-  if(plot.value)textFile(new XMLSerializer().serializeToString(plot.value),'CellCycleLab-'+(histogram.value?'intensity':'distribution')+'.svg','image/svg+xml');
+  if(plot.value&&!props.preview)textFile(new XMLSerializer().serializeToString(plot.value),'CellCycleLab-'+(histogram.value?'intensity':'distribution')+'.svg','image/svg+xml');
 }
 const eligible=computed(()=>props.groups.slice(1).filter(g=>g.final.total>0));
 const duplicated=computed(()=>{
@@ -55,19 +55,20 @@ async function compare(){
 }
 </script>
 <template>
-<section class="group-plot">
+<section class="group-plot" :class="{preliminary:preview}">
   <div class="batch-toolbar" data-controls>
-    <h2>已采用样本</h2>
+    <h2>{{preview?'模型初步分布 · 待审核样本':'已采用样本'}}</h2>
     <select aria-label="统计图分组" v-model.number="groupIndex"><option v-for="(g,i) in groups" :key="i" :value="i">{{g.name}}</option></select>
     <div v-if="fluorescence" class="segmented">
       <button :class="{active:!histogram}" @click="histogram=false">阶段占比</button>
       <button :class="{active:histogram}" @click="histogram=true">积分灰度直方图</button>
     </div>
-    <button class="secondary" :disabled="!total" @click="save">导出 SVG</button>
+    <button v-if="!preview" class="secondary" :disabled="!total" @click="save">导出 SVG</button>
   </div>
   <svg v-if="total" ref="plot" viewBox="0 0 920 330" width="920" height="330" style="width:100%;max-width:920px;height:auto" xmlns="http://www.w3.org/2000/svg" fill="#193448" font-family="Arial, sans-serif" font-size="13">
+    <title>{{histogram?"积分灰度直方图":"误差线表示 Wilson 95% 置信区间"}}</title>
     <rect width="920" height="330" fill="#fff"/>
-    <text x="24" y="33" font-size="17" font-weight="bold">{{selected.name}} · {{histogram?'积分灰度分布': '阶段占比与 95% Wilson 区间'}} · n = {{total}}</text>
+    <text x="24" y="33" font-size="17" font-weight="bold">{{selected.name}} · {{histogram?'积分灰度分布': '各阶段占比（95% 置信区间）'}} · n = {{total}}</text>
     <g v-for="step in [0,.25,.5,.75,1]" :key="step">
       <path :d="'M66 '+y(top*step)+' H894'" stroke="#d1dce4"/>
       <text x="57" :y="y(top*step)+4" text-anchor="end">{{+(top*step).toFixed(2)}}{{histogram?'':'%'}}</text>
@@ -79,13 +80,15 @@ async function compare(){
       <text y="276">{{bar.label}}</text>
       <title>{{histogram?bar.label+' – '+(+bar.label+hist.step):bar.lower.toFixed(1)+'% – '+bar.upper.toFixed(1)+'%'}} · n={{bar.n}}</title>
     </g>
-    <text x="460" y="310" text-anchor="middle">{{histogram?'积分灰度 · 横轴为组距起点，组距 '+hist.step+'，纵轴为图像数':'周期阶段 · 按图像计数'}}</text>
+    <text x="460" y="310" text-anchor="middle">{{histogram?'积分灰度 · 每组宽度 '+hist.step+' · 图像数':'周期阶段 · 按图像计数'}}</text>
   </svg>
-  <p v-else>没有可绘制的已采用{{histogram?'积分灰度':'阶段'}}数据。</p>
-  <small v-if="histogram">分割区域内 8 位灰度总和。视野裁剪经过缩放和灰度映射，跨图比较须核对采集与处理条件。未校准 DNA 含量，不标注 2C / 4C。</small>
-  <small v-else>区间按独立图像计算；同一视野内的相关性未纳入。组间检验只使用已采用且已分组的样本。</small>
-  <template v-if="!histogram&&eligible.length>1">
-    <p v-if="duplicated||rows.some(r=>!r.group&&finalStage(r))">存在重复来源、同一视野的多个细胞或未分组记录，暂不执行独立性检验。</p>
+  <p v-else>暂无{{histogram?'积分灰度':'阶段'}}数据。</p>
+  <small v-if="preview">仅显示待审核样本的预测，预览图不写入报告。</small>
+  <small v-else-if="histogram">分割区域内 8 位灰度总和。视野裁剪经过缩放和灰度映射，跨图比较须核对采集与处理条件。未校准 DNA 含量，不标注 2C / 4C。</small>
+  <small v-else title="采用 Wilson 方法计算 95% 置信区间">区间假设图像相互独立，未考虑同一视野内的相关性。</small>
+  <template v-if="!preview&&!histogram&&eligible.length>1">
+    <p v-if="rows.some(r=>r.policyAdopted)">含策略采用样本，逐张人工核对后可做组间检验。</p>
+    <p v-else-if="duplicated||rows.some(r=>!r.group&&finalStage(r))">存在重复来源、同一视野的多个细胞或未分组记录，暂不执行独立性检验。</p>
     <div v-else class="batch-toolbar" data-controls>
       <label class="checkbox-label"><input type="checkbox" v-model="independent" @change="result=''"/>已确认各组观测相互独立</label>
       <button class="secondary" :disabled="!independent||waiting" @click="compare">组间卡方检验</button>

@@ -1,15 +1,17 @@
-import {markRaw,reactive,ref,computed,watch} from 'vue';
+import {shallowRef,markRaw,reactive,ref,computed,watch} from 'vue';
 import {api,textFile} from './services';
 import {stages,type Stage,type Result,type RenderOptions,type Modality,type SampleExample} from './types';
 import {zipSync,strToU8} from 'fflate';
 import { confirmAction, notify } from './feedback';
 import { fluorescenceResult, imaging } from './imaging';
 
+export const incomingField=shallowRef<{file:File;mode:Modality}>();
 export interface FieldCrop {
+  demo?:boolean;
   source:string;sha256:string;plane:number;channel:string;dtype:string;gray_range:number[];
   x:number;y:number;size:number;edge:boolean;pixel:number|null;index:number
 }
-export interface CellRecord {field?:FieldCrop;group?:string;pairId?:string;checked?:boolean;disposition?:'unknown'|'excluded';id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;exampleId?:string;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string;manualStage?:Stage|'';reviewed?:boolean;disposition?:'unknown'|'excluded';notes?:string}[]}
+export interface CellRecord {policyAdopted?:boolean;field?:FieldCrop;group?:string;pairId?:string;checked?:boolean;disposition?:'unknown'|'excluded';id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;exampleId?:string;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string;manualStage?:Stage|'';reviewed?:boolean;disposition?:'unknown'|'excluded';notes?:string}[]}
 export const session=reactive({version:2,name:'未命名项目',samples:[] as CellRecord[],activeId:'',fluorescenceActiveId:'',batchIds:[] as string[],settings:{} as Record<string,unknown>,updated:''});
 export const recordModality = (sample: CellRecord): Modality => sample.modality === 'fluorescence' ? 'fluorescence' : 'brightfield';
 function activeKey(modality: Modality) { return modality === 'fluorescence' ? 'fluorescenceActiveId' : 'activeId'; }
@@ -99,6 +101,8 @@ export async function analyzeRecord(item: CellRecord, settings?: {threshold?: nu
       }
     }
     item.result = markRaw(next);
+    const other=mate(item);
+    if(other?.policyAdopted && !policyAllows(other))delete other.policyAdopted;
     resetReview(item);
   } catch (error) {
     item.error = (error as Error).name === 'AbortError' ? '已取消，可重新处理' : (error as Error).message;
@@ -109,12 +113,14 @@ export async function analyzeRecord(item: CellRecord, settings?: {threshold?: nu
 export function restoreMeasurement(item:CellRecord,index:number){const previous=item.history?.[index];if(!previous)return;const result=JSON.parse(JSON.stringify(previous.result));if(item.result)item.history!.push({result:JSON.parse(JSON.stringify(item.result)),recorded:new Date().toISOString()});item.result=result;resetReview(item);item.error=null;}
 
 function resetReview(item: CellRecord) {
+  delete item.policyAdopted;
   item.reviewed = false;
   item.checked = false;
   item.manualStage = '';
   delete item.disposition;
 }
 export function finalStage(item: CellRecord) {
+  if(item.policyAdopted && !item.reviewed && !item.error && !item.disposition && policyAllows(item)) return item.result?.prediction?.stage || '';
   return item.reviewed && !!item.result && !item.error && !item.disposition && item.manualStage || '';
 }
 export function outcome(item: CellRecord) {
@@ -123,6 +129,7 @@ export function outcome(item: CellRecord) {
   if (item.reviewed && item.disposition) return item.disposition === 'excluded' ? '已排除' : '无法判断';
   const stage = finalStage(item);
   if (!stage) return '待审核';
+  if (item.policyAdopted && !item.reviewed) return '策略采用';
   return item.result.prediction ? (stage === item.result.prediction.stage ? '已确认' : '已改判') : '人工标注';
 }
 export function testEvidence(item: CellRecord) {
@@ -151,18 +158,32 @@ export function pairStatus(item: CellRecord) {
 export function requiresReview(item:CellRecord){return !!(item.field||pairStatus(item)==='预测分歧'||item.error||!item.result?.prediction||item.reference&&item.reference!==item.result.prediction.stage||item.result.prediction.uncertain||item.result.quality.status!=='ok');}
 export function conflict(item:CellRecord){return !!(item.reference&&item.result?.prediction&&item.reference!==item.result.prediction.stage);}
 
-export type LocalHead={version:string;coef:number[][];bias:number[];n:number;counts:number[];digests:string[];sources:string[];macro_f1:number|null;base_f1:number|null};
+export function canAdopt(s:CellRecord){
+  const version=recordModality(s)==='brightfield'?health.value?.model_version:health.value?.fluorescence_version;
+  return !!version && s.result?.model_info?.version===version && !s.checked && !s.notes &&
+    !s.manualStage && !s.reviewed && !s.disposition && !s.policyAdopted && policyAllows(s);
+}
+function policyAllows(s:CellRecord){
+  const r=s.result, p=r?.prediction;
+  return !!(p?.accepted && !p.uncertain && !p.review_reasons?.length &&
+    r?.quality?.status==='ok' && !r.quality.warnings?.length && !s.exampleId && !s.field && !s.error &&
+    !conflict(s) && (!s.pairId || pairStatus(s)==='预测一致') && ['G1','S','G2'].includes(p.stage));
+}
+
+export type LocalHead={classes?:string[];version:string;coef:number[][];bias:number[];n:number;counts:number[];digests:string[];sources:string[];macro_f1:number|null;base_f1:number|null};
 export function localHead(mode:Modality){
   return session.settings['head_'+mode] as LocalHead|undefined;
 }
 export function localCandidate(item:CellRecord){
   const head=localHead(recordModality(item)),r=item.result;
-  if(!r?.prediction||!head||item.error||head.version!==r.model_info?.version||head.coef?.length!==7)return;
+  if(!r?.prediction||!head||item.error||head.version!==r.model_info?.version||![4,7].includes(head.coef?.length))return;
   const digest=r.image_sha256||'';
   if(head.digests.includes(digest)||head.sources.includes(item.field?.sha256||digest))return '同源训练样本 · 不评分';
-  const values=stages.map(k=>Math.log(Math.max(r.prediction!.probabilities[k],1e-6)));
+  const scores=stages.map(k=>r.prediction!.probabilities[k]);
+  if(head.coef.length===4)scores.splice(3,4,scores.slice(3).reduce((a,b)=>a+b,0));
+  const values=scores.map(n=>Math.log(Math.max(n,1e-6)));
   const z=head.coef.map((row,i)=>row.reduce((sum,c,j)=>sum+c*values[j],head.bias[i]));
-  return stages[z.indexOf(Math.max(...z))];
+  return (head.classes??stages)[z.indexOf(Math.max(...z))];
 }
 
 export type ImportMode = Modality | 'paired';
@@ -199,6 +220,7 @@ export async function runBatch(files:File[], mode:ImportMode='brightfield', grou
       const item=await addFile(file,undefined,undefined,modality);
       item.group=group.trim();
       item.field=crops[queue.length];
+      if(item.field?.demo)item.exampleId="field-"+item.id;
       if(item.field?.pixel) item.pixelSize=item.field.pixel*item.field.size/66;
       item.pairId=pairId;
       session.batchIds.push(item.id);
@@ -228,6 +250,8 @@ export async function removeSample(item: CellRecord) {
   }
   const index = session.samples.findIndex(sample => sample.id === item.id);
   if (index < 0) return;
+  const other=mate(item);
+  if(other)delete other.policyAdopted;
   session.samples.splice(index, 1);
   session.batchIds = session.batchIds.filter(id => id !== item.id);
   batchProgress.value = session.samples.filter(sample => session.batchIds.includes(sample.id) && (sample.result || sample.error)).length;
@@ -240,5 +264,5 @@ function csvCell(v:unknown){let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;
 export function fullCsv(items:CellRecord[]){const features=[...new Set(items.flatMap(s=>Object.keys(s.result?.features||{})))];const headings=['sample','modality','field','field_sha256','plane','channel','x','y','side_px','source_um_per_px','group','pair_id','pair_status','review_status','final_stage','reference_stage','predicted_stage','max_probability','reviewed','manual_stage','quality','error','image_sha256','model_name','model_version','notes',...features,...stages.map(s=>'p_'+s),'p4_G1','p4_S','p4_G2','p4_M'];const rows=items.map(s=>[s.name,recordModality(s),s.field?.source,s.field?.sha256,s.field?.plane,s.field?.channel,s.field?.x,s.field?.y,s.field?.size,s.field?.pixel,s.group,s.pairId,pairStatus(s),outcome(s),finalStage(s),s.reference,s.result?.prediction?.stage,s.result?.prediction?.max_probability,s.reviewed,s.manualStage,s.result?.quality.status,s.error,s.result?.image_sha256,s.result?.model_info?.name,s.result?.model_info?.version,s.notes,...features.map(f=>s.result?.features[f]),...stages.map(k=>s.result?.prediction?.probabilities[k]),...['G1','S','G2','M'].map(k=>s.result?.prediction?.four_phase_summary[k])]);return '\ufeff'+[headings,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n');}
 export function exportCsv(items:CellRecord[]){textFile(fullCsv(items),'CellCycleLab-full-results.csv','text/csv;charset=utf-8');}
 export async function exportBundle(options?:RenderOptions){const files:Record<string,Uint8Array>={};files['project.cellcycle.json']=strToU8(JSON.stringify(session,null,2));files['features-and-predictions.csv']=strToU8(fullCsv(session.samples));files['render-settings.json']=strToU8(JSON.stringify(options||session.settings,null,2));files['model-evaluation.json']=strToU8(JSON.stringify(metrics.value,null,2));if(fluorescenceReport.value)files['fluorescence-evaluation.json']=strToU8(JSON.stringify(fluorescenceReport.value,null,2));for(let i=0;i<session.samples.length;i++){const s=session.samples[i];files[`samples/${i+1}/input-image`+(s.image.startsWith('data:image/png')?'.png':s.image.startsWith('data:image/jpeg')?'.jpg':'.tiff')]=new Uint8Array(await(await fetch(s.image)).arrayBuffer());files[`samples/${i+1}/analysis.json`]=strToU8(JSON.stringify(s,null,2));}
-files['README.txt']=strToU8('CellCycleLab reproducible result bundle\nRaw model predictions, reference labels and human annotations are separate. image_sha256 identifies original bytes. Three-dimensional structures are illustrative, not reconstructed. Any BBBC048 images retain Andrew Filby CC BY-NC-SA 3.0 licensing. Manual segmentation or spatial calibration does not retrain the model.');
+files['README.txt']=strToU8('CellCycleLab reproducible result bundle\nPolicy decisions use review_status and final_stage but keep reviewed=false. Raw model predictions, reference labels and human annotations are separate. image_sha256 identifies original bytes. Three-dimensional structures are illustrative, not reconstructed. Any BBBC048 images retain Andrew Filby CC BY-NC-SA 3.0 licensing. Manual segmentation or spatial calibration does not retrain the model.');
 const zip=zipSync(files,{level:3});const bytes=new Uint8Array(zip.length);bytes.set(zip);const url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));const a=document.createElement('a');a.href=url;a.download='CellCycleLab-results.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}

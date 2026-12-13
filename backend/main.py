@@ -100,6 +100,24 @@ from typing import Literal
 from .field import detect
 
 
+@app.post('/api/image-size')
+def image_size(file: UploadFile):
+    """Inspect the header only, including TIFF files not decodable by the browser."""
+    from PIL import Image
+    import tifffile
+    try:
+        signature = file.file.read(2)
+        file.file.seek(0)
+        if signature in (b'II', b'MM'):
+            with tifffile.TiffFile(file.file, name='image.tif') as tif:
+                page = tif.pages[0]
+                return {'width': page.imagewidth, 'height': page.imagelength}
+        with Image.open(file.file, formats=['PNG', 'JPEG']) as image:
+            return {'width': image.width, 'height': image.height}
+    except Exception as exc:
+        raise ImageFailure('FIELD_READ','无法读取图像尺寸，请使用 PNG、JPEG 或 TIFF。') from exc
+
+
 @app.post('/api/field')
 async def field(file: UploadFile, mode: Literal['brightfield','fluorescence'] = Form(),
                 diameter: int = Form(32, ge=6, le=512), sensitivity: float = Form(1., ge=.25, le=2.5),

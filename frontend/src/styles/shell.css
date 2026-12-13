@@ -146,35 +146,6 @@
   margin-right: 8px;
 }
 
-.help-panel {
-  position: absolute;
-  top: 62px;
-  right: 18px;
-  width: min(480px,92vw);
-  max-height: 80dvh;
-  overflow: auto;
-  background: var(--panel);
-  border: 1px solid #44576b;
-  z-index: 35;
-  padding: 24px;
-  box-shadow: 0 12px 40px #0008;
-  border-radius: 6px;
-  line-height: 1.9;
-}
-
-.help-panel>button {
-  float: right;
-}
-
-.help-panel ol {
-  padding-left: 20px;
-}
-
-.help-panel p {
-  color: var(--secondary);
-  margin-top: 14px;
-}
-
 .boot-state {
   margin: auto;
   color: var(--secondary);
@@ -296,9 +267,7 @@
     padding: 0;
   }
 
-  .help-panel {
-    top: 102px;
-  }
+
 }
 
 .project-menu {
@@ -438,4 +407,12 @@
   .topbar {
     gap: 0 8px;
   }
+}
+
+.guide-link {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--secondary);padding:7px 5px}
+.guide-link:hover,.guide-link.router-link-active {color:var(--accent)}
+@media(max-width:1050px){.topbar .service,.topbar .save-state {display:none}}
+@media(max-width:767px){
+  .topbar nav {overflow-x:auto}
+  .topbar nav a {flex:none}
 }

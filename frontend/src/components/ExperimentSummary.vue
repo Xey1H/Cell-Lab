@@ -11,8 +11,10 @@ import { textFile } from '../services';
 const includeExamples = ref(false);
 const exampleCount=computed(()=>session.samples.filter(x=>!!x.exampleId).length);
 const pool=computed(()=>session.samples.filter(x=>includeExamples.value || !x.exampleId));
-const channel = ref<Modality>((pool.value[0]??session.samples[0])?.modality??'brightfield');
-const four = ref(false);
+const props=defineProps<{initialChannel?:string}>();
+const channel = ref<Modality>(props.initialChannel==='brightfield'||props.initialChannel==='fluorescence'
+  ?props.initialChannel:(pool.value.at(-1)??session.samples.at(-1))?.modality??'brightfield');
+const four = ref(false), preview=ref(false);
 const rows = computed(()=>pool.value.filter(s=>recordModality(s)===channel.value));
 const labels = computed(()=>four.value ? ['G1','S','G2','M'] : [...stages]);
 const table = ref<HTMLElement>();
@@ -21,17 +23,21 @@ function distribution(items:CellRecord[], reviewed:boolean) {
     .filter(Boolean).map(v=>four.value && !['G1','S','G2'].includes(String(v))?'M':v);
   return { total:values.length, counts:labels.value.map(label=>values.filter(v=>v===label).length) };
 }
-const groups=computed(()=>{
+function groupRows(source:CellRecord[]){
   const entries = new Map<string,CellRecord[]>();
-  for(const s of rows.value){
+  for(const s of source){
     const key=s.group || '';
     if(!entries.has(key)) entries.set(key,[]);
     entries.get(key)!.push(s);
   }
-  return [{name:'全部样本', items:rows.value}, ...Array.from(entries,([key,items])=>({name:key||'未分组',items}))]
+  return [{name:'全部样本', items:source}, ...Array.from(entries,([key,items])=>({name:key||'未分组',items}))]
     .map(({name,items})=>({name,n:items.length,model:distribution(items,false),final:distribution(items,true)}));
-});
+}
+const groups=computed(()=>groupRows(rows.value));
 const stats = computed(()=>['待审核','无法判断','已排除','处理失败','等待处理'].map(name=>({name,n:rows.value.filter(x=>outcome(x)===name).length})));
+const pending=computed(()=>rows.value.filter(s=>outcome(s)==='待审核'));
+const preliminary=computed(()=>groupRows(pending.value).map(g=>({...g,final:g.model})));
+const adopted=computed(()=>rows.value.filter(s=>s.policyAdopted&&finalStage(s)).length);
 function report(){
   if(!table.value) return;
   const content = table.value.cloneNode(true) as HTMLElement;
@@ -51,23 +57,29 @@ function report(){
     <button class="secondary" :disabled="!rows.length||projectBusy" @click="exportCsv(rows)">导出明细 CSV</button>
     <button class="primary" :disabled="!rows.length||projectBusy" @click="report"><Download :size="15"/>下载 HTML 报告</button>
   </div>
-  <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2>导入单图或一组样本后，可在这里对比各实验组。</div>
+  <div class="flow-notice" v-if="pending.length">
+    <RouterLink :to="{path:'/analysis',query:{review:'1',channel}}">还有 {{pending.length}} 张样本未确认，去审核{{groups[0].final.total?'':'后生成正式统计'}} →</RouterLink>
+    <label class="checkbox-label"><input v-model="preview" type="checkbox"/>预览未复核的模型分布</label>
+  </div>
+  <GroupPlot v-if="preview&&pending.length" preview :groups="preliminary" :labels="labels" :rows="rows" :fluorescence="false"/>
+  <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2>{{exampleCount&&!includeExamples?"示例默认排除，勾选「纳入内置示例」可练习统计。":"导入样本后，可在这里对比各实验组。"}}</div>
   <article v-else ref="table" class="lab-report">
     <section>
       <h2>{{session.name}} · {{imaging[channel].label}}实验报告</h2>
       <small>CellCycleLab · 项目更新于 {{new Date(session.updated).toLocaleString("zh-CN",{hour12:false})}} · 按单通道图像计数，{{includeExamples?'含内置示例':'不含内置示例'}}</small>
-      <div class="totals"><div>总样本 <b>{{rows.length}}</b></div><div>已采用 <b>{{groups[0].final.total}}</b></div><div v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></div></div>
+      <div class="totals"><div>总样本 <b>{{rows.length}}</b></div><div>已采用 <b>{{groups[0].final.total}}</b>（其中策略采用 {{adopted}}）</div><div v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></div></div>
     </section>
+    <GroupPlot v-if="groups[0].final.total" :groups="groups" :labels="labels" :rows="rows" :fluorescence="channel==='fluorescence'"/>
     <section v-for="kind in (['final','model'] as const)" :key="kind">
-      <h2>{{kind==='final'?'复核后采用':'模型原始预测'}}</h2>
-      <small>{{kind==='final'?'仅计入已确认、已改判或人工标注的有效阶段。':'计入所有成功预测，包括待审核、无法判断和已排除的样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':''}}</small>
+      <h2>{{kind==='final'?'已采用阶段':'模型原始预测'}}</h2>
+      <small>{{kind==='final'?'包含人工审核与策略采用，后者未经人工确认。':'计入所有成功预测，包括待审核、无法判断和已排除的样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':''}}</small>
       <table><thead><tr><th>实验组</th><th>纳入 / 总数</th><th v-for="label in labels" :key="label">{{label}}</th></tr></thead>
         <tbody><tr v-for="(g,i) in groups" :key="i"><th>{{g.name}}</th><td>{{g[kind].total}} / {{g.n}}</td>
           <td v-for="(n,j) in g[kind].counts" :key="j">{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>
         </tr></tbody>
       </table>
     </section>
-    <GroupPlot :groups="groups" :labels="labels" :rows="rows" :fluorescence="channel==='fluorescence'"/>
+
     <section><h2>逐图记录</h2><small>模型在 BBBC048 内部评价。概率不代表单例可靠性。{{channel==='fluorescence'?'修正信号轮廓仅更新测量，分类使用自动分割。':''}}</small>
       <table><thead><tr><th>样本 / 实验组</th><th>模型 / 版本</th><th>测量 · px²</th><th>预测 / 参考</th><th>质量 / 分割</th><th>复核 / 采用</th><th>配对 / 备注</th></tr></thead>
         <tbody><tr v-for="s in rows" :key="s.id">

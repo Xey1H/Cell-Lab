@@ -6,7 +6,7 @@ const sample={name:'34551_Ch3.ome.jpg',mimeType:'image/jpeg',buffer:readFileSync
 
 test('empty original view and mobile tools stay usable after previewing a stage', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
+  await page.goto('/#/studio');
   const repo = page.locator('.project-actions .repo-link');
   await expect(repo).toBeVisible();
   await expect(repo).toHaveAttribute('href','https://github.com/Xey1H/Cell-Lab');
@@ -56,7 +56,7 @@ test('deduplicates library examples, renames the project and safely deletes one 
 
 test('batch drag and drop accepts files, chart filters results, review tab is exclusive', async ({page}) => {
   await page.goto('/#/analysis');
-  await expect(page.getByRole('heading',{name:'分析与评估'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'批量与统计'})).toBeVisible();
   const dataTransfer = await page.evaluateHandle(({name, mimeType, bytes}) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array(bytes)],name,{type:mimeType}));
@@ -72,7 +72,7 @@ test('batch drag and drop accepts files, chart filters results, review tab is ex
   await distribution.locator('path[fill="#45d6c5"]').first().click();
   const filter = page.getByRole('combobox',{name:'筛选批量结果'});
   await expect(filter).toHaveValue('G1');
-  const batch = page.getByRole('button',{name:'批量分析',exact:true});
+  const batch = page.getByRole('button',{name:'批量列表',exact:true});
   const review = page.getByRole('button',{name:'审核队列',exact:true});
   await review.click();
   await expect(batch).toHaveAttribute('aria-pressed','false');
@@ -94,13 +94,13 @@ test('reference conflict, manual review, IndexedDB reload and editable exports',
 });
 
 test('batch survives recognition workspace, history and project export/import; full report includes all evidence',async({page})=>{
- await page.goto('/');await page.getByRole('link',{name:/分析与评估/}).click();await page.locator('.analysis-page input[type=file]').setInputFiles([sample,{name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('invalid')}]);await expect(page.locator('.batch-toolbar')).toContainText('2 / 2');await expect(page.locator('.batch-cell')).toHaveCount(2);
- await page.locator('.batch-cell').first().click();await expect(page.locator('.prediction-title')).toContainText('G1');await page.getByRole('link',{name:/分析与评估/}).click();await expect(page.locator('.batch-cell')).toHaveCount(2);
+ await page.goto('/');await page.getByRole('link',{name:/批量与统计/}).click();await page.locator('.analysis-page input[type=file]').setInputFiles([sample,{name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('invalid')}]);await expect(page.locator('.batch-toolbar')).toContainText('2 / 2');await expect(page.locator('.batch-cell')).toHaveCount(2);
+ await page.locator('.batch-cell').first().click();await expect(page.locator('.prediction-title')).toContainText('G1');await page.getByRole('link',{name:/批量与统计/}).click();await expect(page.locator('.batch-cell')).toHaveCount(2);
  await page.goBack();await expect(page).toHaveURL(/#\/studio$/);await expect(page.locator('.workspace:visible')).toHaveCount(1);await page.goForward();await expect(page.locator('.analysis-page:visible')).toHaveCount(1);
  const csvEvent=page.waitForEvent('download');await page.getByRole('button',{name:'导出 CSV',exact:true}).click();const csv=(await bytes(await csvEvent)).toString();expect(csv).toContain('glcm_correlation');expect(csv).toContain('p_Telophase');expect(csv).toContain('image_sha256');
  const zipEvent=page.waitForEvent('download');await projectAction(page,'导出完整结果包');const zip=unzipSync(await bytes(await zipEvent));expect(zip['features-and-predictions.csv']).toBeTruthy();const data=JSON.parse(strFromU8(zip['project.cellcycle.json']));expect(data.samples).toHaveLength(2);expect(data.samples[0].result.image_sha256).toHaveLength(64);
  const projectEvent=page.waitForEvent('download');await projectAction(page,'保存项目文件');const project=await bytes(await projectEvent);await projectAction(page,'新建项目');await page.getByRole('dialog').getByRole('button',{name:'新建项目',exact:true}).click();await expect(page.locator('.batch-cell')).toHaveCount(0);await page.locator('.topbar input[type=file]').setInputFiles({name:'restore.cellcycle.json',mimeType:'application/json',buffer:project});await expect(page.locator('.batch-cell')).toHaveCount(2);
- await page.getByRole('button',{name:'模型评价',exact:true}).click();await expect(page.locator('.calibration-report')).toContainText('ECE');await page.locator('.evaluation-toolbar select').selectOption({label:'Random Forest'});await expect(page.locator('.evaluation-grid .chart-panel').nth(2)).toContainText('Random Forest');
+ await page.getByRole('link',{name:'模型与微调'}).click();await page.getByRole('button',{name:'查看完整模型评价'}).click();await expect(page.locator('.calibration-report')).toContainText('ECE');await page.locator('.evaluation-toolbar select').selectOption({label:'Random Forest'});await expect(page.locator('.evaluation-grid .chart-panel').nth(2)).toContainText('Random Forest');
 });
 
 test('manual polygon remeasures real image and preserves source hash and model prediction history',async({page})=>{
@@ -147,11 +147,11 @@ test('all mitochondria stay inside stage envelope and display changes reuse geom
 });
 
 test('mobile controls and offline schematic previews remain accessible',async({page})=>{
- await page.setViewportSize({width:390,height:844});await page.route('**/api/**',r=>r.abort());await page.goto('/#atlas');await expect(page.locator('.service')).toContainText('离线 · 可预览示意');await page.locator('.timeline-stages button').filter({hasText:'Telophase'}).click();await expect(page.locator('.timeline-stages button.active')).toContainText('Telophase');await page.getByRole('button',{name:'参数与图层',exact:true}).click();await expect(page.locator('.inspector')).toBeVisible();await page.getByRole('button',{name:'关闭参数面板'}).click();await page.getByRole('link',{name:/细胞识别/}).click();await page.getByRole('button',{name:'展开样本库',exact:true}).click();const choose=page.waitForEvent('filechooser');await page.getByRole('button',{name:'导入单细胞图像',exact:true}).click();expect((await choose).isMultiple()).toBe(false);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight)).toBe(true);
+ await page.setViewportSize({width:390,height:844});await page.route('**/api/**',r=>r.abort());await page.goto('/#atlas');await expect(page.locator('.service')).toContainText('离线 · 可预览示意');await page.locator('.timeline-stages button').filter({hasText:'Telophase'}).click();await expect(page.locator('.timeline-stages button.active')).toContainText('Telophase');await page.getByRole('button',{name:'参数与图层',exact:true}).click();await expect(page.locator('.inspector')).toBeVisible();await page.getByRole('button',{name:'关闭参数面板'}).click();await page.getByRole('link',{name:/单细胞工作台/}).click();await page.getByRole('button',{name:'展开样本库',exact:true}).click();const choose=page.waitForEvent('filechooser');await page.getByRole('button',{name:'导入单细胞图像',exact:true}).click();expect((await choose).isMultiple()).toBe(false);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight)).toBe(true);
 });
 
 test('cancelled batch can retry and two real samples can be compared',async({page})=>{
- await page.goto('/');await page.getByRole('link',{name:/分析与评估/}).click();
+ await page.goto('/');await page.getByRole('link',{name:/批量与统计/}).click();
  await page.route('**/api/predict',async route=>{await new Promise(r=>setTimeout(r,800));await route.continue().catch(()=>{});});
  await page.locator('.analysis-page input[type=file]').setInputFiles([sample,{...sample,name:'second.jpg'}]);
  await page.getByRole('button',{name:'取消剩余任务',exact:true}).click();await expect(page.getByRole('button',{name:'重试失败样本',exact:true})).toBeVisible();await page.unroute('**/api/predict');await page.getByRole('button',{name:'重试失败样本',exact:true}).click();await expect(page.locator('.batch-toolbar')).toContainText('2 / 2');await expect(page.locator('.batch-cell')).toHaveCount(2);await expect(page.locator('.batch-cell').first()).toContainText('G1');
@@ -159,7 +159,7 @@ test('cancelled batch can retry and two real samples can be compared',async({pag
 });
 
 test('canvas controls offer clear camera views, render modes and reversible presentation',async({page})=>{
- await page.goto('/');await expect(page.locator('.start-guide')).toBeVisible();await page.getByRole('button',{name:'G1 样本',exact:true}).click();await expect(page.locator('.prob-value')).toBeVisible();await expect(page.locator('.start-guide')).toHaveCount(0);
+ await page.goto('/#/studio');await expect(page.locator('.start-guide')).toBeVisible();await page.getByRole('button',{name:'G1 样本',exact:true}).click();await expect(page.locator('.prob-value')).toBeVisible();await expect(page.locator('.start-guide')).toHaveCount(0);
  const canvas=page.locator('.webgl-host canvas');
  await canvas.hover();
  await expect(page.locator('.structure-tooltip')).toBeVisible();
@@ -178,7 +178,7 @@ test('canvas controls offer clear camera views, render modes and reversible pres
  await expect(anchor).toHaveAttribute('data-reused','yes');
  await page.getByRole('combobox',{name:'模型视角',exact:true}).selectOption('side');await page.getByRole('button',{name:'适合画布',exact:true}).click();await page.getByRole('button',{name:'放大模型',exact:true}).click();await page.locator('.studio-render-modes').getByRole('button',{name:'模拟荧光',exact:true}).click();await expect(page.locator('.studio-render-modes button.active')).toContainText('模拟荧光');
  await page.getByRole('button',{name:'聚焦示意图',exact:true}).click();await expect(page.locator('.workspace')).toHaveClass(/presentation-mode/);await expect(page.locator('.inspector')).toBeHidden();await page.keyboard.press('Escape');await expect(page.locator('.inspector')).toBeVisible();
- const prediction=await page.locator('.prediction-title').innerText();await page.locator('.timeline-stages button').filter({hasText:'Anaphase'}).click();await expect(page.locator('.preview-stage')).toContainText('其他阶段示意预览');expect(await page.locator('.prediction-title').innerText()).toBe(prediction);await page.getByRole('button',{name:'2D 细胞插图',exact:true}).click();await expect(page.locator('.cell-illustration')).toHaveCount(1);await page.getByRole('button',{name:/返回模型预测/}).click();await expect(page.locator('.preview-stage')).toContainText('预测对应示意');await page.getByRole('button',{name:'3D 细胞示意',exact:true}).click();await expect(page.locator('.stage-comparison')).toHaveCount(0);await expect(page.locator('.webgl-host canvas')).toBeVisible();
+ const prediction=await page.locator('.prediction-title').innerText();await page.locator('.timeline-stages button').filter({hasText:'Anaphase'}).click();await expect(page.locator('.preview-stage')).toContainText('预览');expect(await page.locator('.prediction-title').innerText()).toBe(prediction);await page.getByRole('button',{name:'2D 细胞插图',exact:true}).click();await expect(page.locator('.cell-illustration')).toHaveCount(1);await page.getByRole('button',{name:/返回模型预测/}).click();await expect(page.locator('.preview-stage')).toContainText('对应预测');await page.getByRole('button',{name:'3D 细胞示意',exact:true}).click();await expect(page.locator('.stage-comparison')).toHaveCount(0);await expect(page.locator('.webgl-host canvas')).toBeVisible();
 });
 
 test('3D fluorescence runs the optical pass and exports a clean alpha channel', async ({page}) => {
@@ -227,9 +227,9 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await expect(page.locator('.prob-value')).toBeVisible();
   const brightfieldStage = await page.locator('.prediction-title').textContent();
   const navLinks = page.getByRole('navigation', { name: '主导航' }).getByRole('link');
-  await expect(navLinks.nth(0)).toHaveAttribute('href', '#/studio');
-  await expect(navLinks.nth(1)).toHaveAttribute('href', '#/fluorescence');
-  await navLinks.nth(1).click();
+  await expect(navLinks.nth(0)).toHaveAttribute('href', '#/field');
+  await expect(navLinks.nth(1)).toHaveAttribute('href', '#/studio');
+  await page.locator('.workspace-channel').getByText('荧光').click();
   const workspace = page.getByRole('main', { name: '荧光识别' });
   await expect(workspace).toBeVisible();
   const library = workspace.getByRole('complementary', { name: '荧光示范案例' });
@@ -369,7 +369,7 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await expect(workspace.getByRole('button',{name:'原图与轮廓',exact:true})).toBeVisible();
   await expect(workspace.getByRole('region',{name:'荧光预测与复核'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await navLinks.nth(0).click();
+  await page.locator('.workspace-channel').getByText('明场').click();
   await expect(page.locator('.prediction-title')).toHaveText(brightfieldStage!);
   await page.goBack();
   await expect(workspace.locator('.original-host .evidence-meta')).toContainText('upload.jpg');
@@ -421,12 +421,12 @@ test('fluorescence training detail uses the actual evaluation and is readable on
 
 test('catalog browsing does not train and model selection preserves deployed inference',async({page})=>{
  const requests:string[]=[];page.on('request',r=>{if(r.method()==='POST')requests.push(r.url());});
- await page.goto('/#/training');await expect(page.getByRole('heading',{name:'模型训练',exact:true})).toBeVisible();await expect(page.locator('.training-development')).toContainText('本地训练');await expect(page.locator('.training-model-status')).toContainText('当前识别使用');
+ await page.goto('/#/training');await expect(page.getByRole('heading',{name:'模型与微调',exact:true})).toBeVisible();await expect(page.locator('.training-development')).toContainText('本地训练');await expect(page.locator('.training-model-status')).toContainText('当前识别使用');
  await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/1366x768.png'});await page.setViewportSize({width:1920,height:1080});await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/1920x1080.png'});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/390x844.png'});await page.setViewportSize({width:1366,height:768});
  const catalog=await(await page.request.get('/api/model-catalog')).json();const deployment=await page.locator('.training-deployment').innerText();await expect(page.locator('.training-data').first()).toContainText(catalog.models[0].dataset.training_count.toLocaleString());await expect(page.locator('.training-metrics')).toContainText((catalog.models[0].metrics.accuracy*100).toFixed(2)+'%');
  await page.getByRole('combobox',{name:'查看模型',exact:true}).selectOption('random-forest-reference');await expect(page.locator('.training-model-status')).toContainText('对照');await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/forest.png'});await expect(page.locator('.training-data').first()).toContainText(catalog.models[1].dataset.training_count.toLocaleString());expect(await page.locator('.training-deployment').innerText()).toBe(deployment);
  await page.getByRole('combobox',{name:'查看模型',exact:true}).selectOption('brightfield-planned');await expect(page.locator('.training-model-status')).toContainText('待开发');await page.screenshot({path:'frontend/test-results/visual-workflow/model-training/planned.png'});await expect(page.locator('.training-model')).toContainText('尚无训练或评价结果');await expect(page.locator('.training-metrics')).toHaveCount(0);await expect(page.locator('.training-page input[type=file]')).toHaveCount(0);expect(requests).toEqual([]);
- await page.getByRole('combobox',{name:'查看模型',exact:true}).selectOption('brightfield-current');await page.getByRole('link',{name:'查看完整模型评价',exact:true}).click();await expect(page.locator('.evaluation-toolbar')).toBeVisible();await page.getByRole('link',{name:/模型训练/}).click();await page.setViewportSize({width:390,height:844});await expect(page.getByRole('combobox',{name:'查看模型',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByRole('combobox',{name:'查看模型',exact:true}).selectOption('brightfield-current');await page.getByRole('button',{name:'查看完整模型评价',exact:true}).click();await expect(page.locator('.evaluation-toolbar')).toBeVisible();await page.getByRole('link',{name:/模型与微调/}).click();await page.setViewportSize({width:390,height:844});await expect(page.getByRole('combobox',{name:'查看模型',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
 test('training overview exposes a retry when model metadata cannot load',async({page})=>{

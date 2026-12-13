@@ -61,3 +61,11 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 ## 2026-12-13 · 0.4 顶栏整合
 
 前端构建通过。Chromium 点击唯一仓库入口后，新标签页指向 https://github.com/Xey1H/Cell-Lab，工作台仍在原标签。1366 px 桌面图标距保存状态 12 px；已调整并验证 981、1024 和 1281 px 顶栏宽度。
+
+## 2026-12-13 · 视野、审核与微调流程检查
+
+- `npm --prefix frontend run build` 通过，Vite 仍提示 Three.js 和图表包较大。
+- `python -m pytest backend -q` 22 项通过，包含 TIFF 尺寸探测、四阶段合并、重复样本和七阶段回归。
+- 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 `frontend/node_modules/.bin/playwright.cmd test --config frontend/playwright.config.ts --workers=2`，Chromium 24 项通过。覆盖真实示例、保留预览、拖动补框、跨页导流、策略采用和撤销、训练排除、四阶段拟合与恢复、图表配色、窄屏及测验。查看了 1366 × 768 与 390 × 844 的页面截图。
+- `python scripts/check_deployment.py` 独立部署检查通过，两张教学视野均能从编译产物读取并检测。`python scripts/windows_bundle.py` 已重新打包，压缩包完整性、示例原始字节与排除本地项目均已检查。未在新电脑安装或执行 Docker 构建。
+- 此轮验证功能和流程。没有重新训练基线或完成外部准确率验证。

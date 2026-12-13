@@ -17,7 +17,7 @@ export const imaging = {
     upload: '导入单细胞荧光图像',
     predictionEndpoint: 'fluorescence/predict',
     samplesEndpoint: 'fluorescence/samples',
-    hint: '仅适用于 BBBC048 Ch4 同类暗背景单细胞荧光图 · 66 × 66 px · 8 位灰度。',
+    hint: '暗背景单细胞荧光裁剪图。',
   },
 } satisfies Record<Modality, {
   title: string; label: string; library: string; upload: string; predictionEndpoint: string; samplesEndpoint: string; hint: string;

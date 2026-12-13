@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaselineEvaluation from './BaselineEvaluation.vue';
 import LocalTraining from './LocalTraining.vue';
 import { featureLabels, formatF1 } from '../metrics';
 import {computed,onMounted,ref,watch} from 'vue';
@@ -10,6 +11,8 @@ type StageMetrics={stage:string;training_count:number;class_weight:number;test_c
 type Model={id:string;name:string;kind:string;status:string;channel?:'fluorescence';version:string|null;description:string;training_summary:string;dataset:any;features:{count:number;description:string}|null;metrics:any;stage_metrics?:StageMetrics[];selection_macro_f1?:number;settings:{label:string;value:string}[];importance:{feature:string;importance:number}[];limits:string[]};
 type Catalog={training_enabled:boolean;deployed_version:string|null;deployed_model_id:string|null;artifact_version:string|null;models:Model[]};
 const route=useRoute();
+const expanded=ref(route.query.evaluation==='1');
+watch(()=>route.query.evaluation,v=>{if(v==='1'){selectedId.value='brightfield-current';expanded.value=true}});
 const report=ref<Catalog|null>(null),selectedId=ref('brightfield-current'),loading=ref(true),error=ref('');
 const selected=computed(()=>report.value?.models.find(m=>m.id===selectedId.value));
 const deployed=computed(()=>report.value?.models.filter(model=>model.status==='deployed')??[]);
@@ -38,9 +41,9 @@ onMounted(load);
 
 <template>
  <main class="training-page scroll">
-  <header class="training-heading"><div><h1>模型训练</h1><p>查看模型、训练数据与评价记录</p></div><span class="development-state training-development"><Wrench :size="14"/>本地训练</span></header>
+  <header class="training-heading"><div><h1>模型与微调</h1><p>用人工标签适配本项目，或查看内置模型的测试表现</p></div><span class="development-state training-development"><Wrench :size="14"/>本地训练</span></header>
   <LocalTraining/>
-  <details class="local-tools"><summary>明场卷积模型实验 · 22,586 张训练图 · 未启用</summary><p>在冻结的 1,576 张模型选择集上，Conv16 的 Macro-F1 为 0.517，现用组合模型为 0.618。前期 F1 仅 0.051，中期 0.111。扩充部分来自常见阶段，没有新增稀有样本。未用测试集选择或替换模型。</p></details>
+  <h2 class="baseline-heading">当前基线模型评估</h2>
   <div v-if="loading" class="training-loading" role="status"><RefreshCw class="spin" :size="20"/>正在读取真实模型资料…</div>
   <section v-else-if="error" class="training-error" role="alert"><AlertTriangle :size="24"/><h2>模型资料暂时无法读取</h2><p>{{error}}</p><button class="secondary" @click="load"><RefreshCw :size="14"/>重新读取资料</button></section>
   <template v-else-if="report">
@@ -66,7 +69,10 @@ onMounted(load);
     </section>
     <div class="training-limits"><AlertTriangle :size="16"/><div><p v-for="limit in selected.limits" :key="limit">{{limit}}</p></div></div>
     <button v-if="selected.channel==='fluorescence'" class="secondary training-evaluation-link" @click="downloadFluorescenceReport"><Download :size="15"/>下载完整荧光评价 JSON</button>
-    <RouterLink v-else-if="selected.metrics" class="training-evaluation-link" :to="{path:'/analysis',query:{evaluation:'1'}}">查看完整模型评价<ArrowRight :size="15"/></RouterLink>
+    <template v-else-if="selected.id==='brightfield-current'">
+      <button class="secondary training-evaluation-link" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起明场评价':'查看完整模型评价'}}</button>
+      <BaselineEvaluation v-if="expanded"/>
+    </template>
    </section>
   </template>
  </main>

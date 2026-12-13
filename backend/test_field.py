@@ -20,6 +20,7 @@ def test_ome_uint16_page_scale_and_boxes():
     tifffile.imwrite(stream,a,ome=True,metadata=dict(axes='CYX',PhysicalSizeX=500,PhysicalSizeY=500,
                                                     PhysicalSizeXUnit='nm',PhysicalSizeYUnit='nm'))
     files={'file':('sample.ome.tiff',stream.getvalue())}
+    assert client.post('/api/image-size',files=files).json()=={'width':320,'height':240}
     response=client.post('/api/field',files=files,data=dict(mode='fluorescence',plane=2))
     assert response.status_code==200,response.text[:180]
     result=response.json()
@@ -67,3 +68,21 @@ def test_adaptation_and_stats():
     assert client.post('/api/experiments/fit',json=payload).status_code==422
     assert client.post('/api/experiments/compare',json={'rows':[[60,40,0,0],[40,60,0,0]]}).json()['chi']==8
     assert 'reason' in client.post('/api/experiments/compare',json={'rows':[[1,0,0,0],[0,1,0,0]]}).json()
+
+
+def test_four_phase_head_pools_mitosis_before_fitting():
+    rows = []
+    for i, stage in enumerate(STAGES[:4]):
+        for n in range(3):
+            digest = hashlib.sha256(f'{stage}-{n}'.encode()).hexdigest()
+            scores = [.7 if k == i else .05 for k in range(7)] if i < 3 else [.2, .1, .1, .15, .15, .15, .15]
+            rows.append(dict(stage=stage, digest=digest, source=digest, scores=scores))
+    payload = dict(modality='fluorescence', version='fixture', rows=rows, phases=4)
+    result = client.post('/api/experiments/fit', json=payload).json()
+    assert result['classes'] == ['G1', 'S', 'G2', 'M']
+    assert np.shape(result['coef']) == (4, 4)
+    assert result['base_f1'] == 1 and result['counts'] == [3, 3, 3, 3]
+    assert client.post('/api/experiments/fit', json=dict(payload, phases=7)).status_code == 422
+    rows[-1] = dict(rows[-2], stage='Telophase')
+    assert client.post('/api/experiments/fit', json=payload).status_code == 422
+    assert client.post('/api/image-size', files={'file': ('bad.tif', b'invalid')}).status_code == 422

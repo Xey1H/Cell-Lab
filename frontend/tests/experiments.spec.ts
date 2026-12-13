@@ -27,7 +27,8 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
   await expect(page.locator('.batch-toolbar')).toContainText('3 / 3');
   await page.screenshot({path:'data/new-batch.png'});
   await page.locator('.batch-cell').first().click();
-  await expect(page.locator('.stage-evidence')).toContainText('4 张');
+  await page.locator('.prediction-info').focus();
+  await expect(page.getByRole('tooltip')).toContainText('4 张');
   await button('明场对照').click();
   await expect(page.locator('.signal-frame img')).toHaveAttribute('src',/^data:image/);
   await page.screenshot({path:'data/new-review.png'});
@@ -68,7 +69,7 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
 test('manual pairing, unresolved decisions and example inclusion',async({page})=>{
   await page.goto('/?sample=34551');
   await expect(page.locator('.prob-value')).toBeVisible();
-  await page.getByRole('link',{name:/分析与评估/}).click();
+  await page.getByRole('link',{name:/批量与统计/}).click();
   const input=page.locator('.analysis-page input[type=file]');
   await input.setInputFiles(image(32898,3));
   await expect(page.locator('.batch-toolbar')).toContainText('1 / 1');

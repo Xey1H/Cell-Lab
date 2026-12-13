@@ -10,7 +10,7 @@ paths = ['Start-CellCycleLab.cmd','requirements.txt','scripts/weights.py','artif
          'artifacts/eval_report.json','artifacts/feature_schema.json','artifacts/fluorescence/eval_report.json',
          'LICENSE','docs/third-party.md','docs/data-provenance.md','docs/quickstart.md','frontend/dist/index.html']
 paths.extend(str(p.relative_to(root)) for p in (root/'backend').glob('*.py') if not p.name.startswith('test'))
-paths.extend(str(p.relative_to(root)) for p in (root/'frontend/dist/assets').glob('*') if p.suffix in {'.css','.js'})
+paths.extend(str(p.relative_to(root)) for p in (root/'frontend/dist/assets').glob('*') if p.suffix in {'.css','.js','.png','.tif'})
 for directory,index,ch in [('examples','examples.json',3),('fluorescence-examples','fluorescence-examples/index.json',4)]:
     manifest=root/'data'/index
     if manifest.exists():

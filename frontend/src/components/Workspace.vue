@@ -3,10 +3,10 @@ import {ref,computed,onMounted,onBeforeUnmount,onActivated,onDeactivated,watch,n
 import {useRoute,useRouter} from 'vue-router';
 import {Atom,Upload,ChevronRight,ChevronLeft,RotateCcw,Rotate3D,Maximize,Tags,Play,Pause,Eye,EyeOff,Download,Layers,SlidersHorizontal,Image as ImageIcon,PanelLeftClose,PanelLeftOpen,Info,LoaderCircle,AlertTriangle,Search,Columns2,Focus,Expand,Minimize2,Plus,Minus,Sparkles,ArrowUpRight,Trash2} from 'lucide-vue-next';
 import CellViewport from './CellViewport.vue';import CellIllustration from './CellIllustration.vue';import EvidencePanel from './EvidencePanel.vue';
-import {stages,type Stage,type RenderOptions,type Modality,type SampleExample} from '../types';import {biology,defaultLayers} from '../renderer/stages';import {download,textFile,serializeSvg,svgPng} from '../services';
+import {stages,type Stage,type RenderOptions,type Modality,type SampleExample} from '../types';import {biology,defaultLayers} from '../renderer/stages';import {api,download,textFile,serializeSvg,svgPng} from '../services';
 import {session,activeSample,health,examples as sampleLibraries,addFile,analyzeRecord,conflict,requiresReview,exportBundle,restoreMeasurement,projectBusy,removeSample,recordModality,selectSample} from '../session';
 import { useFileDrop } from '../fileDrop';
-import { notify } from '../feedback';
+import { confirmAction,notify } from '../feedback';
 import { featureLabels, keyFeatures, fluorescenceFeatures } from '../metrics';
 import { imaging, measureFluorescenceContours, resultContours } from '../imaging';
 
@@ -21,19 +21,17 @@ const visibleFeatures = computed(() => isFluorescence.value ? fluorescenceFeatur
 const settingsKey = computed(() => isFluorescence.value ? 'fluorescenceRender' : 'render');
 const sampleUrl = (example: SampleExample) => '/api/' + profile.value.samplesEndpoint + '/' + encodeURIComponent(example.file);
 const route = useRoute();
-import { localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
+import { incomingField,localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
 import ReviewActions from './ReviewActions.vue';
 import ReferenceMatch from './ReferenceMatch.vue';
 const router = useRouter();
 const partner = computed(()=>active.value && mate(active.value));
 const validation = computed(()=>active.value && testEvidence(active.value));
 function showPartner(){
-  if (!partner.value) return;
-  selectSample(partner.value);
-  router.push(isFluorescence.value?'/studio':'/fluorescence');
+  if(partner.value)selectSample(partner.value);
+  router.push({path:'/studio',query:isFluorescence.value?{}:{channel:'fluorescence'}});
 }
-// Legacy URL parameters belong to the original brightfield workspace. Both routes
-// also accept parameters inside their own hash route.
+// Preserve bookmarks from the original brightfield workspace.
 const params = new URLSearchParams(isFluorescence.value ? '' : location.search);
 for (const key of ['sample','view','stage','mode']) {
   const value = route.query[key];
@@ -155,6 +153,20 @@ watch(options,o=>{session.settings[settingsKey.value]=o;},{deep:true});
 async function analyze(file:File, reference?:Stage, exampleId?:string){
   busy.value = true;
   try {
+    if(!exampleId){
+      if(file.size>64*1024**2)throw Error('文件超过 64 MB，请按视野或平面拆分。');
+      const body=new FormData();
+      body.append('file',file);
+      const {width,height}=await api('image-size',{method:'POST',body});
+      if(Math.max(width,height)>160){
+        const proceed=await confirmAction('图像较大，先检查视野',width+' × '+height+' px。可直接使用这张图框选细胞，取消后不会上传到样本库。','前往视野分析');
+        if(proceed){
+          incomingField.value={file,mode:props.modality};
+          await router.push('/field');
+        }
+        return;
+      }
+    }
     const item = await addFile(file, reference, exampleId, props.modality);
     selectSample(item);
     await analyzeRecord(item);
@@ -228,7 +240,7 @@ function exportResult() {
   textFile(JSON.stringify({
     group:record.group, pair_id:record.pairId, pair_status:pairStatus(record), review_status:outcome(record), final_stage:finalStage(record)||null,
     field:record.field, modality: props.modality, reference_stage: record.reference ?? null,
-    manual_stage: record.manualStage || null, reviewed: record.reviewed, notes: record.notes,
+    manual_stage: record.manualStage || null, reviewed: record.reviewed, policy_adopted: !!record.policyAdopted, notes: record.notes,
     model_version: record.result.model_info?.version ?? null, ...record.result,
     ...(isFluorescence.value ? { fluorescence_signal_geometry: measureFluorescenceContours(record.result) } : {}),
   }, null, 2), `CellCycleLab-${props.modality}-result.json`,'application/json');
@@ -274,11 +286,16 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
     </div>
    </div><div class="library-caption"><span>BBBC048 · {{profile.label}}</span><span>测试集示例</span></div>
    <div class="samples scroll"><button v-for="s in filtered" :key="s.id" class="sample" :class="{selected:selectedExample(s)}" :aria-pressed="selectedExample(s)" :disabled="busy" @click="sample(s)"><img :src="sampleUrl(s)" alt="" loading="lazy"/><div><strong>Cell {{s.id}}</strong><span>参考标签 · {{s.reference_stage}}</span></div><ChevronRight :size="13"/></button><div v-if="!examples.length" class="empty-library"><ImageIcon :size="28"/><p>还没有真实样本</p><span>导入单细胞裁剪图，或准备 BBBC048 {{profile.label}}数据后刷新服务。</span></div><p v-if="examples.length&&!filtered.length" class="muted pad">没有匹配的样本</p></div>
-   <div class="library-foot"><Info :size="14"/><span>{{profile.hint}}<br/>参考标签与模型预测分别展示。</span></div>
+   <div class="library-foot"><Info :size="14"/><span>已裁剪的单细胞图。整图请用 <RouterLink to="/field">视野分析 →</RouterLink></span></div>
   </aside>
   <section ref="viewportArea" class="viewport-area studio-viewport" v-on="dropEvents">
     <div class="studio-toolbar">
       <div class="studio-view-row">
+   <div class="segmented workspace-channel" role="group" aria-label="成像通道">
+     <button :class="{active:!isFluorescence}" :aria-pressed="!isFluorescence" @click="isFluorescence&&showPartner()">明场</button>
+     <button :class="{active:isFluorescence}" :aria-pressed="isFluorescence" @click="!isFluorescence&&showPartner()">荧光</button>
+   </div>
+
         <div class="view-switch">
           <button class="icon-only library-toggle" :aria-label="sidebar?'折叠样本库':'展开样本库'" @click="sidebar=!sidebar">
             <PanelLeftClose v-if="sidebar" :size="15"/><PanelLeftOpen v-else :size="15"/>
@@ -348,7 +365,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <div>
             <div class="start-kicker"><ImageIcon :size="16"/>单细胞周期识别 · {{profile.label}}</div>
             <h2>{{isFluorescence?'从荧光信号判断周期阶段':view==='original'?'暂无原图与轮廓':'导入细胞，判断所处阶段'}}</h2>
-            <p>{{isFluorescence?'请使用与 BBBC048 Ch4 同类的暗背景单细胞图像，66 × 66 px，8 位灰度。':'拖入一张明场单细胞裁剪图，查看分割轮廓、阶段预测和结构示意。'}}</p>
+            <p>{{isFluorescence?'拖入一张暗背景的单细胞荧光图，核对信号轮廓与预测。':'拖入一张明场单细胞裁剪图，查看分割轮廓、阶段预测和结构示意。'}}</p>
             <div class="start-drop">
               <button class="primary start-upload" @click="upload?.click()"><Upload :size="16"/>{{view==='original'?profile.upload:'选择显微图像'}}</button>
               <small>或将单细胞图拖到这里 · <RouterLink to="/field">多细胞视野或 16 位 TIFF →</RouterLink></small>
@@ -381,10 +398,10 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
 
     <div v-if="visibleDiagram" class="studio-scene-footer">
       <div class="preview-stage" :class="{manual:pred&&pred.stage!==stage}">
-        <span>{{pred&&pred.stage===stage?'预测对应示意':'其他阶段示意预览'}}</span><strong>{{info.zh}}</strong><span>{{stage}}</span>
+        <span>{{pred&&pred.stage===stage?'对应预测':'预览'}}</span><strong>{{info.zh}}</strong><span>{{stage}}</span>
         <button v-if="pred&&pred.stage!==stage" @click="stage=pred.stage">返回模型预测 {{pred.stage}}</button>
       </div>
-      <p>结构位置和数量为示意<span v-if="isFluorescence"> · 荧光轮廓仅表示信号范围</span><span v-if="view==='3d'&&webglReady"> · 拖动旋转 · 滚轮缩放 · 右键平移</span><span v-else-if="view==='2d'"> · 点击结构高亮</span></p>
+      <p>典型结构示意 · 非当前细胞实测重建<span v-if="view==='3d'&&webglReady"> · 拖动旋转 · 滚轮缩放 · 右键平移</span><span v-else-if="view==='2d'"> · 点击结构高亮</span></p>
     </div>
     <div v-if="dragging" class="file-drop-overlay" role="status"><Upload :size="24"/>松开以上传{{profile.label}}裁剪图</div>
     <div v-if="busy" class="loading-overlay" role="status"><LoaderCircle class="spin" :size="24"/><span>正在测量并预测周期阶段…</span></div>
@@ -398,18 +415,25 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
      <p class="model-caption">{{active?.error || (result?'已保留图像测量，当前模型不可用。':'可从左侧样本库选择示例。')}}</p>
    </div>
    <div v-else class="prediction-summary">
-     <div class="summary-source"><span>{{pred?(active?.reviewed?outcome(active)+' '+finalStage(active)+' · 原预测':pendingReview?'候选阶段 · 待复核':'模型候选阶段'):'阶段结构示意'}}</span><span :class="pred?'source-predicted':'source-illustrative'">{{pred?'候选概率':'Illustrative'}}</span></div>
-     <div class="prediction-title"><div><h1>{{pred?biology[pred.stage].zh:showDiagram?info.zh:'从显微图像开始'}}</h1><span class="stage-en">{{pred?.stage||(showDiagram?stage:'单细胞 · '+profile.label)}}</span></div><div v-if="pred" class="prob-value" title="模型概率，不代表单例可靠性">{{(pred.max_probability*100).toFixed(1)}}<small>%</small></div><Atom v-else :size="28" class="faint"/></div>
-     <p class="model-caption">{{pred?`${result?.model_info?.name} · ${result?.model_info?.version} · ${result?.model_info?.probability_calibrated?'内部校准概率':'未校准概率'}`:result?'已提取实测结果 · 模型未加载':active?.error?'图像未能完成分析':'导入单细胞图像进行预测'}}</p>
-     <div v-if="active?.field" class="quality-warning">视野 #{{active.field.index}} · 原图 ({{active.field.x}}, {{active.field.y}}) · {{active.field.size}} px → 66 px</div>
-     <div v-if="pred" class="reliability" :class="{caution:pendingReview||validation?.support<30||!!active?.field}">{{active?.field?'外部视野 · 仅作候选':validation?.['f1-score']===0?'该阶段测试 F1 为零 · 请独立判读':validation?.support<30?'该阶段测试样本少 · 人工判读':pendingReview?'需核对原图':'仅供筛查 · 限相近成像条件'}}</div>
-     <div v-if="validation" class="stage-evidence" :class="{scarce:validation.support<30}"><span>该阶段内部测试 {{validation.support}} 张</span><span>F1 {{validation['f1-score'].toFixed(3)}}</span></div>
-     <p v-if="result?.model_info&&modelVersion&&result.model_info.version!==modelVersion" class="quality-warning">旧版模型结果</p>
+     <div class="summary-source"><span>{{pred&&active?outcome(active)+' '+finalStage(active):'阶段结构示意'}}</span><span v-if="pred">{{active?.reviewed?'原预测':'模型预测'}}</span></div>
+     <div class="prediction-title">
+       <div><h1>{{pred?biology[pred.stage].zh:info.zh}}</h1><span class="stage-en">{{pred?.stage||stage}}</span></div>
+       <div v-if="pred" class="prob-value">{{(pred.max_probability*100).toFixed(1)}}<small>%</small>
+         <button class="prediction-info" aria-label="查看模型与测试依据"><Info :size="16"/>
+           <span role="tooltip">
+             {{result?.model_info?.name}} · {{result?.model_info?.version}} {{modelVersion&&result?.model_info?.version!==modelVersion?'（旧版）':''}}<br/>
+             {{result?.model_info?.probability_calibrated?'内部校准概率':'未校准概率'}}，仅供筛查。
+             <span v-if="validation">该阶段内部测试 {{validation.support}} 张 · F1 {{validation['f1-score'].toFixed(3)}}</span>
+             <span v-if="active?.field">视野 #{{active.field.index}} · 原图 ({{active.field.x}}, {{active.field.y}}) · {{active.field.size}} px → 66 px</span>
+           </span>
+         </button>
+       </div><Atom v-else :size="28" class="faint"/>
+     </div>
    </div>
    <div v-if="!busy&&(pendingReview||conflictWarning)" class="review-alert" :class="{'reference-conflict':conflictWarning}">
      <AlertTriangle :size="15" aria-hidden="true"/>
      <span v-if="conflictWarning">参考 {{active?.reference}} / 预测 {{pred?.stage}}<small>{{active?.reviewed?'已人工审核':'标签不一致'}}</small></span>
-     <span v-else>建议人工复核<small>{{active?.error?'样本处理失败':partner&&active&&pairStatus(active)==='预测分歧'?'两个通道预测不同，请核对配对原图':reviewDetails.length?reviewDetails[0]:pred?'对照原图与轮廓确认':'尚无模型预测'}}</small></span>
+     <span v-else>建议人工复核<small>{{active?.error?'样本处理失败':partner&&active&&pairStatus(active)==='预测分歧'?'两个通道预测不同，请核对配对原图':validation?.['f1-score']===0?'该阶段测试 F1 为零，请独立判读':validation?.support<30?'该阶段测试样本少，请核对原图':reviewDetails.length?reviewDetails[0]:pred?'对照原图与轮廓确认':'尚无模型预测'}}</small></span>
      <button type="button" @click="goToReview">去审核</button>
    </div>
    <div class="inspector-tabs"><button :class="{active:tab==='analysis'}" @click="tab='analysis'"><SlidersHorizontal :size="13"/>分析</button><button :class="{active:tab==='layers'}" :disabled="!layersAvailable" @click="tab='layers'"><Layers :size="13"/>图层</button><button :class="{active:tab==='export'}" @click="tab='export'"><Download :size="13"/>导出</button></div>
@@ -460,7 +484,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
       </section>
       <details v-if="active?.history?.length" class="inspector-group"><summary>处理历史 · 保留原始测量</summary><div v-for="(entry,i) in active.history" :key="i" class="history-row"><p>{{entry.result.segmentation?.method||'自动处理'}} · {{entry.result.prediction?.stage||'未预测'}}</p><small>{{new Date(entry.recorded).toLocaleString()}}</small><button class="quiet" @click="restoreMeasurement(active,i)">恢复这一结果</button></div></details><details v-if="measured" class="inspector-group"><summary>全部实测指标</summary><div v-for="(v,k) in measured" :key="k" class="feature-row"><span>{{featureLabels[k]||k}}</span><b>{{v?.toFixed(3)??'—'}}</b></div></details>
      <section v-if="isFluorescence" class="inspector-group"><h2>荧光模型</h2><p class="muted">查看训练数据、类别权重与留出集评价。</p><RouterLink :to="{path:'/training',query:{model:'fluorescence-current'}}">查看荧光模型训练信息</RouterLink></section>
-     <section v-if="showDiagram" class="inspector-group biology"><h2>{{info.title}}</h2><p>{{info.description}}</p><div class="dna-note"><span>典型二倍体 DNA 含量</span><b>{{info.dna}}</b></div><small>概念说明，非 Jurkat 个体实测值</small></section>
+     <section v-if="showDiagram" class="inspector-group biology"><h2>{{info.title}}</h2><p>{{info.description}}</p><div class="dna-note"><span>典型二倍体 DNA 含量</span><b>{{info.dna}}</b></div></section>
 
     </template>
     <template v-else-if="tab==='layers'">
@@ -472,9 +496,9 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
      <section class="inspector-group"><h2>分析结果</h2><button class="secondary export" :disabled="!result" @click="exportResult"><Download :size="15"/>导出结果 JSON</button></section>
      <section class="inspector-group"><h2>科研示意图片</h2><p class="muted">导出当前结构与图层设置。二维 SVG 保留可编辑矢量路径。</p><label class="select-label">背景<select v-model="background"><option value="transparent">透明背景</option><option value="#ffffff">白色背景</option><option value="#06090f">深色背景</option></select></label><label class="select-label">输出宽度<select v-model.number="resolution"><option :value="1920">1080p · 1920 px</option><option :value="2560">2K · 2560 px</option><option :value="3840">4K · 3840 px</option></select></label><label class="checkbox-label"><input v-model="labels" type="checkbox"/>结构标注</label><button class="primary export" :disabled="!visibleDiagram||(view==='3d'&&!webglReady)" @click="exportImage('png')"><Download :size="15"/>导出 PNG</button><button class="secondary export" :disabled="!visibleDiagram" @click="exportImage('svg')"><Download :size="15"/>导出矢量 SVG</button><p class="muted">{{view==='original'?'原图与轮廓请使用图像证据面板导出。':'三维支持 PNG；SVG 自动切换二维插图。'}}</p><button class="secondary export" :disabled="!session.samples.length" @click="exportBundle(options).catch(e=>notify(e.message, 'error'))">导出完整结果包 ZIP</button></section>
     </template>
-   </div><div class="inspector-footer"><i></i>{{isFluorescence&&view==='original'?'荧光图的亮度和伪彩仅用于显示':'所有细胞器位置与数量均为示意'}}</div>
+   </div>
   </aside>
-  <footer class="timeline"><div class="timeline-label"><button :aria-label="playing?'暂停周期播放':'自动播放周期'" @click="playing=!playing"><Pause v-if="playing" :size="16"/><Play v-else :size="16"/></button><span>其他阶段示意<small>非该细胞时间序列</small></span></div><button class="timeline-prev" aria-label="上一阶段" @click="step(-1)"><ChevronLeft :size="16"/></button><div class="timeline-stages"><button v-for="(s,i) in stages" :key="s" :class="{active:visibleDiagram&&stage===s,predicted:pred?.stage===s}" :aria-pressed="visibleDiagram&&stage===s" @click="previewStage(s)"><i>{{i+1}}</i><span>{{s}}<small>{{biology[s].zh}}</small></span><ChevronRight v-if="i<6" :size="13"/></button></div><button class="timeline-next" aria-label="下一阶段" @click="step(1)"><ChevronRight :size="16"/></button></footer>
+  <footer class="timeline"><div class="timeline-label"><button :aria-label="playing?'暂停周期播放':'自动播放周期'" @click="playing=!playing"><Pause v-if="playing" :size="16"/><Play v-else :size="16"/></button><span>细胞周期</span></div><button class="timeline-prev" aria-label="上一阶段" @click="step(-1)"><ChevronLeft :size="16"/></button><div class="timeline-stages"><button v-for="(s,i) in stages" :key="s" :class="{active:visibleDiagram&&stage===s,predicted:pred?.stage===s}" :aria-pressed="visibleDiagram&&stage===s" @click="previewStage(s)"><i>{{i+1}}</i><span>{{s}}<small>{{biology[s].zh}}</small></span><ChevronRight v-if="i<6" :size="13"/></button></div><button class="timeline-next" aria-label="下一阶段" @click="step(1)"><ChevronRight :size="16"/></button></footer>
  </main>
 
 </template>
