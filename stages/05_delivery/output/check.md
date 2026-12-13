@@ -76,3 +76,9 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 - npm --prefix frontend run build 通过。python scripts/check_deployment.py 在无 data 目录的独立环境中通过。检查七阶段覆盖、配对关系、图像指纹、40 次重新推理的阶段与每类概率。
 - Chromium 在 5174 端口运行全部 26 项 Playwright 用例通过。新增无样本目录与 API 离线场景，检查练习审核、CSV、统计、重置、训练排除和原项目隔离。已查看首页及双通道桌面截图。
 - python scripts/windows_bundle.py 构建启动包，核对压缩包完整性及示例内容。未在新电脑或 Docker 内运行。
+
+## 2026-12-13 · 中英文项目首页
+
+- Chromium 在本机 5174 端口加载完整示例和荧光视野，逐一查看 5 张 1536 × 880 实际截图。核对后期标注、分割与信号剖面、视野选框、G1 和中期预览。检查两种语言的命令、链接目标和 5 个 PNG 文件一致且可读取。
+- PowerShell 解析 scripts/start.ps1，Git Bash 执行 bash -n scripts/start.sh 并检查 README 的 shell 代码块。python -m pip check 通过。python scripts/check_deployment.py 在隔离目录成功加载两套权重并核对 40 次预测。
+- python -I _tools/links.py --skip test-results 检查相对链接通过。GitHub 返回更新后的双语仓库简介。macOS、Linux 和 Docker 未实机验证。

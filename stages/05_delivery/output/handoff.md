@@ -75,3 +75,9 @@ Windows 包位于 data/CellCycleLab-0.4-Windows.zip。验证命令及范围见[�
 首页、入门页和项目菜单可在独立标签打开内置项目。Cell 32898 的明场与荧光预测不同，保留两张图供练习审核。其余 19 对默认按官方阶段标签计数，状态为「示例参考」，不计作人工判断。示例标签不参与训练。示例页不读写浏览器当前项目，刷新会恢复初始状态，练习后可另存。
 
 源码、前端构建和 Windows 包内均包含 BBBC048.cellcycle.json。权重升级后按[前端说明](../../../frontend/CONTEXT.md)重新生成并校验，来源和适用范围见[数据说明](../../../docs/data-provenance.md)。完整数据集、用户快照及本机环境没有加入本轮提交。
+
+## 2026-12-13 · GitHub 项目介绍
+
+中文 README.md 与英文 README.en.md 互链，均从 Windows、macOS、Linux 或 Docker Compose 启动，使用 Cell 32898 对照两种预测。首页展示 Cell 41039 后期示意、荧光视野和信号剖面，另附 G1 及中期预览。About 使用一条中英文简介。未改动程序或模型。
+
+批量审核和启动包说明见[使用指南](../../../docs/quickstart.md)，数据准备、训练命令和逐阶段评价见[模型文档](../../../docs/models.md)。五张截图位于 docs/screenshots/quickstart。下一步可在 macOS、Linux 和 Docker 环境分别按首页命令执行全新安装，完成后更新验证范围。
