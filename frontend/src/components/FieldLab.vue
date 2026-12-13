@@ -7,7 +7,7 @@ import {useFileDrop} from '../fileDrop';
 import {notify} from '../feedback';
 import brightExample from '../assets/cmmi-ihc.png';
 import fluorExample from '../assets/root-mitosis.tif?url';
-import {incomingField,runBatch,session,projectBusy,preparingField,batchBusy,selectSample,batchProgress,cancelBatch,type FieldCrop} from '../session';
+import {starterMode,starterLink,examples,incomingField,runBatch,session,projectBusy,preparingField,batchBusy,selectSample,batchProgress,cancelBatch,type FieldCrop} from '../session';
 import type {Modality} from '../types';
 
 type Box={x:number;y:number;size:number;edge:boolean;selected:boolean;merged?:boolean};
@@ -17,9 +17,10 @@ type Field=Pick<FieldCrop,'sha256'|'plane'|'channel'|'dtype'|'gray_range'|'pixel
 const router=useRouter();
 const input=ref<HTMLInputElement>(),file=shallowRef<File>(),photo=ref<HTMLImageElement>();
 const first=ref<Box>(),demo=ref<Modality>(),exampleBusy=ref(false);
+const previews=computed(()=>Object.values(examples).map(list=>list.find(s=>s.id==='32898')??list[0]));
 const welcome=ref(false);
 try{welcome.value=!localStorage.getItem('field-guide-seen')}catch{welcome.value=true}
-function dismiss(){welcome.value=false;try{localStorage.setItem('field-guide-seen','1')}catch{/* Storage may be disabled. */}}
+function dismiss(){welcome.value=false;if(starterMode)return;try{localStorage.setItem('field-guide-seen','1')}catch{/* Storage may be disabled. */}}
 
 const field=shallowRef<Field>(),boxes=ref<Box[]>([]),previous=shallowRef<Box[]>();
 const mode=ref<Modality>('brightfield'),channel=ref('gray'),plane=ref(1);
@@ -62,6 +63,7 @@ async function example(kind:Modality){
 }
 function choose(next?:File,kind?:Modality){
   if(!next||!canEdit.value)return;
+  if(starterMode&&!kind){notify('请在自己的项目中导入图片。','warning');return}
   dismiss();demo.value=kind;
   field.value=undefined;boxes.value=[];previous.value=undefined;first.value=undefined;pixel.value=null;
   file.value=next;plane.value=1;zoom.value=0;channel.value='gray';
@@ -215,7 +217,7 @@ const results=computed(()=>new Map((running.value?[]:session.samples).filter(s=>
     <input hidden type="file" ref="input" accept=".jpg,.jpeg,.png,.tif,.tiff" @change="choose(input?.files?.[0]);input!.value=''"/>
     <fieldset :disabled="!canEdit">
       <div class="segmented"><button :class="{active:mode==='brightfield'}" @click="mode='brightfield'">明场</button><button :class="{active:mode==='fluorescence'}" @click="mode='fluorescence'">荧光</button></div>
-      <button class="secondary" @click="input?.click()"><Upload :size="15"/>{{file?'更换视野图':'导入视野图'}}</button>
+      <button v-if="!starterMode" class="secondary" @click="input?.click()"><Upload :size="15"/>{{file?'更换视野图':'导入视野图'}}</button>
       <small>{{file?.name||'PNG / JPEG / TIFF · ≤ 64 MB'}}</small>
       <div v-if="file" class="example-row"><button @click="example('brightfield')">明场示例</button><button @click="example('fluorescence')">荧光示例</button></div>
       <div v-if="!file" class="field-steps"><h2>分析步骤</h2><ol><li>选择成像方式，导入视野图</li><li>对照直径参考圆，调整选框</li><li>批量裁剪，复核后查看统计</li></ol></div>
@@ -243,7 +245,7 @@ const results=computed(()=>new Map((running.value?[]:session.samples).filter(s=>
     <p v-else-if="field">外部视野需人工复核。选区统一映射至 8 位并缩放到 66 × 66 px。</p>
   </aside>
   <section>
-    <div v-if="welcome" class="flow-notice">第一次使用？试试下方示例，检查选框后批量分析。<RouterLink to="/guide" @click="dismiss">查看入门</RouterLink><button @click="dismiss">知道了</button></div>
+    <div v-if="welcome&&!starterMode" class="flow-notice">第一次使用？打开完整示例，试着核对同一细胞的两种预测。<RouterLink to="/guide" @click="dismiss">查看入门</RouterLink><button @click="dismiss">知道了</button></div>
     <header v-if="field">
       <b>{{count}} / {{boxes.length}} 已选</b>
       <div class="segmented"><button :disabled="locked" :class="{active:tool==='toggle'}" @click="tool='toggle'">点选 / 排除</button><button :disabled="locked" :class="{active:tool==='add'}" @click="tool='add'">补框</button>
@@ -275,9 +277,17 @@ const results=computed(()=>new Map((running.value?[]:session.samples).filter(s=>
     <button class="primary" v-if="!running" :disabled="locked||!count||count>5000||projectBusy||!!pixel&&pixel<0" @click="analyze">批量分析 {{count}} 个目标</button>
     <button v-else class="secondary" @click="batchBusy?cancelBatch():cancelled=true">取消 · {{preparingField?'裁剪 '+prepared+'/'+count:'批次累计 '+batchProgress}}</button>
     </footer>
-    <div v-else class="field-idle"><Scan :size="52"/><h2>{{busy?'正在检测候选区域…':error|| (file?'参数已更改，点击重新检测':'把完整显微图拖到这里')}}</h2>
-    <p>支持 8 / 16 位 TIFF、PNG 和 JPEG。已有单细胞裁剪图？<RouterLink to="/studio">打开单细胞工作台 →</RouterLink></p>
-    <button v-if="!busy" class="primary" @click="file?detect():input?.click()">{{file?'重新检测':'选择显微图像'}}</button>
+    <div v-else class="field-idle"><Scan :size="40"/><h2>{{busy?'正在检测候选区域…':error|| (file?'参数已更改，点击重新检测':starterMode?'选择视野练习框选':'把完整显微图拖到这里')}}</h2>
+    <p v-if="!starterMode">支持 8 / 16 位 TIFF、PNG 和 JPEG。已有单细胞裁剪图？<RouterLink to="/studio">打开单细胞工作台 →</RouterLink></p>
+    <button v-if="!busy&&(!starterMode||file)" class="primary" @click="file?detect():input?.click()">{{file?'重新检测':'选择显微图像'}}</button>
+    <a v-if="!busy&&!file&&!starterMode" class="starter-card" :href="starterLink" target="_blank" rel="noopener" aria-label="打开完整示例">
+      <span class="starter-pair" aria-hidden="true">
+        <img v-for="(s,i) in previews" :key="i" :src="s?.src||(s?'/api/'+(i?'fluorescence/':'')+'samples/'+s.file:undefined)" alt=""/>
+      </span>
+      <span><strong>打开完整示例 <ArrowUpRight :size="15"/></strong>
+      <small>20 个细胞 · 明场与荧光配对 · 七阶段</small>
+      <small>查看预测、练习审核、导出统计图</small></span>
+    </a>
     <div v-if="!busy&&!file" class="example-cards">
       <button @click="example('brightfield')" :disabled="!canEdit" aria-label="明场示例"><Sun :size="20"/><span>明场示例<small>免疫组化切片 · PNG</small></span><ArrowUpRight :size="15"/></button>
       <button @click="example('fluorescence')" :disabled="!canEdit" aria-label="荧光示例"><Sparkles :size="20"/><span>荧光示例<small>人细胞视野 · TIFF</small></span><ArrowUpRight :size="15"/></button>

@@ -42,7 +42,7 @@ async function find(){
     const query=await descriptor(source.value);
     const originalHash=props.record.result?.image_sha256;
     const results=await Promise.allSettled(examples[channel.value].map(async sample=>{
-      const url='/api/'+imaging[channel.value].samplesEndpoint+'/'+encodeURIComponent(sample.file);
+      const url=sample.src||'/api/'+imaging[channel.value].samplesEndpoint+'/'+encodeURIComponent(sample.file);
       const response=await fetch(url);
       if(!response.ok) throw new Error('无法读取参考图');
       const bytes=await response.arrayBuffer();

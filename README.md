@@ -4,13 +4,23 @@
 
 ![Cell 34551 的明场原图、G1 结构示意和预测结果](docs/screenshots/desktop-review/workbench.png)
 
-两通道的[预训练权重](artifacts/pretrained.zip)随项目提供，启动脚本校验解包，不需要先下载训练数据。两张视野示例随应用提供，BBBC048 单细胞案例可另行准备。首次使用请看[快速上手 / Quick start](docs/quickstart.md)，或打开右上角「入门」学习七阶段并测验。模型训练来源仅限 BBBC048，外部图像请人工复核。
+两通道的[预训练权重](artifacts/pretrained.zip)随项目提供，启动脚本校验解包，不需要先下载训练数据。完整示例项目和两张练习用视野图随应用提供。首次使用请看[快速上手 / Quick start](docs/quickstart.md)，或打开右上角「入门」学习七阶段并测验。模型训练来源仅限 BBBC048，外部图像请人工复核。
+
+## 先试一个完整项目
+
+启动后，在首页或「项目」菜单点 **打开完整示例**。新标签页直接载入 20 个细胞、40 张明场和荧光配对原图，覆盖七个周期阶段。无需下载数据集或运行训练。可直接查看[示例项目文件](frontend/src/assets/BBBC048.cellcycle.json)。
+
+1. 先看 Cell 32898。明场预测 G2，切换到荧光，查看同一细胞的两块信号区域，并与数据集标签对照。
+2. 点击「练习审核」，分别判断这两张图。其他 19 对已按数据集参考标签计数，标为「示例参考」。
+3. 打开「查看统计」，切换通道对比分布，导出 CSV、SVG 或 HTML。示例按阶段挑选，不能用它推算总体比例或评价模型精度。
+
+示例与自己的项目分开。刷新或点「重置示例」可重新开始。要保留练习结果，请在刷新前点「项目 → 保存项目文件」。[BBBC048 数据来源与许可](docs/third-party.md)。
 
 ## 快速启动
 
 有 Docker Compose 的用户可在项目根目录执行 `docker compose up --build`，访问 [本机工作台](http://127.0.0.1:8011/)。容器仅映射本机端口，快照存入名为 projects 的卷。本次在 Windows 上验证了同一套编译产物、服务与独立权重加载，未实测容器构建。
 
-Windows 启动包内双击 Start-CellCycleLab.cmd。需要 Python 3.11 和首次联网安装依赖；从源码构建该包先运行 `npm --prefix frontend ci` 和 `npm --prefix frontend run build`，再运行 `python scripts/windows_bundle.py`。包生成在 data 目录。单细胞示例按本机已准备的清单加入。源码开发方式见下方安装步骤。
+Windows 启动包内双击 Start-CellCycleLab.cmd。需要 Python 3.11 和首次联网安装依赖；从源码构建该包先运行 `npm --prefix frontend ci` 和 `npm --prefix frontend run build`，再运行 `python scripts/windows_bundle.py`。包生成在 data 目录。启动包自带完整示例项目。源码开发方式见下方安装步骤。
 
 ## 当前功能 · 工作台 0.4
 
@@ -41,7 +51,7 @@ Windows 启动包内双击 Start-CellCycleLab.cmd。需要 Python 3.11 和首次
 - **核对结果**：悬停或聚焦预测概率旁的信息图标，可查看候选阶段在对应版本内部测试集上的样本数与 F1。「相似真实案例」按同通道示例的 24 × 24 标准化灰度网格距离展示最多 5 张，排除当前示例、原文件相同和网格重复的图像。排序不使用标签，不能用作独立验证。
 - **记录判断**：先检查原图与分割。勾选后可确认预测，或改选人工阶段再采用。Ctrl + Enter 保存并转到同通道下一张待审图。也可标记无法判断、排除或稍后复核。重新分析或恢复旧测量后需再次确认。
 - **批量采用** 在当前筛选范围内，仅对通过模型门槛、无警告和冲突的间期预测启用。视野裁剪、示例、分裂期及已有审核草稿的样本须单独核对。策略采用计入阶段分布，单独标记来源，可撤销。它不生成训练标签，存在此类记录时暂停组间检验。
-- **实验统计**：按通道和实验组对照原始预测与已采用的分布。默认不计内置示例；自行上传的图片均视作用户样本。四阶段视图直接合并四种分裂期标签为 M，不对概率重新分类。HTML 报告支持离线阅读和浏览器打印。CSV 保留配对编号、审核状态及最终阶段，未采用的阶段列留空。
+- **实验统计**：按通道和实验组对照原始预测与已采用的分布。正常项目默认不计内置示例，完整示例项目默认显示教学样本。四阶段视图直接合并四种分裂期标签为 M，不对概率重新分类。HTML 报告支持离线阅读和浏览器打印。CSV 保留配对编号、审核状态及最终阶段，未采用的阶段列留空。
 
 ## 安装与运行
 
@@ -72,9 +82,9 @@ npm --prefix frontend run dev
 
 真实数据为 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 的 32,266 个 Jurkat 单细胞。明场模型仅输入 Ch3 明场图，不使用荧光通道。图像为 66×66 像素。真实类别、通道核验、下载校验和许可见[数据来源](docs/data-provenance.md)。
 
-**荧光模型**单独读取 Ch4。只需荧光识别时，在仓库根目录运行 `.\.venv\Scripts\python.exe -m training.fluorescence`。脚本默认读取 `data/CellCycle.zip`，文件缺失时会下载官方归档。已有内层归档可追加 `--source D:/datasets/CellCycle.zip`。脚本会生成模型和 20 张示例图，完成后重启 API。具体参数见[荧光模型重建](docs/fluorescence-development.md#重建)。
+**荧光模型**单独读取 Ch4。需要重建荧光模型时，在仓库根目录运行 `.\.venv\Scripts\python.exe -m training.fluorescence`。脚本默认读取 `data/CellCycle.zip`，文件缺失时会下载官方归档。已有内层归档可追加 `--source D:/datasets/CellCycle.zip`。脚本会生成模型和 20 张示例图，完成后重启 API。具体参数见[荧光模型重建](docs/fluorescence-development.md#重建)。
 
-**明场模型**按下面的顺序重建。前两条数据准备命令任选一条，再从 `training.rebuild_baseline` 开始依次运行。两种通道的示例都准备好后，荧光页才会显示配对明场图。
+**明场模型**按下面的顺序重建。前两条数据准备命令任选一条，再从 `training.rebuild_baseline` 开始依次运行。未生成本地样本库时，界面使用内置项目提供两种通道的示例。
 
 ```powershell
 .\.venv\Scripts\python.exe training/prepare_dataset.py

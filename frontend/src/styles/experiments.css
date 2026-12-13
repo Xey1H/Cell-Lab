@@ -153,3 +153,28 @@
   .field-page header .segmented button {white-space:nowrap}
   .field-idle {padding:20px}
 }
+
+.starter-card {display:flex;width:100%;align-items:center;gap:18px;margin-top:12px;padding:14px 18px;border-radius:7px;border:1px solid #328375;background:#103031;color:#e3fbfa;text-align:left}
+.starter-card:hover {border-color:var(--accent);background:#163b3e}
+.starter-card strong {display:flex;align-items:center;gap:6px;font-size:15px;color:var(--accent)}
+.starter-card small {display:block;color:#bccfd7;line-height:1.7}
+.starter-pair {display:flex;gap:3px}
+.starter-pair img {width:56px;aspect-ratio:1;border-radius:4px;background:#08161c;image-rendering:pixelated}
+.starter-strip {flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:6px 16px;background:#102c30;border-bottom:1px solid #285052;font-size:13px;color:#c7dfdf}
+.starter-strip span {margin-right:auto}
+.starter-strip strong,.starter-strip a {color:var(--accent)}
+.starter-strip button {padding:5px;color:#c7dfdf}
+.starter-strip a:hover {text-decoration:underline}
+.starter-menu {display:flex;align-items:center;gap:9px;padding:10px;font-size:12px;border-radius:4px;color:var(--accent)}
+.starter-menu:hover {background:var(--hover)}
+.starter-menu small {margin-left:auto}
+.field-idle:has(.starter-card) {padding-block:24px}
+.field-idle:has(.starter-card) .example-cards {margin-top:0;padding-top:12px}
+@media(max-width:767px){
+  .starter-strip span,.starter-pair img:first-child {display:none}
+  .starter-strip {gap:4px 9px;font-size:12px;padding:5px 8px}
+  .starter-card {padding:9px;gap:10px}
+}
+@media(max-height:710px){
+  .field-page section:has(.field-idle){overflow:auto}
+}

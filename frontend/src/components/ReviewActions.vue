@@ -34,6 +34,7 @@ const next=computed(()=>{
     !!x.exampleId===!!s.value.exampleId&&recordModality(x)===recordModality(s.value)&&outcome(x)==='待审核');
 });
 function reopen(){
+  delete s.value.referenceAdopted;
   delete s.value.policyAdopted;
   s.value.reviewed=false;
   delete s.value.disposition;
@@ -48,6 +49,7 @@ function commit(disposition?:CellRecord['disposition']){
     row.manualStage=stage;
   }else row.manualStage='';
   row.disposition=disposition;
+  delete row.referenceAdopted;
   delete row.policyAdopted;
   row.reviewed=true;
   notify(row.name+' · '+outcome(row)+' '+finalStage(row));
@@ -74,11 +76,12 @@ function groupChange(){
 }
 </script>
 <template>
+  <p v-if="s.referenceAdopted" class="muted">统计采用数据集参考标签。可重新审核并记录自己的判断。</p>
   <label class="select-label">人工阶段标签<select v-model="s.manualStage" @change="reopen"><option value="">尚未指定</option><option v-for="stage in stages" :key="stage" :value="stage">{{biology[stage].zh}} · {{stage}}</option></select></label>
   <label>审核备注<textarea v-model="s.notes" rows="2" placeholder="分割质量、异常或判定依据"/></label>
   <label class="checkbox-label"><input v-model="s.checked" @change="reopen" type="checkbox"/>已检查原图与分割</label>
   <div v-if="s.result&&!s.error" class="decision-grid">
-    <template v-if="!s.reviewed&&!s.policyAdopted">
+    <template v-if="!s.reviewed&&!s.policyAdopted&&!s.referenceAdopted">
       <button class="primary" :disabled="projectBusy||!s.checked||(!s.manualStage&&!s.result.prediction)" @click="commit()">{{s.manualStage && s.manualStage!==s.result.prediction?.stage?'采用 '+s.manualStage:'确认预测'}}</button>
       <button class="secondary" :disabled="projectBusy" @click="advance" v-if="next">稍后复核</button>
       <button v-else disabled>无其他待审</button>

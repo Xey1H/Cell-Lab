@@ -4,6 +4,12 @@ Windows 启动包：完整解压到可写目录，安装 64 位 Python 3.11（�
 
 Windows: Extract the folder, install Python 3.11 with the Python launcher and run Start-CellCycleLab.cmd. Internet is required on first run for dependencies. Keep the terminal open. Choose **入门 → English** for the bilingual tour and quiz. The research workspace is in Chinese.
 
+## 打开完整示例 / Sample project
+
+首页点击「打开完整示例」，也可以从「项目」菜单再次进入。示例在单独标签页打开，查看时无需本机样本目录。Cell 32898 的明场结果与荧光结果存在分歧。在「练习审核」中分别核对两张原图，再进入「查看统计」。每个通道已有 19 条「示例参考」，确认剩余一张后可比较审核前后的分布。数据集参考标签与个人审核分开记录，示例不会作为本地训练标签。练习改动仅保留在该标签页，刷新前可从「项目」另存文件。
+
+Choose **打开完整示例** on the home screen or in **项目**. The example opens in a separate tab with 20 paired cells and all seven stages. Compare both images of Cell 32898, review them under **练习审核**, then export a chart under **查看统计**. Save a copy before refreshing to keep your decisions.
+
 ## 第一次分析
 
 1. **视野分析 / Field**：没有图片可直接选明场或荧光示例练习。使用自己的图片时，先选成像方式，再拖入 PNG、JPEG、TIFF。最大 64 MB，单平面不超过 1600 万像素，短边至少 16 px。多页 TIFF 用从 1 起算的页码切换；这是文件中的图像页，不会自动推断时间或 Z 轴。部分压缩格式需先另存为无压缩 TIFF。RGB 图选择灰度或 R/G/B。等距 OME 标定可自动读取，其他情况手填 μm/px。

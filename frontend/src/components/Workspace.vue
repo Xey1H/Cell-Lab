@@ -19,9 +19,9 @@ const modelReady = computed(() => isFluorescence.value ? health.value?.fluoresce
 const modelVersion = computed(() => isFluorescence.value ? health.value?.fluorescence_version : health.value?.model_version);
 const visibleFeatures = computed(() => isFluorescence.value ? fluorescenceFeatures : keyFeatures);
 const settingsKey = computed(() => isFluorescence.value ? 'fluorescenceRender' : 'render');
-const sampleUrl = (example: SampleExample) => '/api/' + profile.value.samplesEndpoint + '/' + encodeURIComponent(example.file);
+const sampleUrl = (example: SampleExample) => example.src||'/api/' + profile.value.samplesEndpoint + '/' + encodeURIComponent(example.file);
 const route = useRoute();
-import { incomingField,localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
+import { starterMode,incomingField,localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
 import ReviewActions from './ReviewActions.vue';
 import ReferenceMatch from './ReferenceMatch.vue';
 const router = useRouter();
@@ -60,7 +60,7 @@ const upload=ref<HTMLInputElement>(),viewport=ref<InstanceType<typeof CellViewpo
 const background=ref('transparent'),resolution=ref(1920),playing=ref(false);let timer:ReturnType<typeof setInterval>|undefined;
 const info=computed(()=>biology[stage.value]);const pred=computed(()=>result.value?.prediction);const measured=computed(()=>result.value?.features);
 const conflictWarning=computed(()=>active.value&&conflict(active.value));
-const pendingReview = computed(() => !busy.value && !!active.value && requiresReview(active.value) && !active.value.reviewed);
+const pendingReview = computed(() => !busy.value && !!active.value && requiresReview(active.value) && !active.value.reviewed && !active.value.referenceAdopted);
 const starterExamples = computed(() => ['G1','Metaphase','Telophase']
   .map(stage => examples.value.find(s => s.reference_stage === stage))
   .filter((s): s is SampleExample => !!s));
@@ -85,7 +85,7 @@ const filtered = computed(() => {
   const term = query.value.trim().toLowerCase();
   return examples.value.filter(s => `${s.id} ${s.reference_stage} ${biology[s.reference_stage].zh}`.toLowerCase().includes(term));
 });
-const recent=computed(()=>session.samples.filter(item => recordModality(item) === props.modality).slice(-8).reverse());
+const recent=computed(()=>starterMode?[]:session.samples.filter(item => recordModality(item) === props.modality).slice(-8).reverse());
 const selectedExample = (example: SampleExample) => active.value?.exampleId === example.id ||
   (!active.value?.exampleId && active.value?.reference === example.reference_stage && active.value?.name === example.file);
 const exampleIndex = computed(() => filtered.value.findIndex(selectedExample));
@@ -153,6 +153,7 @@ watch(options,o=>{session.settings[settingsKey.value]=o;},{deep:true});
 async function analyze(file:File, reference?:Stage, exampleId?:string){
   busy.value = true;
   try {
+    if(starterMode&&!exampleId){notify('请在自己的项目中导入图片。','warning');return}
     if(!exampleId){
       if(file.size>64*1024**2)throw Error('文件超过 64 MB，请按视野或平面拆分。');
       const body=new FormData();
@@ -240,7 +241,7 @@ function exportResult() {
   textFile(JSON.stringify({
     group:record.group, pair_id:record.pairId, pair_status:pairStatus(record), review_status:outcome(record), final_stage:finalStage(record)||null,
     field:record.field, modality: props.modality, reference_stage: record.reference ?? null,
-    manual_stage: record.manualStage || null, reviewed: record.reviewed, policy_adopted: !!record.policyAdopted, notes: record.notes,
+    manual_stage: record.manualStage || null, reviewed: record.reviewed, policy_adopted: !!record.policyAdopted, reference_adopted: !!record.referenceAdopted, notes: record.notes,
     model_version: record.result.model_info?.version ?? null, ...record.result,
     ...(isFluorescence.value ? { fluorescence_signal_geometry: measureFluorescenceContours(record.result) } : {}),
   }, null, 2), `CellCycleLab-${props.modality}-result.json`,'application/json');
@@ -274,7 +275,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
   <input ref="upload" type="file" accept="image/png,image/jpeg,image/tiff,.tif,.tiff" :aria-label="profile.label+'图像文件'" hidden @change="uploadChanged"/>
   <aside v-if="sidebar" class="library panel" :aria-label="profile.library">
    <div class="panel-heading"><span>{{profile.library}}</span><span class="small-mono">{{examples.length.toString().padStart(2,'0')}}</span><button class="drawer-close" aria-label="关闭样本库" @click="sidebar=false">关闭</button></div>
-   <div class="library-tools"><button class="import-button" :disabled="busy" @click="upload?.click()"><Upload :size="15"/>{{profile.upload}}</button><label class="search"><Search :size="13"/><input v-model="query" type="search" :aria-label="isFluorescence?'搜索荧光案例':'搜索样本'" placeholder="搜索 ID / 阶段"/></label></div>
+   <div class="library-tools"><button v-if="!starterMode" class="import-button" :disabled="busy" @click="upload?.click()"><Upload :size="15"/>{{profile.upload}}</button><label class="search"><Search :size="13"/><input v-model="query" type="search" :aria-label="isFluorescence?'搜索荧光案例':'搜索样本'" placeholder="搜索 ID / 阶段"/></label></div>
    <div v-if="recent.length" class="recent-samples">
     <h2>最近处理</h2>
     <div v-for="r in recent" :key="r.id" class="recent-row">
@@ -286,7 +287,8 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
     </div>
    </div><div class="library-caption"><span>BBBC048 · {{profile.label}}</span><span>测试集示例</span></div>
    <div class="samples scroll"><button v-for="s in filtered" :key="s.id" class="sample" :class="{selected:selectedExample(s)}" :aria-pressed="selectedExample(s)" :disabled="busy" @click="sample(s)"><img :src="sampleUrl(s)" alt="" loading="lazy"/><div><strong>Cell {{s.id}}</strong><span>参考标签 · {{s.reference_stage}}</span></div><ChevronRight :size="13"/></button><div v-if="!examples.length" class="empty-library"><ImageIcon :size="28"/><p>还没有真实样本</p><span>导入单细胞裁剪图，或准备 BBBC048 {{profile.label}}数据后刷新服务。</span></div><p v-if="examples.length&&!filtered.length" class="muted pad">没有匹配的样本</p></div>
-   <div class="library-foot"><Info :size="14"/><span>已裁剪的单细胞图。整图请用 <RouterLink to="/field">视野分析 →</RouterLink></span></div>
+   <div v-if="starterMode" class="library-foot"><Info :size="14"/><span><a href="https://bbbc.broadinstitute.org/BBBC048" target="_blank" rel="noopener">BBBC048 · Andrew Filby</a><br/>CC BY-NC-SA 3.0</span></div>
+   <div v-else class="library-foot"><Info :size="14"/><span>已裁剪的单细胞图。整图请用 <RouterLink to="/field">视野分析 →</RouterLink></span></div>
   </aside>
   <section ref="viewportArea" class="viewport-area studio-viewport" v-on="dropEvents">
     <div class="studio-toolbar">

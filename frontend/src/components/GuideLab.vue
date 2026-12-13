@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed,onDeactivated,onBeforeUnmount,ref} from 'vue';
+import {starterLink,starterMode} from '../session';
 import {biology,defaultLayers} from '../renderer/stages';
 import {stages,type Stage,type RenderOptions} from '../types';
 import CellIllustration from './CellIllustration.vue';
@@ -33,6 +34,7 @@ onDeactivated(stop);onBeforeUnmount(stop);
 <template>
 <main class="guide-lab scroll" :lang="english?'en':'zh-CN'">
   <header><h1>{{t('入门与教学','Learn CellCycleLab')}}</h1><button class="secondary" @click="english=!english">{{t('English','简体中文')}}</button></header>
+  <p v-if="!starterMode"><a :href="starterLink" target="_blank" rel="noopener">{{t('打开完整示例 ↗','Open the sample project ↗')}}</a> · {{t('从 Cell 32898 开始，切换明场与荧光，核对阶段后导出统计图。','Start with Cell 32898, compare both channels, review the prediction and export a plot.')}}</p>
   <nav>
     <RouterLink to="/field"><strong>01 · {{t('导入视野','Import a field')}}</strong>{{t('多细胞或 16 位 TIFF，先选成像方式，设定直径并检查选框。','Choose brightfield or fluorescence, set the expected diameter and check each box before cropping.')}}</RouterLink>
     <RouterLink to="/analysis?review=1"><strong>02 · {{t('复核样本','Review images')}}</strong>{{t('从审核队列核对原图和分割。Ctrl + Enter 保存并继续。','Check the original and mask. Use Ctrl + Enter to save a decision and move on.')}}</RouterLink>

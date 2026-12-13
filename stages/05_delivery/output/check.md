@@ -69,3 +69,10 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 - 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 `frontend/node_modules/.bin/playwright.cmd test --config frontend/playwright.config.ts --workers=2`，Chromium 24 项通过。覆盖真实示例、保留预览、拖动补框、跨页导流、策略采用和撤销、训练排除、四阶段拟合与恢复、图表配色、窄屏及测验。查看了 1366 × 768 与 390 × 844 的页面截图。
 - `python scripts/check_deployment.py` 独立部署检查通过，两张教学视野均能从编译产物读取并检测。`python scripts/windows_bundle.py` 已重新打包，压缩包完整性、示例原始字节与排除本地项目均已检查。未在新电脑安装或执行 Docker 构建。
 - 此轮验证功能和流程。没有重新训练基线或完成外部准确率验证。
+
+## 2026-12-13 · 完整教学项目验证
+
+- node scripts/build_starter.mjs 8012 生成 20 对真实图像和两个版本基线的预测。40 张图与 CellCycle.zip 原始 JPEG 字节一致，参考标签逐类匹配。
+- npm --prefix frontend run build 通过。python scripts/check_deployment.py 在无 data 目录的独立环境中通过。检查七阶段覆盖、配对关系、图像指纹、40 次重新推理的阶段与每类概率。
+- Chromium 在 5174 端口运行全部 26 项 Playwright 用例通过。新增无样本目录与 API 离线场景，检查练习审核、CSV、统计、重置、训练排除和原项目隔离。已查看首页及双通道桌面截图。
+- python scripts/windows_bundle.py 构建启动包，核对压缩包完整性及示例内容。未在新电脑或 Docker 内运行。

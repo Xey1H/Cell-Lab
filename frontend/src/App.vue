@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,onMounted,watch,nextTick} from 'vue';import {useRoute} from 'vue-router';
 import {Atom,Github,Scan,Box,FlaskConical,BrainCircuit,FolderOpen,Save,Download,HelpCircle,FilePlus2,ChevronDown,Pencil} from 'lucide-vue-next';
-import {session,saveStatus,storageError,initializeSession,refreshServices,health,projectFile,importProject,exportBundle,newProject,projectBusy} from './session';
+import {starterMode,starterLink,session,saveStatus,storageError,initializeSession,refreshServices,health,projectFile,importProject,exportBundle,newProject,projectBusy} from './session';
 import { confirmAction, notify } from './feedback';
 import ProjectLibrary from './components/ProjectLibrary.vue';
 const library=ref<InstanceType<typeof ProjectLibrary>>();
@@ -19,7 +19,18 @@ const serviceLabel=computed(()=>{
  if(fluorescenceRoute.value)return health.value.fluorescence_ready?'荧光模型已加载':'荧光模型未加载';
  return health.value.model_ready?'模型已加载 · 研究基线':'模型未训练';
 });
-onMounted(async()=>{await initializeSession();await refreshServices();boot.value=true;});
+const bootError=ref('');
+onMounted(async()=>{
+  try{await initializeSession();await refreshServices();boot.value=true}
+  catch(error){bootError.value=(error as Error).message}
+});
+function leaveStarter(){
+  window.close();
+  setTimeout(()=>location.replace(location.pathname+'#/field'),100);
+}
+async function resetStarter(){
+  if(await confirmAction('重置示例','清除本次练习的改动，恢复原始示例。','重置')){history.replaceState(null,'',starterLink);location.reload()}
+}
 watch(storageError, message => { if (message) notify(message, 'error'); });
 function closeMenu() { if (menu.value) menu.value.open = false; }
 async function rename() {
@@ -86,9 +97,12 @@ async function fresh() {
         <template v-else><span>{{session.name}}</span><button class="rename-button" type="button" aria-label="重命名项目" @click="rename"><Pencil :size="15"/></button></template>
         <small>{{session.samples.length}} 个样本 · {{saveStatus}}</small>
       </div>
+      <template v-if="!starterMode">
+      <a class="starter-menu" :href="starterLink" target="_blank" rel="noopener" @click="closeMenu"><Box :size="16"/>打开完整示例<small>BBBC048 ↗</small></a>
       <button @click="closeMenu();library?.open()"><FolderOpen :size="16"/>本机历史快照</button>
       <button aria-label="新建项目" :disabled="projectBusy" @click="fresh"><FilePlus2 :size="16"/>新建项目</button>
       <button aria-label="打开本地项目" :disabled="projectBusy" @click="closeMenu(); projectInput?.click()"><FolderOpen :size="16"/>打开本地项目</button>
+      </template>
       <button aria-label="保存项目文件" @click="closeMenu(); projectFile()"><Save :size="16"/>保存项目文件</button>
       <button aria-label="导出完整结果包" :disabled="!session.samples.length" @click="closeMenu(); exportBundle().catch(e=>notify(e.message, 'error'))"><Download :size="16"/>导出完整结果包<small>ZIP</small></button>
     </div>
@@ -97,6 +111,15 @@ async function fresh() {
 </div>
 <button class="service" @click="refreshServices" title="刷新服务状态"><i :class="{ready:serviceReady}"></i>{{serviceLabel}}</button><input ref="projectInput" type="file" accept=".json" hidden @change="load"/>
 </header>
-<AppFeedback /><ProjectLibrary ref="library"/>
-<RouterView v-if="boot" v-slot="{Component}"><KeepAlive><component :is="Component" :key="fluorescenceRoute?'fluorescence':route.name"/></KeepAlive></RouterView><div v-else class="boot-state">正在恢复本地项目与服务状态…</div>
+<AppFeedback /><ProjectLibrary v-if="!starterMode" ref="library"/>
+<div v-if="starterMode&&boot" class="starter-strip">
+  <strong>示例项目</strong>
+  <span>{{route.name==='studio'?'对照同一细胞的明场与荧光，检查两次预测是否一致。':route.name==='field'?'下方视野来自其他数据集，可单独练习框选。':route.name==='training'?'内置示例不参与训练。':'BBBC048 · 参考标签与人工判断分别记录。'}}</span>
+  <RouterLink :to="studioPath">单细胞</RouterLink>
+  <RouterLink to="/analysis?review=1">练习审核</RouterLink>
+  <RouterLink :to="{path:'/analysis',query:{summary:'1',channel:studioPath.includes('fluorescence')?'fluorescence':'brightfield'}}">查看统计</RouterLink>
+  <button :disabled="projectBusy" @click="resetStarter">重置示例</button>
+  <button :disabled="projectBusy" @click="leaveStarter">退出示例</button>
+</div>
+<RouterView v-if="boot" v-slot="{Component}"><KeepAlive><component :is="Component" :key="fluorescenceRoute?'fluorescence':route.name"/></KeepAlive></RouterView><div v-else class="boot-state">{{bootError||'正在恢复本地项目与服务状态…'}}</div>
 </div></template>

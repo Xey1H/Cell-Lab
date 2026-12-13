@@ -8,6 +8,10 @@
 - FastAPI、Uvicorn、scikit-learn、scikit-image、XGBoost 等依赖各自保留原始许可证，以安装包的 LICENSE 为准。
 - 设计思想参考 [Allen Cell Explorer](https://www.allencell.org/)、[Integrated Mitotic Stem Cell](https://imsc.allencell.org/)、[Vol-E](https://vol-e.allencell.org/)、[BioRender](https://www.biorender.com/)、[napari](https://napari.org/)，未复制其界面或资产。
 
+## BBBC048 完整示例项目
+
+BBBC048.cellcycle.json 内含 Andrew Filby 的 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 留出样本，采用 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。20 对 Ch3 / Ch4 原始 JPEG 以 Base64 存放，参考阶段来自样本清单。新增内容包括应用生成的分割、测量、预测和教学项目状态。示例项目沿用相同许可。Cell 32898 的两个通道留作复核练习，其余 19 对沿用参考标签，未预填人工判断。
+
 ## 视野分析示例
 
 这两张原始视野来自 scikit-image 数据库，用于体验候选检测、手工修框和批量裁剪。两张图都没有本项目所需的逐细胞阶段真值，不能据此评估模型性能。应用默认将示例裁剪排除在统计之外，始终排除在本地训练与训练集导出之外。

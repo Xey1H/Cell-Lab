@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import GroupPlot from './GroupPlot.vue';
 import { Download } from 'lucide-vue-next';
 import { stages, type Modality } from '../types';
@@ -8,7 +8,10 @@ import { imaging } from '../imaging';
 import { exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
 import { textFile } from '../services';
 
-const includeExamples = ref(false);
+const starterOnly=computed(()=>session.settings.starter==='BBBC048'&&session.samples.every(s=>!!s.exampleId));
+const includeExamples = ref(starterOnly.value);
+watch(()=>session.samples,()=>{includeExamples.value=starterOnly.value});
+watch(starterOnly,enabled=>{includeExamples.value=enabled});
 const exampleCount=computed(()=>session.samples.filter(x=>!!x.exampleId).length);
 const pool=computed(()=>session.samples.filter(x=>includeExamples.value || !x.exampleId));
 const props=defineProps<{initialChannel?:string}>();
@@ -37,6 +40,7 @@ const groups=computed(()=>groupRows(rows.value));
 const stats = computed(()=>['待审核','无法判断','已排除','处理失败','等待处理'].map(name=>({name,n:rows.value.filter(x=>outcome(x)===name).length})));
 const pending=computed(()=>rows.value.filter(s=>outcome(s)==='待审核'));
 const preliminary=computed(()=>groupRows(pending.value).map(g=>({...g,final:g.model})));
+const referenceCount=computed(()=>rows.value.filter(s=>outcome(s)==='示例参考').length);
 const adopted=computed(()=>rows.value.filter(s=>s.policyAdopted&&finalStage(s)).length);
 function report(){
   if(!table.value) return;
@@ -67,12 +71,13 @@ function report(){
     <section>
       <h2>{{session.name}} · {{imaging[channel].label}}实验报告</h2>
       <small>CellCycleLab · 项目更新于 {{new Date(session.updated).toLocaleString("zh-CN",{hour12:false})}} · 按单通道图像计数，{{includeExamples?'含内置示例':'不含内置示例'}}</small>
-      <div class="totals"><div>总样本 <b>{{rows.length}}</b></div><div>已采用 <b>{{groups[0].final.total}}</b>（其中策略采用 {{adopted}}）</div><div v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></div></div>
+      <small v-if="includeExamples&&exampleCount">教学示例 · BBBC048 / Andrew Filby · CC BY-NC-SA 3.0。选样覆盖七阶段，比例不代表原始群体。</small>
+      <div class="totals"><div>总样本 <b>{{rows.length}}</b></div><div>已采用 <b>{{groups[0].final.total}}</b><small v-if="referenceCount">示例参考 {{referenceCount}}</small><small v-if="adopted">策略采用 {{adopted}}</small></div><div v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></div></div>
     </section>
     <GroupPlot v-if="groups[0].final.total" :groups="groups" :labels="labels" :rows="rows" :fluorescence="channel==='fluorescence'"/>
     <section v-for="kind in (['final','model'] as const)" :key="kind">
       <h2>{{kind==='final'?'已采用阶段':'模型原始预测'}}</h2>
-      <small>{{kind==='final'?'包含人工审核与策略采用，后者未经人工确认。':'计入所有成功预测，包括待审核、无法判断和已排除的样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':''}}</small>
+      <small>{{kind==='final'?referenceCount?'示例参考取自 BBBC048 标签，未标成人工审核。':'包含人工审核与策略采用，后者未经人工确认。':'计入所有成功预测，包括待审核、无法判断和已排除的样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':''}}</small>
       <table><thead><tr><th>实验组</th><th>纳入 / 总数</th><th v-for="label in labels" :key="label">{{label}}</th></tr></thead>
         <tbody><tr v-for="(g,i) in groups" :key="i"><th>{{g.name}}</th><td>{{g[kind].total}} / {{g.n}}</td>
           <td v-for="(n,j) in g[kind].counts" :key="j">{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>

@@ -1,17 +1,20 @@
 import {shallowRef,markRaw,reactive,ref,computed,watch} from 'vue';
+import starterAsset from './assets/BBBC048.cellcycle.json?url';
 import {api,textFile} from './services';
 import {stages,type Stage,type Result,type RenderOptions,type Modality,type SampleExample} from './types';
 import {zipSync,strToU8} from 'fflate';
 import { confirmAction, notify } from './feedback';
 import { fluorescenceResult, imaging } from './imaging';
 
+export const starterMode = new URLSearchParams(location.search).get('starter')==='1';
+export const starterLink = '?starter=1#/studio';
 export const incomingField=shallowRef<{file:File;mode:Modality}>();
 export interface FieldCrop {
   demo?:boolean;
   source:string;sha256:string;plane:number;channel:string;dtype:string;gray_range:number[];
   x:number;y:number;size:number;edge:boolean;pixel:number|null;index:number
 }
-export interface CellRecord {policyAdopted?:boolean;field?:FieldCrop;group?:string;pairId?:string;checked?:boolean;disposition?:'unknown'|'excluded';id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;exampleId?:string;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string;manualStage?:Stage|'';reviewed?:boolean;disposition?:'unknown'|'excluded';notes?:string}[]}
+export interface CellRecord {referenceAdopted?:boolean;policyAdopted?:boolean;field?:FieldCrop;group?:string;pairId?:string;checked?:boolean;disposition?:'unknown'|'excluded';id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;exampleId?:string;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string;manualStage?:Stage|'';reviewed?:boolean;disposition?:'unknown'|'excluded';notes?:string}[]}
 export const session=reactive({version:2,name:'未命名项目',samples:[] as CellRecord[],activeId:'',fluorescenceActiveId:'',batchIds:[] as string[],settings:{} as Record<string,unknown>,updated:''});
 export const recordModality = (sample: CellRecord): Modality => sample.modality === 'fluorescence' ? 'fluorescence' : 'brightfield';
 function activeKey(modality: Modality) { return modality === 'fluorescence' ? 'fluorescenceActiveId' : 'activeId'; }
@@ -32,10 +35,32 @@ function database(){return new Promise<IDBDatabase>((resolve,reject)=>{const req
 async function storage(write=false){const db=await database();return new Promise<any>((resolve,reject)=>{const tx=db.transaction('projects',write?'readwrite':'readonly');let result:any;const req=write?tx.objectStore('projects').put(JSON.parse(JSON.stringify(session)),'current'):tx.objectStore('projects').get('current');req.onsuccess=()=>result=req.result;tx.oncomplete=()=>{db.close();resolve(result);};tx.onerror=()=>{db.close();reject(tx.error);};});}
 export function validProject(data:any){return data?.version===2&&Array.isArray(data.samples)&&Array.isArray(data.batchIds)&&typeof data.settings==='object'&&data.samples.every((s:any)=>typeof s.id==='string'&&(!s.group||typeof s.group==='string')&&(!s.pairId||typeof s.pairId==='string')&&(!s.disposition||['unknown','excluded'].includes(s.disposition))&&typeof s.name==='string'&&typeof s.image==='string'&&/^data:image\//.test(s.image)&&(!s.reference||stages.includes(s.reference))&&(!s.manualStage||stages.includes(s.manualStage))&&(!s.result||(s.result.image_size?.width>0&&Array.isArray(s.result.contour)&&s.result.features&&s.result.render_params&&(!s.result.prediction||stages.includes(s.result.prediction.stage)))));}
 export function assignProject(data:any){session.version=2;session.name=String(data.name||'未命名项目').slice(0,120);session.samples=data.samples;for(const row of data.samples) if(row.result)markRaw(row.result);for(const s of session.samples){s.checked ??= s.reviewed;if(!s.manualStage && !s.disposition) s.reviewed=false;}for(const sample of session.samples)if(!sample.result&&!sample.error)sample.error='上次处理已中断，可重试';session.activeId=typeof data.activeId==='string'?data.activeId:'';session.fluorescenceActiveId=typeof data.fluorescenceActiveId==='string'?data.fluorescenceActiveId:'';session.batchIds=data.batchIds.filter((id:unknown)=>typeof id==='string');session.settings=data.settings||{};session.updated=String(data.updated||'');batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;}
-export async function initializeSession(){try{const saved=await storage();if(saved&&validProject(saved))assignProject(saved);saveStatus.value=saved?'已恢复本地项目':'自动保存在此浏览器';}catch{saveStatus.value='自动保存不可用';storageError.value='浏览器未允许本地存储，请导出项目文件保存工作。';}ready=true;}
-export async function saveProject(){try{await storage(true);saveStatus.value='已保存到此浏览器';storageError.value='';}catch{saveStatus.value='保存失败';storageError.value='本地空间不足或存储被禁用，请导出项目文件。';}}
+// The teaching tab never reads or writes the user's current project.
+async function loadStarter(){
+  const response=await fetch(starterAsset);
+  if(!response.ok)throw Error('无法读取内置项目，请检查安装文件。');
+  const data=await response.json();
+  if(!validProject(data)||data.settings.starter!=='BBBC048')throw Error('示例项目格式不正确。');
+  return data;
+}
+function loadGallery(rows:CellRecord[],channel:Modality){
+  examples[channel]=rows.filter(s=>recordModality(s)===channel&&s.exampleId&&s.reference)
+    .map(s=>({id:s.exampleId!,file:s.name,reference_stage:s.reference!,src:s.image}));
+}
+export async function initializeSession(){
+  if(starterMode){
+    saveStatus.value='示例副本 · 刷新重置';
+    const data=await loadStarter();
+    assignProject(data);
+    loadGallery(data.samples,'brightfield');
+    loadGallery(data.samples,'fluorescence');
+    return;
+  }
+  try{const saved=await storage();if(saved&&validProject(saved))assignProject(saved);saveStatus.value=saved?'已恢复本地项目':'自动保存在此浏览器';}catch{saveStatus.value='自动保存不可用';storageError.value='浏览器未允许本地存储，请导出项目文件保存工作。';}ready=true;}
+export async function saveProject(){if(starterMode)return;try{await storage(true);saveStatus.value='已保存到此浏览器';storageError.value='';}catch{saveStatus.value='保存失败';storageError.value='本地空间不足或存储被禁用，请导出项目文件。';}}
 // Do not walk all contours on each upload. Save on completion, with periodic checkpoints.
 watch(()=>batchBusy.value ? null : [session.name,session.samples,session.activeId,session.fluorescenceActiveId,session.batchIds,session.settings],()=>{
+  if(starterMode){if(!batchBusy.value)session.updated=new Date().toISOString();return;}
   if(!ready)return;
   if(batchBusy.value){clearTimeout(saveTimer);saveStatus.value='批量处理中…';return;}
   session.updated=new Date().toISOString();saveStatus.value='正在保存…';clearTimeout(saveTimer);saveTimer=setTimeout(saveProject,600);},{deep:true});
@@ -44,10 +69,16 @@ export async function importProject(file:File){if(file.size>250*1024*1024)throw 
 export async function refreshServices(){
   const [status, brightfield, fluorescent] = await Promise.allSettled([api('health'), api('samples'), api('fluorescence/info')]);
   health.value = status.status === 'fulfilled' ? status.value : null;
-  if (brightfield.status === 'fulfilled') examples.brightfield = brightfield.value;
+  if (!starterMode && brightfield.status === 'fulfilled') examples.brightfield = brightfield.value;
   if (fluorescent.status === 'fulfilled') {
-    examples.fluorescence = fluorescent.value.examples;
+    if(!starterMode)examples.fluorescence = fluorescent.value.examples;
     fluorescenceReport.value = fluorescent.value.report;
+  }
+  if(!examples.brightfield.length||!examples.fluorescence.length){
+    try{
+      const data=await loadStarter();
+      for(const mode of ['brightfield','fluorescence'] as const)if(!examples[mode].length)loadGallery(data.samples,mode);
+    }catch{notify('未能加载内置样本，仍可分析自己的图像。','warning')}
   }
   if (health.value?.model_ready) try { metrics.value = await api('model-metrics'); } catch { metrics.value = null; }
 }
@@ -113,6 +144,7 @@ export async function analyzeRecord(item: CellRecord, settings?: {threshold?: nu
 export function restoreMeasurement(item:CellRecord,index:number){const previous=item.history?.[index];if(!previous)return;const result=JSON.parse(JSON.stringify(previous.result));if(item.result)item.history!.push({result:JSON.parse(JSON.stringify(item.result)),recorded:new Date().toISOString()});item.result=result;resetReview(item);item.error=null;}
 
 function resetReview(item: CellRecord) {
+  delete item.referenceAdopted;
   delete item.policyAdopted;
   item.reviewed = false;
   item.checked = false;
@@ -120,6 +152,7 @@ function resetReview(item: CellRecord) {
   delete item.disposition;
 }
 export function finalStage(item: CellRecord) {
+  if(item.referenceAdopted && item.exampleId && item.reference && item.result && !item.reviewed && !item.error && !item.disposition)return item.reference;
   if(item.policyAdopted && !item.reviewed && !item.error && !item.disposition && policyAllows(item)) return item.result?.prediction?.stage || '';
   return item.reviewed && !!item.result && !item.error && !item.disposition && item.manualStage || '';
 }
@@ -129,6 +162,7 @@ export function outcome(item: CellRecord) {
   if (item.reviewed && item.disposition) return item.disposition === 'excluded' ? '已排除' : '无法判断';
   const stage = finalStage(item);
   if (!stage) return '待审核';
+  if (item.referenceAdopted && !item.reviewed) return '示例参考';
   if (item.policyAdopted && !item.reviewed) return '策略采用';
   return item.result.prediction ? (stage === item.result.prediction.stage ? '已确认' : '已改判') : '人工标注';
 }

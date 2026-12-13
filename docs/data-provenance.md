@@ -16,4 +16,4 @@ status: verified
 真实类别数量来自 manifest：G1 14,333；S 8,616；G2 8,601；Prophase 606；Metaphase 68；Anaphase 15；Telophase 27。
 没有可靠批次字段，采用细胞 ID 分层 70/15/15 划分；仅在训练池内下采样主要间期类别，验证和测试保留原始分布。分割失败单独记录，评价仅适用于成功测量的图像，不能解释为全部输入图像上的成功率。
 
-数据、标签和样本图像版权属于 Andrew Filby，遵循 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。数据许可不被项目代码 MIT 许可覆盖。包含真实缩略图的界面截图须保留上述数据归属与许可。完整数据、模型二进制与本地样本均未纳入 Git 追踪。
+数据、标签和样本图像版权属于 Andrew Filby，遵循 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。数据许可不被项目代码 MIT 许可覆盖。包含真实缩略图的界面截图须保留上述数据归属与许可。仓库包含预训练权重归档和一个教学项目，项目内嵌 20 对 Ch3、Ch4 原始 JPEG。40 张图像均已逐字节对照官方 CellCycle.zip，参考阶段与原归档目录一致。完整数据集与个人项目不随仓库分发。详见[示例许可](third-party.md)。

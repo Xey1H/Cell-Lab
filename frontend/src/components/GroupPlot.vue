@@ -87,7 +87,8 @@ async function compare(){
   <small v-else-if="histogram">分割区域内 8 位灰度总和。视野裁剪经过缩放和灰度映射，跨图比较须核对采集与处理条件。未校准 DNA 含量，不标注 2C / 4C。</small>
   <small v-else title="采用 Wilson 方法计算 95% 置信区间">区间假设图像相互独立，未考虑同一视野内的相关性。</small>
   <template v-if="!preview&&!histogram&&eligible.length>1">
-    <p v-if="rows.some(r=>r.policyAdopted)">含策略采用样本，逐张人工核对后可做组间检验。</p>
+    <p v-if="rows.some(r=>r.exampleId)">含教学示例，不执行组间检验。</p>
+    <p v-else-if="rows.some(r=>r.policyAdopted)">含策略采用样本，逐张人工核对后可做组间检验。</p>
     <p v-else-if="duplicated||rows.some(r=>!r.group&&finalStage(r))">存在重复来源、同一视野的多个细胞或未分组记录，暂不执行独立性检验。</p>
     <div v-else class="batch-toolbar" data-controls>
       <label class="checkbox-label"><input type="checkbox" v-model="independent" @change="result=''"/>已确认各组观测相互独立</label>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref,computed,watch} from 'vue';import {Upload,Download,ArrowUpRight,FlaskConical,Trash2} from 'lucide-vue-next';import Chart from './Chart.vue';import {stages,type Stage} from '../types';
-import {useRouter,useRoute} from 'vue-router';import {session,canAdopt,batchBusy as busy,batchProgress as progress,batchNotice as notice,runBatch,cancelBatch,retryBatch,clearBatch,exportCsv,projectBusy,removeSample,recordModality,selectSample} from '../session';
+import {useRouter,useRoute} from 'vue-router';import {starterMode,session,canAdopt,batchBusy as busy,batchProgress as progress,batchNotice as notice,runBatch,cancelBatch,retryBatch,clearBatch,exportCsv,projectBusy,removeSample,recordModality,selectSample} from '../session';
 import ExperimentSummary from './ExperimentSummary.vue';
 import { finalStage, outcome, pairStatus, type ImportMode } from '../session';
 import { imaging } from '../imaging';
@@ -58,6 +58,7 @@ function undoAdopt(){
   lastAdopted.value=[];
 }
 async function importFiles(files: File[]) {
+  if(starterMode){notify('请在自己的项目中导入图片。','warning');return}
   if (!files.length || projectBusy.value) return;
   showBatch();
   scope.value='all';
@@ -112,14 +113,14 @@ function open(item: typeof items.value[number]) {
  <div class="analysis-header"><div><h1>批量与统计</h1><p>{{session.name}} · {{session.samples.length}} 张图像</p></div><div class="segmented"><button :class="{active:tab==='batch'&&filter!=='review'}" :aria-pressed="tab==='batch'&&filter!=='review'" @click="showBatch">批量列表</button><button :class="{active:tab==='batch'&&filter==='review'}" :aria-pressed="tab==='batch'&&filter==='review'" @click="showReview">审核队列</button><button :class="{active:tab==='summary'}" @click="router.replace('/analysis?summary=1')">实验统计</button></div></div>
  <ExperimentSummary v-if="tab==='summary'" :initial-channel="String(route.query.channel||scope)"/>
  <template v-else-if="tab==='batch'">
- <section v-if="filter!=='review'" class="lab-import"><RouterLink to="/field">整图自动裁剪 →</RouterLink>
+ <section v-if="!starterMode&&filter!=='review'" class="lab-import"><RouterLink to="/field">整图自动裁剪 →</RouterLink>
    <div class="segmented"><button v-for="(label,key) in {brightfield:'明场',fluorescence:'荧光',paired:'双通道配对'}" :key="key" :aria-pressed="mode===key" :class="{active:mode===key}" :disabled="busy" @click="mode=key">{{label}}</button></div>
    <input v-model="group" maxlength="40" placeholder="实验组名称（可选）" aria-label="导入实验组" :disabled="busy"/>
 <button class="primary" :disabled="busy" @click="input?.click()"><Upload :size="15"/>导入图像 · 最多 5000 张</button><input ref="input" type="file" accept="image/png,image/jpeg,image/tiff" multiple hidden @change="upload"/><small>{{hints[mode]}}</small></section>
  <div class="batch-toolbar"><select aria-label="结果通道" v-model="scope"><option value="all">全部通道</option><option value="brightfield">仅明场</option><option value="fluorescence">仅荧光</option></select><select v-model="filter" aria-label="筛选批量结果"><option value="all">全部样本</option><option v-for="s in stages" :key="s">{{s}}</option><option value="disagreement">双通道预测分歧</option><option value="review">待人工审核</option><option value="uncertain">不确定预测</option><option value="failed">处理失败</option></select><button v-if="busy" class="secondary" @click="cancelBatch">取消剩余任务</button><button v-else-if="items.some(i=>i.error)" class="secondary" @click="retryBatch">重试失败样本</button><button v-if="items.length&&!busy&&filter!=='review'" class="quiet" @click="clearBatch">清空批次视图</button><span v-if="filter==='review'">{{items.length}} 张待审核 · 含单图和批量样本</span><span v-else-if="items.length">{{progress}} / {{session.batchIds.length}} 已处理或返回状态</span><button class="secondary" :disabled="!filtered.length||busy" @click="csv"><Download :size="14"/>导出 CSV</button></div><button v-if="compareIds.length===2" class="secondary" @click="compareOpen=!compareOpen">{{compareOpen?'关闭样本比较':'比较所选两个样本'}}</button><progress v-if="busy" :value="progress" :max="items.length"/>
  <div v-if="!busy&&(pending||lastAdopted.length)" class="flow-notice">
-    <span v-if="pending">{{pending}} 张待审核 · 仅采用通过策略的间期样本，视野裁剪和冲突样本需逐张复核。</span>
-    <button v-if="pending" class="secondary" :disabled="!eligible.length||projectBusy" @click="adopt">采用通过策略的预测（{{eligible.length}}）</button>
+    <span v-if="pending">{{pending}} 张待审核 · {{starterMode?"点开样本，比较两个通道后记录判断。":"仅采用通过策略的间期样本，视野裁剪和冲突样本需逐张复核。"}}</span>
+    <button v-if="pending&&!starterMode" class="secondary" :disabled="!eligible.length||projectBusy" @click="adopt">采用通过策略的预测（{{eligible.length}}）</button>
     <button v-if="lastAdopted.length" @click="undoAdopt">撤销上次批量采用</button>
     <button v-if="pending&&filter!=='review'" @click="showReview">去审核队列 →</button>
     <button @click="router.replace('/analysis?summary=1')">查看统计 →</button>
