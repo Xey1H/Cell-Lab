@@ -8,6 +8,8 @@ CellCycleLab analyzes brightfield and fluorescence microscopy images on your com
 
 The image on the left shows Cell 41039. The center panel illustrates anaphase. The 2D and 3D views show typical structures for each stage and cannot reconstruct the interior of an individual cell. See also [G1](docs/screenshots/quickstart/g1.png) and the [metaphase preview](docs/screenshots/quickstart/metaphase.png).
 
+The workspace covers G1, S, G2 and the four stages of mitosis (prophase, metaphase, anaphase and telophase). Drag to rotate the 3D model and enable **结构标注** (Labels) to locate the chromosomes and spindle. Use `←` / `→` to preview another stage without changing the prediction. Export the 3D view as a PNG or the 2D illustration as an editable SVG.
+
 ## Quick start
 
 Both pretrained models and a sample project are included. No training dataset is required. [Download and extract the ZIP](https://github.com/Xey1H/Cell-Lab/archive/refs/heads/main.zip) or clone the repository with Git.
@@ -69,6 +71,8 @@ sh scripts/start.sh
 
 The native setup has been tested on Windows. The macOS, Linux and Docker instructions remain unverified. Keep the terminal open while using the app. Press `Ctrl+C` to stop it.
 
+**To restart a native installation**, run only the last line for your system from the project folder. If the page opens without predictions, check [API status](http://127.0.0.1:8011/api/health) on the default port. Both `model_ready` and `fluorescence_ready` should be `true`. See [local setup (Chinese)](docs/quickstart.md#本地运行与打包) for alternative ports.
+
 ## Compare two predictions for the same cell
 
 The workspace is in Chinese. Select **入门 → English** for the English tour. On the home screen, select **打开完整示例** (Open sample project). A new tab opens with 40 paired images of 20 cells across seven stages.
@@ -77,15 +81,58 @@ The workspace is in Chinese. Select **入门 → English** for the English tour.
 2. Select **练习审核** (Practice review). Check each image and record your decisions. The other 19 pairs already count toward the distribution using the dataset’s reference labels.
 3. Open **查看统计** (Statistics) to compare channels and export a CSV, an SVG chart or an HTML report. Refreshing resets the sample. Save your work first with **项目 → 保存项目文件** (Project → Save project file).
 
+In the fluorescence image of Cell 32898, A and B mark the centers of two bright regions about 18.8 px apart. The profile samples pixel values along the line through these points. Hover over the curve to locate a pixel in the image. Brightness and pseudocolor controls affect only the display. Exported intensities and predictions stay the same.
+
 | Detect and crop cells in a field of view | Check fluorescence contours and intensity |
 | --- | --- |
 | ![Candidate cells in a fluorescence field of view](docs/screenshots/quickstart/field.png) | ![Two fluorescent regions and the intensity profile for Cell 32898](docs/screenshots/quickstart/fluorescence.png) |
 
-**Using your own images?** Open **视野分析** (Field analysis) for full fields, including 16-bit TIFFs. Drag individual crops into **单细胞工作台** (Single-cell workspace). Under **模型与微调** (Models and fine-tuning), export confirmed labels or use them to fit a four- or seven-stage classifier on top of the model’s predictions for this project.
+## Import your own images
+
+| Input | Where to start | What to check |
+| --- | --- | --- |
+| A field of view with multiple cells | 视野分析 (Field analysis) | PNG, JPEG or TIFF up to 64 MB and 16 megapixels per plane. Supports 16-bit and multipage TIFFs. |
+| One cropped cell | 单细胞工作台 (Single-cell workspace) | Up to 10 MB. The brightfield model was trained on centered 66 × 66 px crops. Fluorescence crops require 66 × 66 px, 8-bit grayscale. |
+| A batch of crops | 批量与统计 → 批量列表 (Batch list) | Choose the channel and enter the experimental group. Import up to 5,000 images or 2,500 brightfield and fluorescence pairs per batch. |
+
+### Crop cells from a field of view
+
+Choose the imaging mode and drop a file into the workspace. Select a page for a multipage TIFF or a channel for a color image. Try **荧光示例** (Fluorescence example) if you have no images handy.
+
+1. Adjust **预计直径** (Estimated diameter) until the gold circle matches a typical cell. If the detector misses cells, move the sensitivity slider to the right and select **更新选框** (Update boxes).
+2. Inspect touching cells and cells near the edges. Use **补框** (Add box) to draw a missing box. Merge boxes if they cover two parts of the same cell. Tune the detector first, as rerunning it replaces manual edits.
+3. Select **批量分析** (Batch analysis). The app resizes selected crops to 66 × 66 px. To locate a crop later, return to the field and select **查看结果** (View results) or export the coordinates as CSV.
+
+### Compare channels for the same cell
+
+Select **双通道配对** (Pair channels) in the batch list. Give each pair a shared ID, such as `01_Ch3.ome.jpg` for brightfield and `01_Ch4.ome.jpg` for fluorescence. The models predict independently. Filter by **双通道预测分歧** (Channel disagreement) to inspect conflicting results first. Side-by-side and overlay views use pixel coordinates. Check for any channel offset yourself.
+
+## Review and analyze results
+
+Open a cell in **批量与统计 → 审核队列** (Review queue) and inspect **原图与轮廓** (Image and outline). If the mask includes a neighboring cell, adjust the threshold or draw an outline and rerun the analysis. Check **已检查原图与分割** to confirm you inspected the image and mask. Accept or change the stage, then press `Ctrl + Enter` to save and advance within the same channel. Choose **无法判断** (Uncertain) if the evidence is inconclusive.
+
+**Why does the report still show zero cells?** The batch list shows predictions. Statistics count only accepted stages by default. You can preview pending predictions separately. Eligible interphase predictions can be accepted in bulk and undone. Field crops, mitotic predictions and conflicting results require individual review.
+
+In **实验统计** (Statistics), select a channel and experimental group to see stage proportions with 95% confidence intervals. The four-stage view combines all mitotic stages into M. The fluorescence histogram uses the sum of 8-bit pixel values inside each mask. These values alone cannot establish 2C or 4C DNA content.
+
+**Comparing treatment and control groups?** Assign groups before importing. The chi-square test requires manually confirmed stages, complete group assignments, independent observations and expected counts of at least five in every table cell. Multiple cells from one field do not count as independent replicates. Bulk-accepted results contribute to the proportions but disable the test.
+
+### Save projects and reuse labels
+
+Regular projects autosave in the current browser. Save a version under **项目 → 本机历史快照** (Local snapshots) or export a project file before moving to another computer. Snapshots keep the crops and coordinates. Back up the original field images separately.
+
+Under **模型与微调** (Models and fine-tuning), export a ZIP for each channel with images, `labels.csv` and `measurements.csv`. With at least three distinct, manually confirmed images per class, you can fit a four- or seven-stage classifier using the current model’s predictions. Training excludes built-in examples and bulk-accepted labels. The fitted classifier stays in your project and leaves the default model unchanged.
 
 ## Interpreting predictions
 
-Both models have only been evaluated internally on Jurkat cells from BBBC048. Macro-F1 was **0.511** for brightfield and **0.757** for fluorescence. Different samples passed preprocessing in each channel. The brightfield test set contained just nine metaphase images, with an F1 of zero for that stage. Manually check mitotic predictions and results from other imaging conditions. The sample project was curated by stage and cannot estimate population frequencies.
+Both models have only been evaluated internally on Jurkat cells from BBBC048. The counts below include only images that passed preprocessing, so the test sets differ slightly. Macro-F1 gives each of the seven stages equal weight, including rare stages.
+
+| Channel | Training images | Test images | Accuracy | Macro-F1 |
+| --- | ---: | ---: | ---: | ---: |
+| [Brightfield Ch3](artifacts/eval_report.json) | 9,851 | 4,707 | 75.08% | 0.511 |
+| [Fluorescence Ch4](artifacts/fluorescence/eval_report.json) | 22,310 | 4,772 | 80.93% | 0.757 |
+
+The brightfield test set had just nine metaphase images, with an F1 of zero for that stage. The fluorescence test set had only two anaphase and four telophase images. Check the original images for these stages and whenever you switch cell lines or microscopes, even if the predicted probability is high. The sample project was curated by stage and cannot estimate population frequencies.
 
 [Training and evaluation (Chinese)](docs/models.md) · [Data sources](docs/data-provenance.md) · [Third-party licenses](docs/third-party.md)
 

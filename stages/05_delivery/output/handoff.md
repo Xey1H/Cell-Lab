@@ -81,3 +81,7 @@ Windows 包位于 data/CellCycleLab-0.4-Windows.zip。验证命令及范围见[�
 中文 README.md 与英文 README.en.md 互链，均从 Windows、macOS、Linux 或 Docker Compose 启动，使用 Cell 32898 对照两种预测。首页展示 Cell 41039 后期示意、荧光视野和信号剖面，另附 G1 及中期预览。About 使用一条中英文简介。未改动程序或模型。
 
 批量审核和启动包说明见[使用指南](../../../docs/quickstart.md)，数据准备、训练命令和逐阶段评价见[模型文档](../../../docs/models.md)。五张截图位于 docs/screenshots/quickstart。下一步可在 macOS、Linux 和 Docker 环境分别按首页命令执行全新安装，完成后更新验证范围。
+
+## 2026-12-13 · 扩充双语 README
+
+首页新增输入规格表、视野修框、双通道配对、复核快捷键、统计纳入和检验条件、快照与本地适配说明。中英文版都链接两份原始评价报告。仅更新文档，未变更程序、模型、截图和仓库简介。更换模型时请同步更新两版指标和示例预测。

@@ -82,3 +82,7 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 - Chromium 在本机 5174 端口加载完整示例和荧光视野，逐一查看 5 张 1536 × 880 实际截图。核对后期标注、分割与信号剖面、视野选框、G1 和中期预览。检查两种语言的命令、链接目标和 5 个 PNG 文件一致且可读取。
 - PowerShell 解析 scripts/start.ps1，Git Bash 执行 bash -n scripts/start.sh 并检查 README 的 shell 代码块。python -m pip check 通过。python scripts/check_deployment.py 在隔离目录成功加载两套权重并核对 40 次预测。
 - python -I _tools/links.py --skip test-results 检查相对链接通过。GitHub 返回更新后的双语仓库简介。macOS、Linux 和 Docker 未实机验证。
+
+## 2026-12-13 · 扩充双语 README
+
+两版 README 对照 d9200dc，确认四个命令块未改变、三系统步骤齐全，5 张 PNG 可读。逐项从明场和荧光 eval_report.json 核对训练数、测试数、准确率与 Macro-F1。用 python -I _tools/links.py --skip test-results 检查相对链接，git diff --cached --check 检查格式。
