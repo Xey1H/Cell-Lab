@@ -37,7 +37,8 @@ test('fresh installation has a complete paired example without a sample director
   expect(contents).toContain('已改判');
   expect(contents).toContain('示例参考');
   await demo.getByRole('link',{name:'模型与微调'}).click();
-  await expect(demo.getByRole('button',{name:/导出标注 ZIP/})).toBeDisabled();
+  await expect(demo.locator('.training-page')).toContainText('示例仅供查看');
+  await expect(demo.getByRole('button',{name:/导出标注 ZIP|训练本地适配层/})).toHaveCount(0);
   await demo.getByRole('button',{name:'重置示例'}).click();
   await demo.getByRole('dialog').getByRole('button',{name:'重置'}).click();
   await expect(demo.locator('.prediction-title .stage-en')).toHaveText('G2');

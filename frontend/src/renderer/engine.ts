@@ -17,9 +17,9 @@ const directions: Record<CameraPreset, T.Vector3> = {
   top: new T.Vector3(0, 1, .01).normalize(),
 };
 const axes = [
-  { axis: 'x', color: '#ef9393', preset: 'side', label: '侧面视角' },
-  { axis: 'y', color: '#79dfcf', preset: 'top', label: '顶部视角' },
-  { axis: 'z', color: '#a2aef1', preset: 'front', label: '正面视角' },
+  { axis: 'x', color: '#fbab46', preset: 'side', label: '侧面视角' },
+  { axis: 'y', color: '#38bdf8', preset: 'top', label: '顶部视角' },
+  { axis: 'z', color: '#989eff', preset: 'front', label: '正面视角' },
 ] as const;
 const ns = 'http://www.w3.org/2000/svg';
 const labelIds = ['membrane', 'nucleus', 'dna', 'spindle', 'centrosome', 'mitochondria'];
@@ -38,7 +38,7 @@ export class CellEngine {
   private root: ReturnType<typeof buildCell> | null = null;
   private textures = createCellTextures();
   private optics: { composer: EffectComposer; bloom: UnrealBloomPass; output: OutputPass } | null = null;
-  private darkField = new T.Color('#090d16');
+  private darkField = new T.Color('#020305');
   private observer: ResizeObserver;
   private frame = 0;
   private options: RenderOptions | null = null;
@@ -72,7 +72,7 @@ export class CellEngine {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = .94;
     this.renderer.outputColorSpace = T.SRGBColorSpace;
-    this.renderer.setClearColor(0x06090f, 0);
+    this.renderer.setClearColor(0x020305, 0);
     host.appendChild(this.renderer.domElement);
     this.createOverlay();
     this.pmrem = new T.PMREMGenerator(this.renderer);

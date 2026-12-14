@@ -5,7 +5,7 @@ import { Download } from 'lucide-vue-next';
 import { stages, type Modality } from '../types';
 import { imaging } from '../imaging';
 
-import { exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
+import { starterMode, exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
 import { textFile } from '../services';
 
 const starterOnly=computed(()=>session.settings.starter==='BBBC048'&&session.samples.every(s=>!!s.exampleId));
@@ -33,7 +33,7 @@ function groupRows(source:CellRecord[]){
     if(!entries.has(key)) entries.set(key,[]);
     entries.get(key)!.push(s);
   }
-  return [{name:'全部样本', items:source}, ...Array.from(entries,([key,items])=>({name:key||'未分组',items}))]
+  return [{name:'全部样本', items:source}, ...(entries.size===1&&entries.has('')?[]:Array.from(entries,([key,items])=>({name:key||'未分组',items})))]
     .map(({name,items})=>({name,n:items.length,model:distribution(items,false),final:distribution(items,true)}));
 }
 const groups=computed(()=>groupRows(rows.value));
@@ -46,6 +46,13 @@ function report(){
   if(!table.value) return;
   const content = table.value.cloneNode(true) as HTMLElement;
   content.querySelectorAll('button,[data-controls]').forEach(b=>b.remove());
+  // The offline report includes records even when the on-screen tables are collapsed.
+  content.querySelectorAll('details').forEach(group => {
+    const heading = document.createElement('h2');
+    heading.textContent = group.querySelector('summary')?.textContent ?? '';
+    group.querySelector('summary')?.remove();
+    group.replaceWith(heading, ...Array.from(group.childNodes));
+  });
   const doc = document.implementation.createHTMLDocument('CellCycleLab · 实验报告');
   doc.body.append(content);
   // Only Vue-escaped text and static table markup, no embedded project files or scripts.
@@ -56,47 +63,50 @@ function report(){
 <template>
   <div class="batch-toolbar">
     <div class="segmented"><button v-for="(p,key) in imaging" :key="key" :class="{active:channel===key}" @click="channel=key">{{p.label}} · {{pool.filter(s=>recordModality(s)===key).length}}</button></div>
-    <div class="segmented"><button :class="{active:!four}" @click="four=false">七阶段</button><button :class="{active:four}" @click="four=true">四阶段</button></div>
-    <label v-if="exampleCount" class="checkbox-label"><input type="checkbox" v-model="includeExamples"/>纳入内置示例（{{exampleCount}}）</label>
-    <button class="secondary" :disabled="!rows.length||projectBusy" @click="exportCsv(rows)">导出明细 CSV</button>
-    <button class="primary" :disabled="!rows.length||projectBusy" @click="report"><Download :size="15"/>下载 HTML 报告</button>
+    <div v-if="rows.length" class="segmented"><button :class="{active:!four}" @click="four=false">七阶段</button><button :class="{active:four}" @click="four=true">四阶段</button></div>
+    <label v-if="exampleCount&&!starterMode" class="checkbox-label"><input type="checkbox" v-model="includeExamples"/>纳入内置示例（{{exampleCount}}）</label>
+    <button v-if="rows.length" class="secondary" :disabled="projectBusy" @click="exportCsv(rows)">导出明细 CSV</button>
+    <button v-if="rows.length" class="primary" :disabled="projectBusy" @click="report"><Download :size="15"/>下载 HTML 报告</button>
   </div>
-  <div class="flow-notice" v-if="pending.length">
-    <RouterLink :to="{path:'/analysis',query:{review:'1',channel}}">还有 {{pending.length}} 张样本未确认，去审核{{groups[0].final.total?'':'后生成正式统计'}} →</RouterLink>
+  <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2>{{exampleCount&&!includeExamples?"示例默认排除，勾选「纳入内置示例」可练习统计。":"导入样本后，可在这里对比各实验组。"}}</div>
+  <GroupPlot v-if="preview&&pending.length" preview :groups="preliminary" :labels="labels" :rows="rows" :fluorescence="false"/>
+  <article v-if="rows.length" ref="table" class="lab-report" :class="{'has-chart':groups[0].final.total}">
+    <section class="report-overview">
+      <h2>{{session.name}} · {{imaging[channel].label}}</h2>
+      <small class="report-meta">{{new Date(session.updated).toLocaleString("zh-CN",{hour12:false})}} · 按图像计数</small>
+      <small v-if="includeExamples&&exampleCount">BBBC048 / Andrew Filby · CC BY-NC-SA 3.0 · 示例占比不代表原始群体。</small>
+      <div class="totals"><div>总样本 <b>{{rows.length}}</b></div><div>已采用 <b>{{groups[0].final.total}}</b><small v-if="referenceCount">示例参考 {{referenceCount}}</small><small v-if="adopted">策略采用 {{adopted}}</small></div><div v-for="s in stats" :key="s.name" :class="{zero:!s.n}">{{s.name}} <b>{{s.n}}</b></div></div>
+      <div class="review-links" data-controls v-if="pending.length">
+    <RouterLink :to="{path:'/analysis',query:{review:'1',channel}}">{{groups[0].final.total?'去审核队列':'还有 '+pending.length+' 张待审核，审核后生成统计'}} →</RouterLink>
     <label class="checkbox-label"><input v-model="preview" type="checkbox"/>预览未复核的模型分布</label>
   </div>
-  <GroupPlot v-if="preview&&pending.length" preview :groups="preliminary" :labels="labels" :rows="rows" :fluorescence="false"/>
-  <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2>{{exampleCount&&!includeExamples?"示例默认排除，勾选「纳入内置示例」可练习统计。":"导入样本后，可在这里对比各实验组。"}}</div>
-  <article v-else ref="table" class="lab-report">
-    <section>
-      <h2>{{session.name}} · {{imaging[channel].label}}实验报告</h2>
-      <small>CellCycleLab · 项目更新于 {{new Date(session.updated).toLocaleString("zh-CN",{hour12:false})}} · 按单通道图像计数，{{includeExamples?'含内置示例':'不含内置示例'}}</small>
-      <small v-if="includeExamples&&exampleCount">教学示例 · BBBC048 / Andrew Filby · CC BY-NC-SA 3.0。选样覆盖七阶段，比例不代表原始群体。</small>
-      <div class="totals"><div>总样本 <b>{{rows.length}}</b></div><div>已采用 <b>{{groups[0].final.total}}</b><small v-if="referenceCount">示例参考 {{referenceCount}}</small><small v-if="adopted">策略采用 {{adopted}}</small></div><div v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></div></div>
     </section>
     <GroupPlot v-if="groups[0].final.total" :groups="groups" :labels="labels" :rows="rows" :fluorescence="channel==='fluorescence'"/>
-    <section v-for="kind in (['final','model'] as const)" :key="kind">
-      <h2>{{kind==='final'?'已采用阶段':'模型原始预测'}}</h2>
+    <section :class="{'model-totals':kind==='model'}" v-for="kind in (['final','model'] as const)" :key="kind">
+      <details :open="kind==='final'&&groups[0].final.total>0">
+      <summary>{{kind==='final'?'已采用阶段':'模型原始预测'}}</summary>
       <small>{{kind==='final'?referenceCount?'示例参考取自 BBBC048 标签，未标成人工审核。':'包含人工审核与策略采用，后者未经人工确认。':'计入所有成功预测，包括待审核、无法判断和已排除的样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':''}}</small>
       <table><thead><tr><th>实验组</th><th>纳入 / 总数</th><th v-for="label in labels" :key="label">{{label}}</th></tr></thead>
-        <tbody><tr v-for="(g,i) in groups" :key="i"><th>{{g.name}}</th><td>{{g[kind].total}} / {{g.n}}</td>
-          <td v-for="(n,j) in g[kind].counts" :key="j">{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>
+        <tbody><tr v-for="(g,i) in groups" :key="i"><th>{{g.name}}</th><td data-column="纳入 / 总数">{{g[kind].total}} / {{g.n}}</td>
+          <td v-for="(n,j) in g[kind].counts" :key="j" :data-column="labels[j]">{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>
         </tr></tbody>
       </table>
+      </details>
     </section>
 
-    <section><h2>逐图记录</h2><small>模型在 BBBC048 内部评价。概率不代表单例可靠性。{{channel==='fluorescence'?'修正信号轮廓仅更新测量，分类使用自动分割。':''}}</small>
+    <section><details><summary>逐图记录 · {{rows.length}} 张</summary><small>模型在 BBBC048 内部评价。概率不代表单例可靠性。{{channel==='fluorescence'?'修正信号轮廓仅更新测量，分类使用自动分割。':''}}</small>
       <table><thead><tr><th>样本 / 实验组</th><th>模型 / 版本</th><th>测量 · px²</th><th>预测 / 参考</th><th>质量 / 分割</th><th>复核 / 采用</th><th>配对 / 备注</th></tr></thead>
         <tbody><tr v-for="s in rows" :key="s.id">
-          <td>{{s.name}}<small>{{s.group||'未分组'}} {{s.exampleId?'· 示例':''}}</small></td>
-          <td>{{s.result?.model_info?.name||'—'}}<small>{{s.result?.model_info?.version}}</small></td>
-          <td>{{channel==='fluorescence'?'荧光前景':'细胞面积'}}<small>{{(s.result?.features.foreground_px2??s.result?.features.area_px2)?.toFixed(1)??'—'}}</small></td>
-          <td>{{s.error?'—':s.result?.prediction?.stage||'—'}}<small>参考 {{s.reference||'—'}}</small></td>
-          <td>{{s.error||s.result?.quality?.warnings?.join('；')||s.result?.quality?.status||'—'}}<small v-if="s.result">{{s.result.segmentation?.modified?'人工修正':'自动分割'}}</small></td>
-          <td>{{outcome(s)}} <strong v-if="finalStage(s)">{{finalStage(s)}}</strong></td>
-          <td>{{pairStatus(s)}} {{s.notes||'—'}}<small v-if="s.pairId">配对 {{s.pairId}}</small></td>
+          <td data-column="样本 / 实验组">{{s.name}}<small>{{s.group||'未分组'}} {{s.exampleId?'· 示例':''}}</small></td>
+          <td data-column="模型 / 版本">{{s.result?.model_info?.name||'—'}}<small>{{s.result?.model_info?.version}}</small></td>
+          <td data-column="测量 · px²">{{channel==='fluorescence'?'荧光前景':'细胞面积'}}<small>{{(s.result?.features.foreground_px2??s.result?.features.area_px2)?.toFixed(1)??'—'}}</small></td>
+          <td data-column="预测 / 参考">{{s.error?'—':s.result?.prediction?.stage||'—'}}<small>参考 {{s.reference||'—'}}</small></td>
+          <td data-column="质量 / 分割">{{s.error||s.result?.quality?.warnings?.join('；')||s.result?.quality?.status||'—'}}<small v-if="s.result">{{s.result.segmentation?.modified?'人工修正':'自动分割'}}</small></td>
+          <td data-column="复核 / 采用">{{outcome(s)}} <strong v-if="finalStage(s)">{{finalStage(s)}}</strong></td>
+          <td data-column="配对 / 备注">{{pairStatus(s)}} {{s.notes||'—'}}<small v-if="s.pairId">配对 {{s.pairId}}</small></td>
         </tr></tbody>
       </table>
+      </details>
     </section>
   </article>
 </template>

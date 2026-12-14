@@ -4,7 +4,8 @@ import LocalTraining from './LocalTraining.vue';
 import { featureLabels, formatF1 } from '../metrics';
 import {computed,onMounted,ref,watch} from 'vue';
 import {useRoute} from 'vue-router';
-import {ArrowRight,CheckCircle2,Download,RefreshCw,Wrench,Info,AlertTriangle} from 'lucide-vue-next';
+import {starterMode} from '../session';
+import {ArrowRight,Download,RefreshCw,AlertTriangle} from 'lucide-vue-next';
 import {api,textFile} from '../services';
 import {notify} from '../feedback';
 type StageMetrics={stage:string;training_count:number;class_weight:number;test_count:number;precision:number;recall:number;f1:number;review_threshold:number|null};
@@ -41,21 +42,35 @@ onMounted(load);
 
 <template>
  <main class="training-page scroll">
-  <header class="training-heading"><div><h1>模型与微调</h1><p>用人工标签适配本项目，或查看内置模型的测试表现</p></div><span class="development-state training-development"><Wrench :size="14"/>本地训练</span></header>
-  <LocalTraining/>
-  <h2 class="baseline-heading">当前基线模型评估</h2>
-  <div v-if="loading" class="training-loading" role="status"><RefreshCw class="spin" :size="20"/>正在读取真实模型资料…</div>
+  <header class="training-heading">
+    <h1>模型与微调</h1>
+    <span v-if="report&&!error" class="training-deployment">
+      {{deployed.length?'已加载 · '+deployed.map(m=>(m.channel==='fluorescence'?'荧光 ':'明场 ')+m.version).join(' · '):'模型未加载'}}
+    </span>
+  </header>
+  <LocalTraining v-if="!starterMode"/>
+  <p v-else class="muted">示例仅供查看。使用自己的项目可导出标注并进行本地训练。</p>
+  <div v-if="loading" class="training-loading" role="status"><RefreshCw class="spin" :size="20"/>正在加载模型…</div>
   <section v-else-if="error" class="training-error" role="alert"><AlertTriangle :size="24"/><h2>模型资料暂时无法读取</h2><p>{{error}}</p><button class="secondary" @click="load"><RefreshCw :size="14"/>重新读取资料</button></section>
   <template v-else-if="report">
-   <section class="training-deployment"><div><CheckCircle2 v-if="deployed.length" :size="18"/><AlertTriangle v-else :size="18"/><p><strong>{{deployed.length?'识别服务已加载模型':'识别服务暂未加载已评价模型'}}</strong><span v-if="deployed.length">{{deployed.map(model=>(model.channel==='fluorescence'?'荧光 ':'明场 ')+model.version).join(' · ')}}</span></p></div><RouterLink :to="selected?.channel==='fluorescence'?'/fluorescence':'/studio'">前往{{selected?.channel==='fluorescence'?'荧光识别':'细胞识别'}}<ArrowRight :size="15"/></RouterLink></section>
-   <div class="training-selector"><label for="training-model">查看模型</label><select id="training-model" v-model="selectedId" aria-label="查看模型"><option v-for="model in report.models" :key="model.id" :value="model.id">{{model.name}}</option></select><span v-if="selected" class="training-model-status" :class="selected.status">{{statusLabel(selected)}}</span></div>
+   <div class="training-selector">
+     <label for="training-model">内置模型</label>
+     <select id="training-model" v-model="selectedId" aria-label="查看模型">
+       <option v-for="model in report.models" :key="model.id" :value="model.id">{{model.name}}</option>
+     </select>
+     <span v-if="selected" class="training-model-status" :class="selected.status">{{statusLabel(selected)}}</span>
+     <RouterLink v-if="selected?.status==='deployed'" :to="selected.channel==='fluorescence'?'/fluorescence':'/studio'">
+       前往{{selected.channel==='fluorescence'?'荧光识别':'细胞识别'}}<ArrowRight :size="15"/>
+     </RouterLink>
+   </div>
    <section v-if="selected" class="training-model" :key="selected.id">
     <div class="training-model-heading"><h2>{{selected.kind}}</h2><span v-if="selected.version">{{selected.version}}</span></div><p class="training-model-description">{{selected.description}}</p>
-    <div class="training-sections">
-     <section class="training-section"><h3>数据说明</h3><template v-if="selected.dataset"><dl class="training-data"><div><dt>数据来源</dt><dd>{{selected.dataset.source}}</dd></div><div><dt>输入图像</dt><dd>{{selected.dataset.modality}} · {{selected.dataset.image_shape}}</dd></div><div><dt>有效训练图像</dt><dd>{{selected.dataset.training_count.toLocaleString()}}</dd></div><div><dt>验证 / 测试图像</dt><dd>{{selected.dataset.validation_count.toLocaleString()}} / {{selected.dataset.test_count.toLocaleString()}}</dd></div><div v-if="selected.dataset.calibration_count!=null"><dt>校准 / 复核验证</dt><dd>{{selected.dataset.calibration_count.toLocaleString()}} / {{selected.dataset.policy_count.toLocaleString()}}</dd></div><div><dt>类别</dt><dd>{{selected.dataset.classes.join(' · ')}}</dd></div><div><dt>数据许可</dt><dd>{{selected.dataset.license}}</dd></div></dl><p class="training-footnote">{{selected.dataset.note}}</p></template><p v-else class="training-empty">尚未配置训练数据。后续将支持明场图像、阶段标签和训练划分设置。</p></section>
-     <section class="training-section"><h3>指标说明 <span v-if="selected.metrics">七阶段 · 内部留出测试集</span></h3><table v-if="selected.metrics" class="training-metrics"><thead><tr><th>指标</th><th>实际结果</th><th>含义</th></tr></thead><tbody><tr><th>准确率</th><td>{{percent(selected.metrics.accuracy)}}</td><td>全部测试图像中预测正确的比例</td></tr><tr><th>Macro-F1</th><td>{{formatF1(selected.metrics.macro_f1)}}</td><td>对各阶段 F1 取平均，兼顾稀有阶段</td></tr><tr><th>平衡准确率</th><td>{{percent(selected.metrics.balanced_accuracy)}}</td><td>各阶段召回率的平均值</td></tr></tbody></table><p v-else class="training-empty">尚无训练或评价结果。完成训练后才会生成真实指标。</p><p v-if="selected.dataset" class="training-footnote">{{selected.dataset.scope}}</p></section>
-     <section class="training-section"><h3>训练情况与参数</h3><p class="training-summary">{{selected.training_summary}}</p><dl v-if="selected.features" class="training-data"><div><dt>模型输入</dt><dd>{{selected.features.count}} 维特征</dd></div><div><dt>特征构成</dt><dd>{{selected.features.description}}</dd></div><div v-for="setting in selected.settings" :key="setting.label"><dt>{{setting.label}}</dt><dd>{{setting.value}}</dd></div></dl><p v-else class="training-footnote">参数编辑、开始训练与模型部署功能尚未开放。</p></section>
-     <section class="training-section"><h3>全局特征重要性 <span>已有模型的前六项</span></h3><table v-if="selected.importance.length" class="training-importance"><thead><tr><th>输入特征</th><th>相对重要性</th></tr></thead><tbody><tr v-for="feature in selected.importance" :key="feature.feature"><th>{{featureName(feature.feature)}}</th><td>{{percent(feature.importance)}}</td></tr></tbody></table><p v-else class="training-empty">完成训练后显示模型的特征重要性。</p><p v-if="selected.importance.length" class="training-footnote">这是模型整体的特征评分，不是单个细胞的解释，也不是概率组合权重。</p></section>
+    <p v-if="selected.status==='planned'" class="training-empty">尚无训练或评价结果。</p>
+    <div v-else class="training-sections">
+     <section class="training-section"><h3>训练数据</h3><template v-if="selected.dataset"><dl class="training-data"><div><dt>数据来源</dt><dd>{{selected.dataset.source}}</dd></div><div><dt>输入图像</dt><dd>{{selected.dataset.modality}} · {{selected.dataset.image_shape}}</dd></div><div><dt>有效训练图像</dt><dd>{{selected.dataset.training_count.toLocaleString()}}</dd></div><div><dt>验证 / 测试图像</dt><dd>{{selected.dataset.validation_count.toLocaleString()}} / {{selected.dataset.test_count.toLocaleString()}}</dd></div><div v-if="selected.dataset.calibration_count!=null"><dt>校准 / 复核验证</dt><dd>{{selected.dataset.calibration_count.toLocaleString()}} / {{selected.dataset.policy_count.toLocaleString()}}</dd></div><div><dt>类别</dt><dd>{{selected.dataset.classes.join(' · ')}}</dd></div><div><dt>数据许可</dt><dd>{{selected.dataset.license}}</dd></div></dl><p class="training-footnote">{{selected.dataset.note}}</p></template><p v-else class="training-empty">暂无训练数据。</p></section>
+     <section class="training-section"><h3>测试表现 <span v-if="selected.metrics">七阶段 · 内部留出测试集</span></h3><table v-if="selected.metrics" class="training-metrics"><thead><tr><th>指标</th><th>实际结果</th><th>含义</th></tr></thead><tbody><tr><th>准确率</th><td>{{percent(selected.metrics.accuracy)}}</td><td>全部测试图像中预测正确的比例</td></tr><tr><th>Macro-F1</th><td>{{formatF1(selected.metrics.macro_f1)}}</td><td>对各阶段 F1 取平均，兼顾稀有阶段</td></tr><tr><th>平衡准确率</th><td>{{percent(selected.metrics.balanced_accuracy)}}</td><td>各阶段召回率的平均值</td></tr></tbody></table><p v-else class="training-empty">暂无评价。</p><p v-if="selected.dataset" class="training-footnote">{{selected.dataset.scope}}</p></section>
+     <details class="training-section"><summary>训练情况与参数</summary><p class="training-summary">{{selected.training_summary}}</p><dl v-if="selected.features" class="training-data"><div><dt>模型输入</dt><dd>{{selected.features.count}} 维特征</dd></div><div><dt>特征构成</dt><dd>{{selected.features.description}}</dd></div><div v-for="setting in selected.settings" :key="setting.label"><dt>{{setting.label}}</dt><dd>{{setting.value}}</dd></div></dl><p v-else class="training-footnote">暂无参数。</p></details>
+     <details class="training-section"><summary>全局特征重要性 · 前六项</summary><table v-if="selected.importance.length" class="training-importance"><thead><tr><th>输入特征</th><th>相对重要性</th></tr></thead><tbody><tr v-for="feature in selected.importance" :key="feature.feature"><th>{{featureName(feature.feature)}}</th><td>{{percent(feature.importance)}}</td></tr></tbody></table><p v-else class="training-empty">完成训练后显示模型的特征重要性。</p><p v-if="selected.importance.length" class="training-footnote">全局评分不解释单个细胞的预测，也不等于模型组合权重。</p></details>
     </div>
     <section v-if="selected.stage_metrics" class="training-stage-data">
       <h3>各阶段训练与留出集表现</h3>
@@ -67,7 +82,7 @@ onMounted(load);
       </div>
       <p class="training-footnote">类别权重影响训练时不同阶段的损失贡献。复核门槛由策略验证集确定，作为内部筛查依据。</p>
     </section>
-    <div class="training-limits"><AlertTriangle :size="16"/><div><p v-for="limit in selected.limits" :key="limit">{{limit}}</p></div></div>
+    <div v-if="selected.status!=='planned'&&selected.limits.length" class="training-limits"><AlertTriangle :size="16"/><div><p v-for="limit in selected.limits" :key="limit">{{limit}}</p></div></div>
     <button v-if="selected.channel==='fluorescence'" class="secondary training-evaluation-link" @click="downloadFluorescenceReport"><Download :size="15"/>下载完整荧光评价 JSON</button>
     <template v-else-if="selected.id==='brightfield-current'">
       <button class="secondary training-evaluation-link" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起明场评价':'查看完整模型评价'}}</button>

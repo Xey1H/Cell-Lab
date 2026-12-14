@@ -42,7 +42,7 @@ onDeactivated(stop);onBeforeUnmount(stop);
   </nav>
   <details><summary>{{t('工作台快捷键','Workspace shortcuts')}}</summary><p>{{t('← / → 切换阶段 · 空格播放或暂停 · R 重置视角 · F 适合画布 · Esc 退出聚焦 · Ctrl + Enter 保存并继续审核','← / → change stage · Space play or pause · R reset · F fit · Esc exit focus · Ctrl + Enter save and advance')}}</p></details>
   <section>
-    <div class="lesson-art"><div v-if="quiz&&answer!==current" class="quiz-hidden">? <small>{{t('答对后显示插图','Answer correctly to reveal the diagram')}}</small></div><Transition v-else name="lesson"><CellIllustration :key="current" :options="options" background="#06090f"/></Transition></div>
+    <div class="lesson-art"><div v-if="quiz&&answer!==current" class="quiz-hidden">? <small>{{t('答对后显示插图','Answer correctly to reveal the diagram')}}</small></div><Transition v-else name="lesson"><CellIllustration :key="current" :options="options" background="#020305"/></Transition></div>
     <article>
       <small>{{quiz?t('阶段测验','Quiz'):t('周期导览','Cell cycle')}} · {{index+1}} / 7</small>
       <h2>{{quiz?t('描述对应哪个阶段？','Which stage fits this description?'):t(biology[current].zh,current)}}</h2>
@@ -66,7 +66,7 @@ nav a{flex:1;background:var(--panel);color:var(--secondary);line-height:1.7;padd
 nav a:hover{border-color:var(--accent)}
 strong{display:block;color:var(--accent);margin-bottom:5px}
 details{margin:0 0 16px;color:var(--secondary)}
-section{background:#06090f;border-radius:8px;overflow:hidden}
+section{background:var(--viewport);border-radius:8px;overflow:hidden}
 .lesson-art{position:relative;width:53%;aspect-ratio:720/560}
 .lesson-art :deep(svg){position:absolute;inset:0;width:100%;height:100%}
 article{flex:1;padding:24px}
@@ -74,7 +74,7 @@ h2,p{margin:12px 0;line-height:1.75}
 p{color:var(--secondary);font-size:15px}
 .lesson-list{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0}
 .lesson-list button{border:1px solid var(--border);padding:6px 10px}
-.chosen{color:var(--accent);background:#193538}
+.chosen{color:var(--accent);background:var(--selected)}
 @media(prefers-reduced-motion:no-preference){.lesson-enter-active,.lesson-leave-active{transition:opacity .35s}.lesson-enter-from,.lesson-leave-to{opacity:0}}
 .quiz-hidden{height:100%;display:grid;place-content:center;text-align:center;color:var(--accent);font-size:74px}
 .quiz-hidden small{font-size:14px;color:var(--secondary)}

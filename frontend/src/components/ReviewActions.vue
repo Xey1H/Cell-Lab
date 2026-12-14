@@ -84,7 +84,6 @@ function groupChange(){
     <template v-if="!s.reviewed&&!s.policyAdopted&&!s.referenceAdopted">
       <button class="primary" :disabled="projectBusy||!s.checked||(!s.manualStage&&!s.result.prediction)" @click="commit()">{{s.manualStage && s.manualStage!==s.result.prediction?.stage?'采用 '+s.manualStage:'确认预测'}}</button>
       <button class="secondary" :disabled="projectBusy" @click="advance" v-if="next">稍后复核</button>
-      <button v-else disabled>无其他待审</button>
       <button :disabled="projectBusy" @click="commit('unknown')">无法判断</button>
       <button :disabled="projectBusy" @click="commit('excluded')">排除样本</button>
     </template>

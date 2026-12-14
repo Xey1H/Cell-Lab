@@ -55,7 +55,7 @@ const mitochondria=computed(()=>Array.from({length:16},(_,i)=>{const a=i*2.4;if(
   <g v-for="(m,i) in mitochondria" :key="i" :transform="`translate(${m.x} ${m.y}) rotate(${m.angle}) scale(${.8+(i%4)*.12})`"><path d="M-12 -4 C-5 -10 9 -10 13 -3 C16 4 7 9 1 6 C-5 3 -11 8 -14 3 C-16 0 -15 -2 -12 -4Z" stroke-width=".6"/><path d="M-9 -3 Q-5 2 -7 3 M-3 -5 Q0 0 -2 3 M4 -5 Q7 0 4 4 M10 -2 L8 2" stroke="#604735" stroke-width="1" fill="none" opacity=".65"/></g>
  </g>
  </g>
- <g v-if="options.stage==='S'&&options.replication" fill="#e6b86a"><circle v-for="i in 16" :key="i" :cx="335+Math.cos(i*2.4)*Math.sqrt(i)*20" :cy="280+Math.sin(i*2.4)*Math.sqrt(i)*20" r="2.2"/><text x="300" y="420" font-size="12">复制位点示意 · 非实测</text></g>
+ <g v-if="options.stage==='S'&&options.replication" fill="#f59e0b"><circle v-for="i in 16" :key="i" :cx="335+Math.cos(i*2.4)*Math.sqrt(i)*20" :cy="280+Math.sin(i*2.4)*Math.sqrt(i)*20" r="2.2"/><text x="300" y="420" font-size="12">复制位点示意 · 非实测</text></g>
  <g data-annotation v-if="options.labels" v-for="(label,i) in ['细胞膜',mito?'染色体':'染色质','纺锤体']" :key="i" :style="{display:i===2&&!mito?'none':undefined}"><path :d="`M${[[500,143],[345,240],[440,314]][i].join(' ')} L${labelPositions[i][0]} ${labelPositions[i][1]+8} h48`" fill="none" :stroke="ink" stroke-width="1"/><text :x="labelPositions[i][0]" :y="labelPositions[i][1]" :fill="ink" font-family="sans-serif" font-size="14" style="cursor:move" @pointerdown.stop="drag=i">{{label}}</text></g>
 </svg>
 </template>

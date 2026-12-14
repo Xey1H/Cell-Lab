@@ -12,6 +12,7 @@ test('empty original view and mobile tools stay usable after previewing a stage'
   await expect(repo).toHaveAttribute('href','https://github.com/Xey1H/Cell-Lab');
   await expect(repo).toHaveAttribute('target','_blank');
   await expect(page.getByRole('button',{name:'重置视角',exact:true})).toHaveCount(0);
+  await expect(page.locator('.inspector')).toHaveCount(0);
   await page.locator('.timeline-stages button').filter({hasText:'Metaphase'}).click();
   await expect(page.getByRole('group',{name:'三维视角方向'})).toBeVisible();
   await page.getByText('观察工具',{exact:true}).click();
@@ -57,6 +58,8 @@ test('deduplicates library examples, renames the project and safely deletes one 
 test('batch drag and drop accepts files, chart filters results, review tab is exclusive', async ({page}) => {
   await page.goto('/#/analysis');
   await expect(page.getByRole('heading',{name:'批量与统计'})).toBeVisible();
+  await expect(page.getByLabel('筛选批量结果')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'导出 CSV'})).toHaveCount(0);
   const dataTransfer = await page.evaluateHandle(({name, mimeType, bytes}) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array(bytes)],name,{type:mimeType}));
@@ -69,7 +72,7 @@ test('batch drag and drop accepts files, chart filters results, review tab is ex
   await expect(pane.locator('.file-drop-overlay')).toHaveCount(0);
   await expect(page.locator('.batch-cell')).toContainText('G1');
   const distribution = page.locator('.chart-panel').filter({hasText:'预测周期分布'});
-  await distribution.locator('path[fill="#45d6c5"]').first().click();
+  await distribution.locator('path[fill="#38bdf8"]').first().click();
   const filter = page.getByRole('combobox',{name:'筛选批量结果'});
   await expect(filter).toHaveValue('G1');
   const batch = page.getByRole('button',{name:'批量列表',exact:true});

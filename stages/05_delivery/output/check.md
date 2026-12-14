@@ -86,3 +86,16 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 ## 2026-12-13 · 扩充双语 README
 
 两版 README 对照 d9200dc，确认四个命令块未改变、三系统步骤齐全，5 张 PNG 可读。逐项从明场和荧光 eval_report.json 核对训练数、测试数、准确率与 Macro-F1。用 python -I _tools/links.py --skip test-results 检查相对链接，git diff --cached --check 检查格式。
+
+## 2026-12-14 · 冷冻电镜钛黑主题
+
+- npm --prefix frontend run build 通过。Vite 提示 Three.js 与 ECharts 分包超过 500 kB。
+- python -m pytest backend -q 通过 22 项。Starlette 和 scikit-image 产生 7 条弃用提示。
+- 设置 CELLCYCLE_TEST_URL 为 http://127.0.0.1:5174 后运行 npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2，29 项通过。验证分布图点击筛选、待审预览、正式统计、白底 SVG 和离线 HTML 配色、图像证据、3D 与减少动态效果。
+- 在 1366×768、1920×1080 和 390×844 查看四个工作区，并核对 docs/screenshots/quickstart 的 5 张新截图。python -I _tools/links.py --skip test-results 和 git diff --check 用于检查相对链接与补丁格式。
+
+## 2026-12-14 · 精简操作与信息层级
+
+npm --prefix frontend run build 通过，Three.js、ECharts 仍有分包大小提示。python -m pytest backend -q 通过 22 项，依赖给出 7 条弃用提示。设置 CELLCYCLE_TEST_URL 为 http://127.0.0.1:5174 后执行 npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2，29 项通过。
+
+核对视野、单细胞、批量和模型页面的截图及浏览器交互。导出检查覆盖白底 SVG、HTML 中的逐图明细与模型原始预测。使用 python -I _tools/links.py --skip test-results 和 git diff --check 检查链接与补丁格式。

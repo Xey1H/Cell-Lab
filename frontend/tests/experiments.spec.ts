@@ -55,6 +55,11 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
   expect(html).not.toContain('Ch3.ome.jpg');
   expect(html).toContain('已改判');
   expect(html).toContain('对照组');
+  expect(html).toContain('color:#172839');
+  expect(html).toContain('<h2>逐图记录');
+  expect(html).toContain('<h2>模型原始预测</h2>');
+  expect(html).not.toContain('<details');
+  expect(html).not.toContain('预览未复核的模型分布');
   const csv=page.waitForEvent('download');
   await button('导出明细 CSV').click();
   const content=await read(await csv);

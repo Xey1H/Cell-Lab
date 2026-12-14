@@ -14,14 +14,14 @@
   align-items: center;
   padding: 0 16px;
   gap: 24px;
-  background: #101720;
+  background: var(--bar);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #e4edf5;
+  color: var(--text);
   white-space: nowrap;
 }
 
@@ -59,7 +59,7 @@
   align-items: center;
   gap: 7px;
   padding: 0 12px;
-  color: #b7c6d6;
+  color: var(--detail);
   white-space: nowrap;
   font-size: 13px;
 }
@@ -71,7 +71,7 @@
 
 .topbar nav a.active {
   color: var(--accent);
-  background: #16272c;
+  background: linear-gradient(0deg, #38bdf819, transparent 85%);
 }
 
 .topbar nav a.active:after {
@@ -79,6 +79,7 @@
   height: 2px;
   position: absolute;
   bottom: 0;
+  box-shadow: 0 0 9px #38bdf866;
   left: 12px;
   right: 12px;
   background: var(--accent);
@@ -112,7 +113,7 @@
 .project-actions button {
   width: 32px;
   height: 34px;
-  color: #b5c6d6;
+  color: var(--detail);
 }
 
 .repo-link {
@@ -122,18 +123,18 @@
   width: 36px;
   height: 36px;
   margin-right: 10px;
-  color: #e4edf5;
-  background: #1c2a36;
-  border: 1px solid #3a4d5e;
+  color: var(--text);
+  background: var(--hover);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   flex-shrink: 0;
   transition: background .15s, border-color .15s, color .15s;
 }
 
 .repo-link:hover {
-  background: #243544;
-  border-color: #556e84;
-  color: #ffffff;
+  background: var(--hover);
+  border-color: var(--control-border);
+  color: var(--text);
 }
 
 .save-state {
@@ -281,9 +282,9 @@
   gap: 7px;
   min-height: 36px;
   padding: 7px 11px;
-  color: #cee0ed;
-  background: #1c2a36;
-  border: 1px solid #3a4d5e;
+  color: var(--detail);
+  background: var(--hover);
+  border: 1px solid var(--control-border);
   border-radius: 5px;
   font-size: 12px;
   cursor: pointer;
@@ -294,7 +295,7 @@
 }
 
 .project-menu[open]>summary {
-  border-color: #65bbae;
+  border-color: var(--accent);
 }
 
 .project-menu-panel {
@@ -303,17 +304,15 @@
   top: 43px;
   width: 248px;
   padding: 7px;
-  background: #172330;
-  border: 1px solid #405568;
+  border: 1px solid var(--accent-border);
   border-radius: 6px;
-  box-shadow: 0 12px 35px #0009;
   z-index: 45;
 }
 
 .project-menu-title {
   padding: 11px 10px 13px;
   font-size: 13px;
-  border-bottom: 1px solid #314353;
+  border-bottom: 1px solid var(--border);
   margin-bottom: 5px;
 }
 
@@ -321,7 +320,7 @@
   display: block;
   margin-top: 5px;
   font-size: 11px;
-  color: #acc0d2;
+  color: var(--detail);
 }
 
 .project-menu-title { position: relative; overflow-wrap: anywhere; }
@@ -352,7 +351,7 @@
 }
 
 .project-menu>summary:focus-visible {
-  outline: 2px solid #45d6c5;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -372,7 +371,7 @@
 }
 
 .topbar nav .nav-development {
-  color: #edcc93;
+  color: var(--warning-text);
   font-size: 11px;
 }
 

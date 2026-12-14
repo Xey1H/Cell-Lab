@@ -225,7 +225,7 @@ watch([pixels, threshold, polarity, manualThreshold], () => {
     const cutoff = threshold.value * 255;
     for (let i = 0; i < values.length; i++) {
       if (dark ? values[i] >= cutoff : values[i] <= cutoff) continue;
-      rgba.data.set([230, 184, 106, 102], i * 4);
+      rgba.data.set([245, 158, 11, 102], i * 4);
     }
     context.putImageData(rgba, 0, 0);
     thresholdOverlay.value = overlayCanvas.toDataURL('image/png');
@@ -319,7 +319,7 @@ function exportOverlay() {
                  :href="comparison.src||'/api/samples/'+encodeURIComponent(comparison.file)" :width="size.width" :height="size.height"
                  :opacity="blend" style="mix-blend-mode:screen" @error="pairUnavailable=true"/>
           <image v-if="manualThreshold&&thresholdOverlay&&!drawing" :href="thresholdOverlay" :width="size.width" :height="size.height" class="pixelated" />
-          <g v-else-if="showMask&&active.result" class="measured-contours" fill="#45d6c51a" stroke="#45d6c5" :transform="isFluorescence?'translate(.5 .5)':undefined">
+          <g v-else-if="showMask&&active.result" class="measured-contours" fill="var(--accent)" fill-opacity=".10" stroke="var(--accent)" :transform="isFluorescence?'translate(.5 .5)':undefined">
             <polygon v-for="(contour,index) in measuredContours" :key="index" :points="svgPoints(contour)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
             <g v-if="signal&&!drawing" class="signal-centroids" role="img" aria-label="荧光区域形心">
               <line v-if="signal.regions.length===2" :x1="signal.regions[0].x" :y1="signal.regions[0].y" :x2="signal.regions[1].x" :y2="signal.regions[1].y" vector-effect="non-scaling-stroke"/>
@@ -329,19 +329,19 @@ function exportOverlay() {
               </g>
             </g>
           </g>
-          <g v-if="inspectedPixel&&!manualThreshold&&!drawing" class="pixel-probe" :transform="`translate(${inspectedPixel.x+.5} ${inspectedPixel.y+.5}) scale(${1/zoom})`" fill="none" stroke="#ffda8c">
-            <circle r="1" stroke="#17202c" stroke-width=".52"/>
+          <g v-if="inspectedPixel&&!manualThreshold&&!drawing" class="pixel-probe" :transform="`translate(${inspectedPixel.x+.5} ${inspectedPixel.y+.5}) scale(${1/zoom})`" fill="none" stroke="var(--warning)">
+            <circle r="1" stroke="var(--panel)" stroke-width=".52"/>
             <circle r="1" stroke-width=".29"/>
             <path d="M-2.3 0h1 M1.3 0h1 M0 -2.3v1 M0 1.3v1" stroke-width=".26"/>
           </g>
-          <polygon v-for="(contour,index) in completedContours" :key="index" :points="svgPoints(contour)" fill="#e6b86a25" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-          <polygon v-if="closed" :points="polygon" fill="#e6b86a25" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          <polygon v-for="(contour,index) in completedContours" :key="index" :points="svgPoints(contour)" fill="var(--warning)" fill-opacity=".14" stroke="var(--warning)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          <polygon v-if="closed" :points="polygon" fill="var(--warning)" fill-opacity=".14" stroke="var(--warning)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
           <template v-else>
-            <polyline v-if="points.length" :points="polygon" fill="none" stroke="#e6b86a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-            <polyline v-if="rubberBand" :points="rubberBand" fill="none" stroke="#e6b86a" stroke-width="1.2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+            <polyline v-if="points.length" :points="polygon" fill="none" stroke="var(--warning)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+            <polyline v-if="rubberBand" :points="rubberBand" fill="none" stroke="var(--warning)" stroke-width="1.2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
           </template>
           <circle v-for="(p,i) in points" :key="i" :cx="p[0]" :cy="p[1]" :r="handleRadius*(i===0?1.3:1)"
-                  :data-vertex="i" fill="#e6b86a" stroke="#352819" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                  :data-vertex="i" fill="var(--warning)" stroke="var(--warning-surface)" stroke-width="1" vector-effect="non-scaling-stroke"/>
         </svg>
       </div>
       <p v-if="pairOpen&&comparison" class="signal-frame-caption">{{fused?'Ch4 + Ch3 · 按像素叠加，未校正通道偏移':enhanced?'荧光增强 · Ch4':'荧光 · Ch4'}}</p>

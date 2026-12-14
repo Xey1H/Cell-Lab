@@ -7,7 +7,7 @@ export function serializeSvg(svg: SVGSVGElement, background: string, stage?: str
   copy.setAttribute('width','1440');
   copy.setAttribute('height','1120');
   copy.querySelector(':scope > rect')?.setAttribute('fill', background === 'transparent' ? 'none' : background);
-  const ink = background === '#06090f' ? '#e4edf5' : '#273648';
+  const ink = background === '#020305' ? '#f1f5f9' : '#273648';
   for (const label of Array.from(copy.querySelectorAll('[data-annotation]'))) {
     label.querySelector('path')?.setAttribute('stroke', ink);
     label.querySelector('text')?.setAttribute('fill', ink);
@@ -25,7 +25,7 @@ export function serializeSvg(svg: SVGSVGElement, background: string, stage?: str
 
 export function imageContourSvg(source: string, width: number, height: number, contours: number[][][], pixelCentered = false) {
   const safe = source.replaceAll('&','&amp;').replaceAll('"','&quot;');
-  const lines = contours.map(points => `<polygon points="${points.map(p => p.join(',')).join(' ')}" fill="none" stroke="#45d6c5" stroke-width=".35"/>`).join('');
+  const lines = contours.map(points => `<polygon points="${points.map(p => p.join(',')).join(' ')}" fill="none" stroke="#38bdf8" stroke-width=".35"/>`).join('');
   const outlines = pixelCentered ? `<g transform="translate(.5 .5)">${lines}</g>` : lines;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width*8}" height="${height*8}" viewBox="0 0 ${width} ${height}"><image href="${safe}" width="${width}" height="${height}" style="image-rendering:pixelated"/>${outlines}</svg>`;
 }

@@ -65,7 +65,7 @@ async function exportLabels(){
 </script>
 <template>
 <section class="local-tools">
-  <h2>用本项目的审核标签训练</h2>
+  <h2 class="training-development">本地训练</h2>
   <div class="batch-toolbar">
     <select aria-label="本地训练通道" v-model="mode" :disabled="busy" @change="error=''"><option value="brightfield">明场</option><option value="fluorescence">荧光</option></select>
     <select aria-label="微调阶段" v-model.number="phases" :disabled="busy" @change="error=''"><option :value="4">四阶段 · G1 / S / G2 / M</option><option :value="7">七阶段 · 细分分裂期</option></select>
@@ -73,9 +73,9 @@ async function exportLabels(){
     <button class="primary" :disabled="busy||projectBusy||!!blocked" @click="fit">{{busy?'处理中…':head?'重新训练':'训练本地适配层'}}</button>
     <button v-if="head" :disabled="busy" class="secondary" @click="delete session.settings['head_'+mode]">停用并移除适配层</button>
   </div>
-  <p>当前版本 {{version||'未加载'}} · 人工确认 {{readiness.total}} 张。每阶段至少 3 张不同图像，示例和策略采用不参与。{{phases===4?'M 合并分裂期的四个阶段。':''}}</p>
-  <div class="label-counts"><span v-for="c in readiness.counts" :key="c.label" :class="{scarce:c.n<3}">{{c.label}} <b>{{c.n}}</b>{{c.n<3?' · 缺 '+(3-c.n):''}}</span><strong role="status">{{blocked||'样本已齐，可以训练'}}</strong></div>
-  <details><summary>训练方法与限制</summary><p>冻结原模型，按选定阶段汇总概率，取对数后拟合类别均衡的逻辑回归。按原始视野或单图指纹分组做三折验证。人工判断如受原预测影响，验证可能偏高。仅在同版本新来源图上增加对照候选，原始预测不会被覆盖。改标后需重新训练。</p></details>
+  <p>每阶段至少 3 张人工确认的不同图像。示例和策略采用不计入。{{phases===4?'M 含全部分裂期。':''}}</p>
+  <div class="label-counts"><span v-for="c in readiness.total?readiness.counts:[]" :key="c.label" :class="{scarce:c.n<3}">{{c.label}} <b>{{c.n}}</b>{{c.n<3?' · 缺 '+(3-c.n):''}}</span><strong role="status">{{blocked||'样本已齐，可以训练'}}</strong></div>
+  <details><summary>训练方法与限制</summary><p>当前模型 {{version||'未加载'}}，可用标注 {{readiness.total}} 张。冻结原模型，按选定阶段汇总概率，取对数后拟合类别均衡的逻辑回归。按原始视野或单图指纹分组做三折验证。人工判断如受原预测影响，验证可能偏高。仅在同版本新来源图上增加对照候选，原始预测不会被覆盖。改标后需重新训练。</p></details>
   <p v-if="error" role="alert" class="quality-warning">{{error}}</p>
   <p v-if="head">已保存 · {{head.coef.length}} 阶段 · {{head.version}} · {{head.n}} 张 · {{head.macro_f1==null?'独立来源不足，未计算验证分数':'分组三折 Macro-F1 '+head.macro_f1.toFixed(3)+' · 同批原模型 '+head.base_f1?.toFixed(3)}}</p>
 </section>

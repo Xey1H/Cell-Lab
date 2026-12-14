@@ -51,6 +51,7 @@ const layers=ref(defaultLayers()),membrane=ref(.16),nucleus=ref(.13),rotate=ref(
 const sidebar=ref(innerWidth>1000),inspectorOpen=ref(false),busy=ref(false),query=ref(''),evidence=ref(true),panelWidth=ref(336),presentation=ref(false),cameraPreset=ref<'perspective'|'front'|'side'|'top'>('perspective');
 const webglReady = ref(false), drawOnOpen = ref(false), reviewForm = ref<HTMLElement>();
 const originalView = ref<HTMLElement>();
+const idle = computed(() => !active.value && !visibleDiagram.value && !busy.value);
 const layersAvailable = computed(() => visibleDiagram.value && (view.value === '2d' || webglReady.value));
 const compactViewport = ref(matchMedia('(max-width: 760px)').matches);
 const dockEvidence = computed(() => evidence.value && !!active.value && visibleDiagram.value && !presentation.value && !compactViewport.value);
@@ -271,11 +272,11 @@ onMounted(() => compactScreen.addEventListener('change', adaptViewport));
 onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);compactScreen.removeEventListener('change',adaptViewport);clearInterval(timer);window.removeEventListener('keydown',keyboard);});
 </script>
 <template>
- <main class="workspace" :aria-label="profile.title" :style="{'--inspector-width':panelWidth+'px'}" :class="{'sidebar-collapsed':!sidebar,'inspector-open':inspectorOpen,'presentation-mode':presentation}">
+ <main class="workspace" :aria-label="profile.title" :style="{'--inspector-width':panelWidth+'px'}" :class="{idle,'sidebar-collapsed':!sidebar,'inspector-open':inspectorOpen,'presentation-mode':presentation}">
   <input ref="upload" type="file" accept="image/png,image/jpeg,image/tiff,.tif,.tiff" :aria-label="profile.label+'图像文件'" hidden @change="uploadChanged"/>
   <aside v-if="sidebar" class="library panel" :aria-label="profile.library">
    <div class="panel-heading"><span>{{profile.library}}</span><span class="small-mono">{{examples.length.toString().padStart(2,'0')}}</span><button class="drawer-close" aria-label="关闭样本库" @click="sidebar=false">关闭</button></div>
-   <div class="library-tools"><button v-if="!starterMode" class="import-button" :disabled="busy" @click="upload?.click()"><Upload :size="15"/>{{profile.upload}}</button><label class="search"><Search :size="13"/><input v-model="query" type="search" :aria-label="isFluorescence?'搜索荧光案例':'搜索样本'" placeholder="搜索 ID / 阶段"/></label></div>
+   <div class="library-tools"><button v-if="!starterMode&&(!idle||compactViewport)" class="import-button" :disabled="busy" @click="upload?.click()"><Upload :size="15"/>{{profile.upload}}</button><label class="search"><Search :size="13"/><input v-model="query" type="search" :aria-label="isFluorescence?'搜索荧光案例':'搜索样本'" placeholder="搜索 ID / 阶段"/></label></div>
    <div v-if="recent.length" class="recent-samples">
     <h2>最近处理</h2>
     <div v-for="r in recent" :key="r.id" class="recent-row">
@@ -285,10 +286,9 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
       </button>
       <button class="sample-remove" :aria-label="'删除样本 '+r.name" :disabled="projectBusy||busy" @click="removeSample(r)"><Trash2 :size="14"/></button>
     </div>
-   </div><div class="library-caption"><span>BBBC048 · {{profile.label}}</span><span>测试集示例</span></div>
-   <div class="samples scroll"><button v-for="s in filtered" :key="s.id" class="sample" :class="{selected:selectedExample(s)}" :aria-pressed="selectedExample(s)" :disabled="busy" @click="sample(s)"><img :src="sampleUrl(s)" alt="" loading="lazy"/><div><strong>Cell {{s.id}}</strong><span>参考标签 · {{s.reference_stage}}</span></div><ChevronRight :size="13"/></button><div v-if="!examples.length" class="empty-library"><ImageIcon :size="28"/><p>还没有真实样本</p><span>导入单细胞裁剪图，或准备 BBBC048 {{profile.label}}数据后刷新服务。</span></div><p v-if="examples.length&&!filtered.length" class="muted pad">没有匹配的样本</p></div>
+   </div><div class="library-caption"><span>BBBC048 示例</span><span>参考阶段</span></div>
+   <div class="samples scroll"><button v-for="s in filtered" :key="s.id" class="sample" :class="{selected:selectedExample(s)}" :aria-pressed="selectedExample(s)" :disabled="busy" @click="sample(s)"><img :src="sampleUrl(s)" alt="" loading="lazy"/><div><strong>Cell {{s.id}}</strong><span>{{s.reference_stage}}</span></div><ChevronRight :size="13"/></button><div v-if="!examples.length" class="empty-library"><ImageIcon :size="28"/><p>还没有真实样本</p><span>导入单细胞裁剪图，或准备 BBBC048 {{profile.label}}数据后刷新服务。</span></div><p v-if="examples.length&&!filtered.length" class="muted pad">没有匹配的样本</p></div>
    <div v-if="starterMode" class="library-foot"><Info :size="14"/><span><a href="https://bbbc.broadinstitute.org/BBBC048" target="_blank" rel="noopener">BBBC048 · Andrew Filby</a><br/>CC BY-NC-SA 3.0</span></div>
-   <div v-else class="library-foot"><Info :size="14"/><span>已裁剪的单细胞图。整图请用 <RouterLink to="/field">视野分析 →</RouterLink></span></div>
   </aside>
   <section ref="viewportArea" class="viewport-area studio-viewport" v-on="dropEvents">
     <div class="studio-toolbar">
@@ -319,7 +319,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <span>Cell {{filtered[exampleIndex].id}}</span><small>{{exampleIndex+1}} / {{filtered.length}}</small>
           <button aria-label="下一示例" title="下一示例" :disabled="busy||exampleIndex===filtered.length-1" @click="sample(filtered[exampleIndex+1])"><ChevronRight :size="16"/></button>
         </div>
-        <button class="inspector-toggle" :class="{'needs-review':pendingReview}"
+        <button v-if="!idle" class="inspector-toggle" :class="{'needs-review':pendingReview}"
                 :aria-label="pendingReview?'参数与复核':'参数与图层'" :title="pendingReview?'参数与复核':'参数与图层'"
                 @click="inspectorOpen=!inspectorOpen">
           <SlidersHorizontal :size="15"/><span>{{pendingReview?'参数与复核':'参数与图层'}}</span>
@@ -365,15 +365,13 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         </div>
         <section v-else-if="!busy&&!(view==='original'&&active)" class="studio-empty start-guide">
           <div>
-            <div class="start-kicker"><ImageIcon :size="16"/>单细胞周期识别 · {{profile.label}}</div>
-            <h2>{{isFluorescence?'从荧光信号判断周期阶段':view==='original'?'暂无原图与轮廓':'导入细胞，判断所处阶段'}}</h2>
-            <p>{{isFluorescence?'拖入一张暗背景的单细胞荧光图，核对信号轮廓与预测。':'拖入一张明场单细胞裁剪图，查看分割轮廓、阶段预测和结构示意。'}}</p>
-            <div class="start-drop">
-              <button class="primary start-upload" @click="upload?.click()"><Upload :size="16"/>{{view==='original'?profile.upload:'选择显微图像'}}</button>
-              <small>或将单细胞图拖到这里 · <RouterLink to="/field">多细胞视野或 16 位 TIFF →</RouterLink></small>
+            <h2>{{starterMode?'选择一个示例细胞':view==='original'&&!isFluorescence?'暂无原图与轮廓':isFluorescence?'拖入暗背景单细胞荧光图':'拖入明场单细胞裁剪图'}}</h2>
+            <div v-if="!starterMode" class="start-drop">
+              <button class="primary start-upload" @click="upload?.click()"><Upload :size="16"/>{{profile.upload}}</button>
+              <small><RouterLink to="/field">多细胞视野或 16 位 TIFF？前往视野分析 →</RouterLink></small>
             </div>
             <template v-if="starterExamples.length">
-              <div class="start-caption">试用示例 <small>BBBC048 · 按参考标签选取</small></div>
+              <div class="start-caption">示例 · 参考阶段</div>
               <div class="start-actions">
                 <button v-for="s in starterExamples" :key="s.id" :aria-label="s.reference_stage+' 样本'" @click="sample(s)">
                   <img :src="sampleUrl(s)" alt=""/><span>{{biology[s.reference_stage].zh}}<small>{{s.reference_stage}}</small></span><ArrowUpRight :size="14"/>
@@ -403,21 +401,21 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <span>{{pred&&pred.stage===stage?'对应预测':'预览'}}</span><strong>{{info.zh}}</strong><span>{{stage}}</span>
         <button v-if="pred&&pred.stage!==stage" @click="stage=pred.stage">返回模型预测 {{pred.stage}}</button>
       </div>
-      <p>典型结构示意 · 非当前细胞实测重建<span v-if="view==='3d'&&webglReady"> · 拖动旋转 · 滚轮缩放 · 右键平移</span><span v-else-if="view==='2d'"> · 点击结构高亮</span></p>
+      <p><span class="source-illustrative">Illustrative</span> · 结构示意，非实测重建<span v-if="view==='3d'&&webglReady"> · 拖动旋转 · 滚轮缩放 · 右键平移</span><span v-else-if="view==='2d'"> · 点击结构高亮</span></p>
     </div>
-    <div v-if="dragging" class="file-drop-overlay" role="status"><Upload :size="24"/>松开以上传{{profile.label}}裁剪图</div>
+    <div v-if="dragging&&!starterMode" class="file-drop-overlay" role="status"><Upload :size="24"/>松开以上传{{profile.label}}裁剪图</div>
     <div v-if="busy" class="loading-overlay" role="status"><LoaderCircle class="spin" :size="24"/><span>正在测量并预测周期阶段…</span></div>
   </section>
-  <aside class="inspector panel"><div class="panel-resizer" role="separator" aria-label="调整参数面板宽度" @pointerdown="resizePanel"></div>
+  <aside v-if="!idle" class="inspector panel"><div class="panel-resizer" role="separator" aria-label="调整参数面板宽度" @pointerdown="resizePanel"></div>
    <button class="drawer-close inspector-close" @click="inspectorOpen=false">关闭参数面板</button>
    <div v-if="busy" class="prediction-summary" role="status">正在分析{{profile.label}}图像…</div>
    <div v-else-if="!pred&&!visibleDiagram" class="prediction-summary">
      <div class="summary-source">阶段识别结果</div>
-     <h1>{{active?.error?'分析未完成':result?'暂无阶段预测':'等待导入'}}</h1>
-     <p class="model-caption">{{active?.error || (result?'已保留图像测量，当前模型不可用。':'可从左侧样本库选择示例。')}}</p>
+     <h1>{{active?.error?'分析未完成':'暂无阶段预测'}}</h1>
+     <p class="model-caption">{{active?.error || (result?'已保留测量，当前模型不可用。':'等待分析。')}}</p>
    </div>
    <div v-else class="prediction-summary">
-     <div class="summary-source"><span>{{pred&&active?outcome(active)+' '+finalStage(active):'阶段结构示意'}}</span><span v-if="pred">{{active?.reviewed?'原预测':'模型预测'}}</span></div>
+     <div class="summary-source"><span>{{pred&&active?outcome(active)+' '+finalStage(active):'阶段结构示意'}}</span><span v-if="pred" class="source-predicted">{{active?.reviewed?'原预测':'预测'}} · Predicted</span></div>
      <div class="prediction-title">
        <div><h1>{{pred?biology[pred.stage].zh:info.zh}}</h1><span class="stage-en">{{pred?.stage||stage}}</span></div>
        <div v-if="pred" class="prob-value">{{(pred.max_probability*100).toFixed(1)}}<small>%</small>
@@ -441,20 +439,12 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
    <div class="inspector-tabs"><button :class="{active:tab==='analysis'}" @click="tab='analysis'"><SlidersHorizontal :size="13"/>分析</button><button :class="{active:tab==='layers'}" :disabled="!layersAvailable" @click="tab='layers'"><Layers :size="13"/>图层</button><button :class="{active:tab==='export'}" @click="tab='export'"><Download :size="13"/>导出</button></div>
    <div v-if="!busy" :key="active?.id" class="inspector-content scroll">
     <template v-if="tab==='analysis'">
-      <section v-if="!active&&!visibleDiagram" class="inspector-group workflow-tips">
-        <h2>判读步骤</h2>
-        <ol>
-          <li><strong>检查{{isFluorescence?'信号区域':'细胞轮廓'}}</strong><p>{{isFluorescence?'沿灰度曲线核对亮区。荧光轮廓表示信号范围。':'对照原图与分割边界，必要时调整阈值或手绘轮廓。'}}</p></li>
-          <li><strong>比较候选阶段</strong><p>结合前两项概率、图像质量与参考标签判断是否需要复核。</p></li>
-          <li><strong>记录判断</strong><p>填写人工标签与审核备注。下方可预览各阶段的典型结构。</p></li>
-        </ol>
-      </section>
       <section v-if="active&&partner" class="inspector-group channel-link">
         <button @click="showPartner"><img :src="partner.result?.preview_png||partner.image" alt=""/><span>{{isFluorescence?'明场':'荧光'}} · {{partner.result?.prediction?.stage||'无预测'}}<small :class="{'pair-conflict':pairStatus(active)==='预测分歧'}">{{pairStatus(active)}} · 切换通道</small></span><ArrowUpRight :size="15"/></button>
         <small v-if="isFluorescence&&partner.result&&!pairedBrightfield">两图尺寸不同，仅支持切换查看。</small>
       </section>
       <section v-if="pred" class="inspector-group candidate-group">
-        <h2>预测候选 <span>模型概率</span></h2>
+        <h2>候选阶段</h2>
         <div v-for="candidate in topCandidates" :key="candidate.stage" class="candidate">
           <strong>{{biology[candidate.stage].zh}} <small>{{candidate.stage}}</small></strong>
           <span class="candidate-track"><i :style="{width:candidate.probability*100+'%'}"></i></span>
@@ -465,11 +455,11 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <details><summary>完整七阶段概率</summary><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
       </section>
       <section v-if="active" ref="reviewForm" class="inspector-group review-form">
-        <h2>人工审核 <span>{{outcome(active)}} {{finalStage(active)}}</span></h2>
+        <h2>人工审核 <span v-if="!pred">{{outcome(active)}} {{finalStage(active)}}</span></h2>
         <button v-if="!compactViewport&&view!=='original'" class="quiet review-evidence-link" type="button" @click="showReviewEvidence"><ImageIcon :size="14"/>查看原图与轮廓</button>
         <ReviewActions :sample="active"/>
         <details v-if="reviewDetails.length||active.error"><summary>查看复核依据</summary><p v-if="active.error">{{active.error}}</p><ul><li v-for="reason in reviewDetails" :key="reason">{{reason}}</li></ul></details>
-        <button class="quiet model-refresh" :disabled="busy||projectBusy||!modelReady" @click="rerun"><RotateCcw :size="13"/>使用当前模型重新分析</button>
+        <button class="quiet model-refresh" aria-label="使用当前模型重新分析" :disabled="busy||projectBusy||!modelReady" @click="rerun"><RotateCcw :size="13"/>重新分析</button>
       </section>
       <section v-if="measured&&result?.segmentation?.modified&&active?.history?.length" class="inspector-group revision">
         <h2>分割修正 <span>上次 → 当前</span></h2>
@@ -496,7 +486,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
     </template>
     <template v-else>
      <section class="inspector-group"><h2>分析结果</h2><button class="secondary export" :disabled="!result" @click="exportResult"><Download :size="15"/>导出结果 JSON</button></section>
-     <section class="inspector-group"><h2>科研示意图片</h2><p class="muted">导出当前结构与图层设置。二维 SVG 保留可编辑矢量路径。</p><label class="select-label">背景<select v-model="background"><option value="transparent">透明背景</option><option value="#ffffff">白色背景</option><option value="#06090f">深色背景</option></select></label><label class="select-label">输出宽度<select v-model.number="resolution"><option :value="1920">1080p · 1920 px</option><option :value="2560">2K · 2560 px</option><option :value="3840">4K · 3840 px</option></select></label><label class="checkbox-label"><input v-model="labels" type="checkbox"/>结构标注</label><button class="primary export" :disabled="!visibleDiagram||(view==='3d'&&!webglReady)" @click="exportImage('png')"><Download :size="15"/>导出 PNG</button><button class="secondary export" :disabled="!visibleDiagram" @click="exportImage('svg')"><Download :size="15"/>导出矢量 SVG</button><p class="muted">{{view==='original'?'原图与轮廓请使用图像证据面板导出。':'三维支持 PNG；SVG 自动切换二维插图。'}}</p><button class="secondary export" :disabled="!session.samples.length" @click="exportBundle(options).catch(e=>notify(e.message, 'error'))">导出完整结果包 ZIP</button></section>
+     <section class="inspector-group"><h2>科研示意图片</h2><p class="muted">导出当前结构与图层设置。二维 SVG 保留可编辑矢量路径。</p><label class="select-label">背景<select v-model="background"><option value="transparent">透明背景</option><option value="#ffffff">白色背景</option><option value="#020305">深色背景</option></select></label><label class="select-label">输出宽度<select v-model.number="resolution"><option :value="1920">1080p · 1920 px</option><option :value="2560">2K · 2560 px</option><option :value="3840">4K · 3840 px</option></select></label><label class="checkbox-label"><input v-model="labels" type="checkbox"/>结构标注</label><button class="primary export" :disabled="!visibleDiagram||(view==='3d'&&!webglReady)" @click="exportImage('png')"><Download :size="15"/>导出 PNG</button><button class="secondary export" :disabled="!visibleDiagram" @click="exportImage('svg')"><Download :size="15"/>导出矢量 SVG</button><p class="muted">{{view==='original'?'原图与轮廓请使用图像证据面板导出。':'三维支持 PNG；SVG 自动切换二维插图。'}}</p><button class="secondary export" :disabled="!session.samples.length" @click="exportBundle(options).catch(e=>notify(e.message, 'error'))">导出完整结果包 ZIP</button></section>
     </template>
    </div>
   </aside>

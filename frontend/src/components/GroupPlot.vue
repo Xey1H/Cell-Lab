@@ -58,7 +58,7 @@ async function compare(){
 <section class="group-plot" :class="{preliminary:preview}">
   <div class="batch-toolbar" data-controls>
     <h2>{{preview?'模型初步分布 · 待审核样本':'已采用样本'}}</h2>
-    <select aria-label="统计图分组" v-model.number="groupIndex"><option v-for="(g,i) in groups" :key="i" :value="i">{{g.name}}</option></select>
+    <select v-if="groups.length>1" aria-label="统计图分组" v-model.number="groupIndex"><option v-for="(g,i) in groups" :key="i" :value="i">{{g.name}}</option></select>
     <div v-if="fluorescence" class="segmented">
       <button :class="{active:!histogram}" @click="histogram=false">阶段占比</button>
       <button :class="{active:histogram}" @click="histogram=true">积分灰度直方图</button>

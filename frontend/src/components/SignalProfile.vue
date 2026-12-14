@@ -98,8 +98,8 @@ header span, .profile-axis { color: var(--secondary); font-size: 11px; }
   margin: 5px 0;
   color: var(--accent);
   cursor: crosshair;
-  background: repeating-linear-gradient(to bottom, #33485c80 0 1px, transparent 1px 33.333%);
-  border-bottom: 1px solid #415263;
+  background: repeating-linear-gradient(to bottom, var(--chart-grid) 0 1px, transparent 1px 33.333%);
+  border-bottom: 1px solid var(--control-border);
 }
 .profile-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 svg { width: 100%; height: 100%; }
@@ -113,7 +113,7 @@ svg { width: 100%; height: 100%; }
   text-shadow: 0 1px 3px #000;
   pointer-events: none;
 }
-i { position: absolute; inset-block: 0; width: 1px; background: #ffdc95; }
+i { position: absolute; inset-block: 0; width: 1px; background: var(--warning); }
 output, small { display: block; line-height: 18px; font-size: 12px; }
-output { color: #ffdc95; font-family: Consolas, monospace; }
+output { color: var(--warning); font-family: Consolas, monospace; }
 </style>

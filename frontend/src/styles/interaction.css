@@ -14,28 +14,24 @@
   align-items: center;
   gap: 9px;
   padding: 10px 12px;
-  color: #b6ede1;
-  background: #172c2a;
-  border: 1px solid #3e6c60;
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
   border-radius: 5px;
   line-height: 1.5;
   pointer-events: auto;
-  box-shadow: 0 4px 18px #0005;
 }
 
-.toast.warning { color: #f1d3a4; background: #342a1f; border-color: #84653e; }
-.toast.error { color: #ffcccc; background: #38232a; border-color: #92616d; }
+.toast.warning { color: var(--warning-text); border-color: var(--warning-border); }
+.toast.error { color: #ffcccc; border-color: #92616d; }
 .toast > button { min-height: 32px; min-width: 32px; }
 
 .app-dialog {
   width: min(420px, calc(100% - 32px));
   margin: auto;
   padding: 22px;
-  border: 1px solid #425260;
+  border: 1px solid var(--accent-border);
   border-radius: 7px;
-  background: var(--panel);
-  color: #e4edf5;
-  box-shadow: 0 18px 55px #0007;
+  color: var(--text);
 }
 
 .app-dialog::backdrop { background: #050910b8; }
@@ -54,10 +50,10 @@
   justify-content: center;
   gap: 9px;
   padding: 16px;
-  border: 2px dashed #62dace;
+  border: 2px dashed var(--accent);
   border-radius: 7px;
-  background: #163731eb;
-  color: #c5fff2;
+  background: #071b2aeb;
+  color: var(--accent-text);
   text-align: center;
   pointer-events: none;
   z-index: 18;

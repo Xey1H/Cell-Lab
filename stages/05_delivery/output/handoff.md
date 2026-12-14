@@ -1,7 +1,6 @@
----
-type: handoff
-status: complete
----
+pass
+
+<!-- type: handoff, status: complete -->
 # 只读训练页面与来源核查交付 — 交接
 
 新增训练页面、真实数据只读接口、模型选择资料与开发状态说明；当前已训练明场模型继续使用。科学数据侧没有合格新增样本，因此没有追加训练或捏造新指标。分别核对[页面验证](../../../docs/model-training-validation.md)和[数据来源复查](../../../docs/external-brightfield-recheck.md)。
@@ -85,3 +84,13 @@ Windows 包位于 data/CellCycleLab-0.4-Windows.zip。验证命令及范围见[�
 ## 2026-12-13 · 扩充双语 README
 
 首页新增输入规格表、视野修框、双通道配对、复核快捷键、统计纳入和检验条件、快照与本地适配说明。中英文版都链接两份原始评价报告。仅更新文档，未变更程序、模型、截图和仓库简介。更换模型时请同步更新两版指标和示例预测。
+
+## 2026-12-14 · 冷冻电镜钛黑主题
+
+[设计规范](../../../DESIGN.md)和[界面契约](../../../docs/surface.md)已同步。使用 Chromium 在 1536×880 重新截取双语 README 共用的 5 张图。视野为内置 Root-mitosis.tif，荧光为 Cell 32898，后期标注为 Cell 41039，G1 为 Cell 34551，中期为 Cell 992 的阶段预览。预览保持原有预测与参考标签。
+
+构建、pytest、Playwright 与链接检查命令及结果见[交付检查](check.md)。验证覆盖 Windows 上的 Chromium。后续如需跨浏览器验收，可补测 Safari 和 Firefox 的毛玻璃效果。此次未改模型权重、推理过程和原图数据。
+
+## 2026-12-14 · 精简操作与信息层级
+
+更新[界面规范](../../../docs/surface.md)、[使用指南](../../../docs/quickstart.md)和两版 README 共用的 5 张 1536×880 截图。保留原示例来源和阶段，截图由本机 Chromium 直接采集。普通项目可训练，完整示例仅展示模型资料。交付范围和命令见[检查](check.md)。交付分支为 Xey1H/Cell-Lab 的 main。

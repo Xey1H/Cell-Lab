@@ -6,6 +6,8 @@ test('field examples retain the preview during edits and support drag boxes',asy
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await expect(page.locator('.topbar nav a')).toHaveText(['视野分析','单细胞工作台','批量与统计','模型与微调']);
   await expect(page.locator('.field-idle')).toBeVisible();
+  await expect(page.locator('.field-page aside')).toHaveCount(0);
+  await expect(button('导入视野图')).toHaveCount(1);
   await page.screenshot({path:'data/ux-home.png'});
   await button('明场示例').click();
   const image=page.locator('.field-canvas img');
@@ -64,6 +66,7 @@ test('unreviewed preview is separate, policy decisions are reversible and exclud
   await button('实验统计').click();
   await page.getByLabel('预览未复核的模型分布').check();
   await expect(page.locator('.preliminary svg')).toContainText('n = 2');
+  await expect(page.locator('.preliminary svg g rect').first()).toHaveCSS('fill','rgb(217, 119, 6)');
   await expect(page.locator('.lab-report svg')).toHaveCount(0);
   await page.getByRole('link',{name:/还有 2 张/}).click();
   await button(/采用通过策略的预测（1）/).click();
@@ -73,11 +76,18 @@ test('unreviewed preview is separate, policy decisions are reversible and exclud
   await button('实验统计').click();
   const plot=page.locator('.lab-report .group-plot svg');
   await expect(plot).toContainText('n = 1');
-  await expect(plot.locator(':scope > rect')).toHaveCSS('fill','rgb(16, 26, 38)');
+  await expect(page.getByLabel('统计图分组')).toHaveCount(0);
+  await expect(page.locator('.lab-report details').first().locator('tbody tr')).toHaveCount(1);
+  const records = page.locator('.lab-report details').last();
+  await expect(records.locator('table')).toBeHidden();
+  await records.locator('summary').click();
+  await expect(records.locator('table')).toBeVisible();
+  await expect(plot.locator(':scope > rect')).toHaveCSS('fill','rgb(14, 19, 27)');
   const download=page.waitForEvent('download');
   await button('导出 SVG').click();
   const svg=readFileSync(await (await download).path(),'utf8');
   expect(svg).toContain('fill="#fff"');
+  expect(svg).toContain('fill="#1c9189"');
   await page.getByRole('link',{name:'模型与微调'}).click();
   await expect(button(/导出标注 ZIP/)).toBeDisabled();
   await expect(page.locator('.label-counts')).toContainText('还缺 12 张');

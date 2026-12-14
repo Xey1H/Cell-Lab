@@ -85,7 +85,7 @@ async function fresh() {
   <a class="repo-link" href="https://github.com/Xey1H/Cell-Lab" target="_blank" rel="noopener noreferrer" title="GitHub 仓库" aria-label="GitHub 仓库">
     <Github :size="18" :stroke-width="1.9" aria-hidden="true"/>
   </a>
-  <span class="save-state" :title="storageError||saveStatus"><Save :size="13"/>{{saveStatus}}</span>
+  <span v-if="!starterMode" class="save-state" :title="storageError||saveStatus"><Save :size="13"/>{{saveStatus}}</span>
   <details ref="menu" class="project-menu" @keydown.esc="closeMenu">
     <summary><FolderOpen :size="16"/>项目<ChevronDown :size="13"/></summary>
     <div class="project-menu-panel">
@@ -113,11 +113,9 @@ async function fresh() {
 </header>
 <AppFeedback /><ProjectLibrary v-if="!starterMode" ref="library"/>
 <div v-if="starterMode&&boot" class="starter-strip">
-  <strong>示例项目</strong>
-  <span>{{route.name==='studio'?'对照同一细胞的明场与荧光，检查两次预测是否一致。':route.name==='field'?'下方视野来自其他数据集，可单独练习框选。':route.name==='training'?'内置示例不参与训练。':'BBBC048 · 参考标签与人工判断分别记录。'}}</span>
-  <RouterLink :to="studioPath">单细胞</RouterLink>
-  <RouterLink to="/analysis?review=1">练习审核</RouterLink>
-  <RouterLink :to="{path:'/analysis',query:{summary:'1',channel:studioPath.includes('fluorescence')?'fluorescence':'brightfield'}}">查看统计</RouterLink>
+  <strong>示例项目 · 刷新重置</strong>
+  <RouterLink v-if="!route.query.review" to="/analysis?review=1">练习审核</RouterLink>
+  <RouterLink v-if="!route.query.summary" :to="{path:'/analysis',query:{summary:'1',channel:studioPath.includes('fluorescence')?'fluorescence':'brightfield'}}">查看统计</RouterLink>
   <button :disabled="projectBusy" @click="resetStarter">重置示例</button>
   <button :disabled="projectBusy" @click="leaveStarter">退出示例</button>
 </div>

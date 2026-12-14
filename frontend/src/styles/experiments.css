@@ -1,5 +1,5 @@
+.lab-import,.lab-report section {background:var(--panel)}
 .lab-import,.lab-report section,.match-dialog {
-  background:var(--panel);
   border:1px solid var(--border);
   border-radius:8px;
   padding:20px;
@@ -7,18 +7,61 @@
 }
 .lab-import {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .lab-import input,.group-name input {padding:8px 10px;min-width:0}
-.lab-import small {font-size:13px;flex-basis:100%}
+.lab-import small {font-size:13px;flex:1 1 240px}
+.lab-import.batch-start {
+  width:min(100%,540px);
+  margin:clamp(24px,9vh,100px) auto;
+  flex-direction:column;
+  padding:32px 16px;
+  border:1px dashed var(--control-border);
+  text-align:center;
+}
+.batch-start > svg {color:var(--accent)}
+.batch-start h2 {font-size:20px;font-weight:600}
+.batch-start p,.batch-start small {color:var(--secondary);flex:none;line-height:1.65}
+.batch-start :is(input:not([hidden]),.primary,.segmented) {width:min(100%,300px)}
+.batch-start .segmented button {flex:auto}
+.batch-start .segmented {margin-top:8px}
+.batch-start small {max-width:360px}
 .lab-report h2,.match-dialog h2 {font-size:16px;margin-bottom:6px}
 .lab-report small {display:block;font-size:12px}
 .lab-report .totals {display:flex;flex-wrap:wrap;gap:24px;margin-top:20px}
-.lab-report .totals div {flex:1;color:var(--secondary)}
-.lab-report .totals b {display:block;font-size:24px;font-weight:500;color:#eff6ff;margin-top:6px}
+.lab-report .totals div { color:var(--secondary); }
+.lab-report .totals .zero { display:none; }
+.lab-report summary { cursor:pointer; color:var(--text); font-size:15px; font-weight:550; }
+.lab-report summary:hover { color:var(--accent); }
+.lab-report details[open] summary { margin-bottom:10px; }
+.report-overview h2 {overflow-wrap:anywhere;line-height:1.6}
+.report-overview small {line-height:1.65}
+.review-links {
+  display:flex;
+  gap:12px;
+  flex-wrap:wrap;
+  align-items:center;
+  margin-top:18px;
+  padding-top:14px;
+  border-top:1px solid var(--divider);
+}
+.review-links a {color:var(--accent)}
+.review-links a:hover {text-decoration:underline}
+.review-links .checkbox-label,.batch-toolbar .checkbox-label {margin:0}
+@media (min-width: 1050px) {
+  .lab-report.has-chart {
+    display:grid;
+    grid-template-columns:minmax(276px, 24%) minmax(0,1fr);
+    column-gap:16px;
+  }
+  .lab-report.has-chart > section:not(.report-overview,.group-plot) {grid-column:1 / -1}
+  .report-overview .totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:16px}
+  .has-chart .review-links {align-items:flex-start;flex-direction:column}
+}
+.lab-report .totals b {display:block;font-size:24px;font-weight:500;color:var(--text);margin-top:6px}
 .lab-report .totals div:nth-child(2) b,.lab-report strong {color:var(--accent)}
 .lab-report table {width:100%;margin-top:16px;table-layout:fixed}
 .lab-report td,.lab-report th {text-align:left;padding:12px 8px;overflow-wrap:anywhere;border-top:1px solid var(--divider)}
 .lab-report th {font-weight:500;color:var(--secondary)}
 .lab-report td i {display:block;height:3px;background:var(--accent);margin-top:4px}
-.lab-report section:nth-child(3) i {background:var(--purple)}
+.lab-report .model-totals i {background:var(--purple)}
 .lab-report tbody tr:hover {background:var(--hover)}
 .revision>div,.channel-link button,.match-dialog header,.group-name {
   display:flex;align-items:center;gap:8px;justify-content:space-between;
@@ -34,20 +77,20 @@
 .review-form .group-name input {flex:1}
 .revision>div {margin:5px 0}
 .candidate-group .match-launch {color:var(--accent);padding:0;font-size:12px}
-.match-dialog {margin:auto;width:min(600px,92vw);color:inherit;box-shadow:0 20px 90px #0009}
+.match-dialog {margin:auto;width:min(600px,92vw);color:inherit;border-color:var(--accent-border)}
 .match-dialog::backdrop {background:#000a}
 .match-dialog p {font-size:12px;line-height:1.7;color:var(--secondary);margin-top:12px}
 .photo-pair,.match-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .photo-pair figure {margin:0;text-align:center;overflow-wrap:anywhere}
-.photo-pair img,.match-list img {width:100%;aspect-ratio:1;object-fit:contain;background:#06090f;image-rendering:pixelated;border-radius:4px;margin-bottom:6px}
+.photo-pair img,.match-list img {width:100%;aspect-ratio:1;object-fit:contain;background:var(--viewport);image-rendering:pixelated;border-radius:4px;margin-bottom:6px}
 .match-list {grid-template-columns:repeat(5,minmax(0,1fr))}
 .match-list button {display:block;padding:6px;font-size:11px}
-.match-list button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:#102d33}
+.match-list button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:var(--selected)}
 
 .group-name select {min-width:0;flex:1}
 .match-list button {align-self:stretch;display:flex;flex-direction:column;justify-content:flex-start;gap:2px}
 
-.field-page {display:grid;grid-template-columns:290px minmax(0,1fr);min-height:0;flex:1;background:#080d13}
+.field-page {display:grid;grid-template-columns:290px minmax(0,1fr);min-height:0;flex:1;background:var(--app)}
 .field-page aside {background:var(--panel);border-right:1px solid var(--border);padding:20px}
 .field-page h1 {font-size:21px;font-weight:600}
 .field-page p,.field-page footer {font-size:12px;line-height:1.8;color:var(--secondary);margin:10px 0}
@@ -58,18 +101,36 @@
 .field-page input:not([type=checkbox]),.field-page label select {width:120px;padding:6px 9px}
 .field-page .primary {width:100%;min-height:38px}
 .field-page section {display:flex;flex-direction:column;min-height:0}
-.field-page header,.field-page footer {display:flex;align-items:center;flex-wrap:wrap;padding:12px 18px;gap:12px;background:#101923;margin:0}
-.field-page header b,.field-idle svg {color:var(--accent)}
+.field-page header,.field-page footer {display:flex;align-items:center;flex-wrap:wrap;padding:12px 18px;gap:12px;background:var(--bar);margin:0}
+.field-page header b,.field-idle > svg {color:var(--accent)}
 .field-page header select {margin-left:auto}
 .field-canvas {flex:1;min-height:0;overflow:auto}
 .field-canvas>div {position:relative;cursor:crosshair}
 .field-canvas img {width:100%;display:block}
 .field-canvas svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.field-idle {margin:auto;max-width:520px;display:grid;justify-items:center;text-align:center;gap:12px;padding:45px 32px;border-radius:12px;border:1px dashed #36626a;background:#0d1b24}
-.field-idle h2 {font-size:20px}
+.field-page.field-start {
+  display: flex;
+  overflow: auto;
+  background: var(--backlight);
+}
+.field-start section { flex: auto; min-height: min-content; padding: 24px 0; }
+.field-idle {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 34px;
+  border-radius: 12px;
+  border: 1px dashed var(--control-border);
+  background: var(--panel);
+}
+.field-idle p { margin: -8px 0 6px; }
+.field-idle .segmented, .field-start .field-idle .primary { width: min(100%, 252px); }
+.field-idle > a:not(.starter-card) { font-size: 12px; }
 .field-idle .primary {width:auto}
 .prediction-title .prob-value {font-size:16px;color:var(--secondary)}
-.project-library {margin:auto;background:var(--panel);color:inherit;border:1px solid var(--border);border-radius:8px;padding:22px;width:min(650px,90vw)}
+.project-library {margin:auto;color:inherit;border:1px solid var(--accent-border);border-radius:8px;padding:22px;width:min(650px,90vw)}
 .project-library::backdrop {background:#030811aa}
 .project-library header,.project-row {display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
 .project-library p {color:var(--secondary);margin:12px 0}
@@ -77,7 +138,12 @@
 .project-row small {display:block}
 .local-tools {margin:16px 0;padding:18px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .local-tools p {margin:10px 0;color:var(--secondary);line-height:1.6}
-.local-tools .batch-toolbar {margin:12px 0}
+.local-tools .batch-toolbar {margin:10px 0}
+@media (min-width: 1001px) {
+  .local-tools {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:20px}
+  .local-tools .batch-toolbar {margin:0}
+  .local-tools :is(p,details,.label-counts) {grid-column:1/-1}
+}
 
 .group-plot>svg {margin:14px auto;border-radius:4px;display:block}
 .group-plot p {margin:10px 0;line-height:1.7;color:var(--secondary)}
@@ -86,10 +152,11 @@
 .label-counts b{color:var(--accent)}
 
 /* Project workflow */
-.flow-notice {display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:#10262d;color:#c3dbe1;padding:13px 18px;border-block:1px solid #23464a;font-size:13px;line-height:1.6}
+.flow-notice {display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:var(--tint);color:var(--detail);padding:13px 18px;border-block:1px solid var(--accent-border);font-size:13px;line-height:1.6}
 .flow-notice button:not(.secondary),.flow-notice a,.example-row button {color:var(--accent)}
 .flow-notice :is(button,a):hover,.example-row button:hover {text-decoration:underline}
-.analysis-page .flow-notice {margin-bottom:16px;border-radius:7px}
+.analysis-page .flow-notice {margin-bottom:12px;border-radius:7px;padding:8px 14px}
+.analysis-page .flow-notice a {min-height:32px;display:inline-flex;align-items:center}
 .flow-notice :first-child {margin-right:auto}
 .field-page label.range-setting {display:grid;grid-template-columns:1fr auto;gap:5px}
 .range-setting output {justify-self:end;color:var(--accent);font-variant-numeric:tabular-nums}
@@ -101,16 +168,12 @@
 .field-page section {min-width:0}
 .field-idle {width:min(95%,540px)}
 .field-canvas>div {margin:auto}
-.field-canvas {background:#080e15;container-type:size}
+.field-canvas {background:var(--viewport);container-type:size}
 .field-page footer {justify-content:space-between}
 .field-page footer .primary {width:auto;min-width:158px;padding-inline:14px}
-.field-steps {margin-top:10px;border-top:1px solid var(--divider);padding:20px 0}
-.field-steps h2 {font-size:14px;font-weight:550}
-.field-steps ol {list-style:decimal-leading-zero inside;color:var(--secondary);line-height:2.5;margin-top:8px}
-.field-steps li::marker {color:var(--accent);font:12px monospace}
-.example-cards {display:flex;gap:12px;width:100%;margin-top:14px;padding-top:20px;border-top:1px solid #234149}
-.example-cards button {flex:1;gap:10px;text-align:left;justify-content:space-between;padding:14px 12px;background:#142932;border:1px solid #2b4754}
-.example-cards button:hover {border-color:var(--accent);background:#173438}
+.example-cards {display:flex;gap:12px;width:100%;margin-top:14px;padding-top:20px;border-top:1px solid var(--border)}
+.example-cards button {flex:1;gap:10px;text-align:left;justify-content:space-between;padding:14px 12px;background:var(--hover);box-shadow:var(--bevel);border:1px solid var(--border)}
+.example-cards button:hover {border-color:var(--accent);background:var(--selected)}
 .example-cards svg {color:var(--accent)}
 .example-cards span {flex:1}
 .example-cards small {display:block;font-size:11px;color:var(--secondary);margin-top:4px}
@@ -119,22 +182,27 @@
 .workspace-channel button {flex:1;white-space:nowrap;padding:6px 11px}
 .studio-view-row .workspace-channel + .view-switch {margin-right:auto}
 .prediction-info {position:relative;display:inline-flex;vertical-align:middle;padding:4px;color:var(--secondary)}
-.prediction-info [role=tooltip] {position:absolute;top:100%;right:0;z-index:20;display:none;width:min(255px,72vw);padding:12px 14px;white-space:normal;line-height:1.7;text-align:left;font:400 13px/1.7 system-ui;color:#dae7ee;background:#192a38;border:1px solid #38556a;border-radius:7px;box-shadow:0 10px 28px #0006}
+.prediction-info [role=tooltip] {position:absolute;top:100%;right:0;z-index:20;display:none;width:min(255px,72vw);padding:12px 14px;white-space:normal;line-height:1.7;text-align:left;font:400 13px/1.7 system-ui;color:var(--detail);background:var(--glass);border:1px solid var(--accent-border);border-radius:7px;box-shadow:var(--glass-shadow);backdrop-filter:blur(12px)}
 .prediction-info:is(:hover,:focus) [role=tooltip],.prediction-info [role=tooltip] span {display:block}
 .prediction-info:is(:hover,:focus) {color:var(--accent)}
-.baseline-heading {font-size:18px;font-weight:580;margin:24px 0 12px}
 .label-counts .scarce,.label-counts .scarce b {color:#ff9b91}
-.label-counts strong {font-weight:500;color:var(--primary)}
+.label-counts strong {font-weight:500;color:var(--text)}
 /* The standalone SVG and HTML keep their print palette. */
-.group-plot>svg {fill:#dfebf3;background:#101a26}
-.group-plot>svg>rect {fill:#101a26}
-.group-plot>svg g rect {fill:#36b8ad}
-.group-plot>svg path {stroke:#2e4357}
-.group-plot>svg path[stroke-width] {stroke:#e2edf8}
-.preliminary {padding:12px 18px;margin-bottom:18px;border:1px dashed #906538;border-radius:8px}
+.group-plot>svg {fill:var(--text);background:var(--chart)}
+.group-plot>svg>rect {fill:var(--chart)}
+.group-plot>svg g rect {fill:var(--accent)}
+.group-plot>svg path {stroke:var(--chart-grid)}
+.group-plot>svg path[stroke-width] {stroke:var(--text)}
+.preliminary {padding:12px 18px;margin-bottom:18px;border:1px dashed var(--warning-border);border-radius:8px}
 .preliminary h2 {color:var(--warning)}
-.preliminary>svg g rect {fill:#ba904f}
+.preliminary>svg g rect {fill:#d97706}
 @media(max-width:767px) {
+  .lab-report section {padding:14px}
+  .lab-report .totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .lab-report .totals b {font-size:20px}
+  .lab-report .totals small {font-size:11px}
+  .lab-report .batch-toolbar {gap:8px}
+  .group-plot select {max-width:100%}
   .field-page {display:flex;flex-direction:column;overflow:auto}
   .field-page aside {flex:none;overflow:visible;padding:14px}
   .field-page fieldset {grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
@@ -142,8 +210,7 @@
   .field-page label:has(input:not([type=checkbox])),.field-page label:has(select) {gap:4px}
   .field-page label input:not([type=checkbox]),.field-page label select {width:100%;min-width:0}
   .field-page section {min-height:420px;flex:1 0 auto}
-  .field-steps {display:none}
-  .field-canvas {min-height:clamp(260px,90vw,62vh)}
+  .field-canvas {flex:none;height:clamp(260px,90vw,62vh)}
   .field-page footer .primary {width:100%}
   .example-cards {flex-wrap:wrap;gap:6px}
   .example-cards button {padding:10px 6px;gap:5px}
@@ -154,16 +221,16 @@
   .field-idle {padding:20px}
 }
 
-.starter-card {display:flex;width:100%;align-items:center;gap:18px;margin-top:12px;padding:14px 18px;border-radius:7px;border:1px solid #328375;background:#103031;color:#e3fbfa;text-align:left}
-.starter-card:hover {border-color:var(--accent);background:#163b3e}
+.starter-card {display:flex;width:100%;align-items:center;gap:18px;margin-top:12px;padding:14px 18px;border-radius:7px;border:1px solid var(--accent-border);background:linear-gradient(110deg, #0c2234, var(--tint));box-shadow:var(--bevel);color:var(--text);text-align:left}
+.starter-card:hover {border-color:var(--accent);background:var(--selected)}
 .starter-card strong {display:flex;align-items:center;gap:6px;font-size:15px;color:var(--accent)}
-.starter-card small {display:block;color:#bccfd7;line-height:1.7}
+.starter-card small {display:block;color:var(--detail);line-height:1.7}
 .starter-pair {display:flex;gap:3px}
-.starter-pair img {width:56px;aspect-ratio:1;border-radius:4px;background:#08161c;image-rendering:pixelated}
-.starter-strip {flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:6px 16px;background:#102c30;border-bottom:1px solid #285052;font-size:13px;color:#c7dfdf}
-.starter-strip span {margin-right:auto}
+.starter-pair img {width:56px;aspect-ratio:1;border-radius:4px;background:var(--app);image-rendering:pixelated}
+.starter-strip {flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:6px 16px;background:var(--tint);border-bottom:1px solid var(--accent-border);font-size:13px;color:var(--detail)}
+.starter-strip strong {margin-right:auto}
 .starter-strip strong,.starter-strip a {color:var(--accent)}
-.starter-strip button {padding:5px;color:#c7dfdf}
+.starter-strip button {padding:5px;color:var(--detail)}
 .starter-strip a:hover {text-decoration:underline}
 .starter-menu {display:flex;align-items:center;gap:9px;padding:10px;font-size:12px;border-radius:4px;color:var(--accent)}
 .starter-menu:hover {background:var(--hover)}
@@ -171,10 +238,57 @@
 .field-idle:has(.starter-card) {padding-block:24px}
 .field-idle:has(.starter-card) .example-cards {margin-top:0;padding-top:12px}
 @media(max-width:767px){
-  .starter-strip span,.starter-pair img:first-child {display:none}
+  .starter-pair img:first-child {display:none}
   .starter-strip {gap:4px 9px;font-size:12px;padding:5px 8px}
   .starter-card {padding:9px;gap:10px}
 }
 @media(max-height:710px){
-  .field-page section:has(.field-idle){overflow:auto}
+  .field-page:not(.field-start) section:has(.field-idle){overflow:auto}
+}
+
+/* Reflow wide tables without changing the report's standalone print styles. */
+@media (max-width: 760px) {
+  :is(.lab-report,.split-table) thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  :is(.lab-report,.split-table) :is(table,tbody) { display: block; width: 100%; }
+  :is(.lab-report,.split-table) tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(132px,100%), 1fr));
+    margin-top: 12px;
+    gap: 0 10px;
+  }
+  :is(.lab-report,.split-table) tbody :is(td,th) {
+    border: 0;
+    border-top: 1px solid var(--divider);
+    padding: 8px 2px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  :is(.lab-report,.split-table) tbody :is(td,th):first-child {
+    grid-column: 1 / -1;
+    color: var(--accent-text);
+    background: var(--hover);
+    padding-inline: 8px;
+  }
+  [data-column]::before {content: attr(data-column);display:block;color:var(--secondary);font-size:12px}
+  .lab-report tbody td small {display:inline;margin-inline-start:6px}
+  .class-performance :is(td,th) {padding:9px 4px}
+  .class-performance .metric-warning {display:block;margin:0}
+}
+
+@media (max-width: 580px) {
+  .group-plot > svg {font-size:25px}
+  .group-plot > svg > text:first-of-type {font-size:28px}
+  .group-plot > svg g[text-anchor] text:last-of-type {
+    transform-box:fill-box;
+    transform-origin:top center;
+    transform:translateY(-6px) rotate(-28deg);
+    font-size:21px;
+  }
+  .group-plot > svg > text:last-child {transform:translateY(14px);font-size:21px}
 }
