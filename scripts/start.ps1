@@ -7,6 +7,7 @@ if (Test-Path (Join-Path $projectRoot 'artifacts/pretrained.zip')) {
     & $pythonExe (Join-Path $projectRoot 'scripts/weights.py')
     if ($LASTEXITCODE -ne 0) { throw 'Invalid model archive' }
 }
+if ($ApiPort -eq $WebPort) { throw 'ApiPort and WebPort must be different.' }
 foreach ($port in @($ApiPort, $WebPort)) {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) { throw "端口 $port 已被占用；请关闭已有服务或指定其他端口。" }
 }

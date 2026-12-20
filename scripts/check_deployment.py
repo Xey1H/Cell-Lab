@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 import base64, hashlib, io, math
 client=TestClient(app)
+assert client.get('/api/health').json()['joint_ready']
 assert client.get('/').status_code==200
 assert client.get('/api/model-catalog').status_code==200
 print(client.get('/api/health').json())
@@ -32,18 +33,23 @@ assert len(set(project['batchIds'])) == 40
 assert sum(not row['referenceAdopted'] for row in project['samples']) == 2
 assert len(set(row['reference'] for row in project['samples'])) == 7
 pairs = {}
+inputs = {}
 for row in project['samples']:
     assert not row['reviewed'] and not row['manualStage']
     assert row['id'] in project['batchIds']
     pairs.setdefault(row['pairId'], {})[row['modality']] = row['reference']
     raw = base64.b64decode(row['image'].split(',')[1],validate=True)
     assert hashlib.sha256(raw).hexdigest() == row['result']['image_sha256']
+    if row['exampleId']=='32898':
+        inputs['bright' if row['modality']=='brightfield' else 'signal']=(row['name'],raw)
     endpoint = '/api/predict' if row['modality']=='brightfield' else '/api/fluorescence/predict'
     response = client.post(endpoint,files={'file':(row['name'],raw)}).json()
     assert response['prediction']['stage'] == row['result']['prediction']['stage']
     for k,p in response['prediction']['probabilities'].items():
         assert math.isclose(p,row['result']['prediction']['probabilities'][k],abs_tol=1e-5)
 assert len(pairs)==20 and all(pair['brightfield']==pair['fluorescence'] for pair in pairs.values())
+joint=client.post('/api/joint',files=inputs,data={'cell_id':'32898'}).json()
+assert len(joint['probabilities'])==7 and joint['disagreement']
 print('Starter OK: 20 matched pairs, 40 predictions checked against packaged weights')
 
 for pattern, mode in [('cmmi-ihc-*.png','brightfield'), ('root-mitosis-*.tif','fluorescence')]:

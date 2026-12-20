@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { Columns2, Download, Minus, PenLine, Plus, RefreshCw, ScanLine, Undo2, ZoomIn } from 'lucide-vue-next';
-import { analyzeRecord, projectBusy, recordModality, type CellRecord } from '../session';
-import { imageContourSvg, textFile } from '../services';
+import { session,analyzeRecord, projectBusy, recordModality, type CellRecord } from '../session';
+import { api,imageContourSvg, textFile } from '../services';
 import { useImageView } from '../imageView';
 import { notify } from '../feedback';
 import { measureFluorescenceContours, resultContours } from '../imaging';
@@ -16,6 +16,7 @@ const isFluorescence = computed(() => !!active.value && recordModality(active.va
 type Point = [number, number];
 const svg = ref<SVGSVGElement>();
 const size = computed(() => active.value?.result?.image_size ?? { width: 66, height: 66 });
+const rawField=computed(()=>session.fields.find(f=>f.key===active.value?.field?.key)?.data);
 const source = computed(() => active.value?.result?.preview_png || active.value?.image || '');
 const { zoom, viewBox, point, wheel, panFrom, reset: resetView } = useImageView(svg, size);
 const pairedImageStyle = computed(() => {
@@ -58,6 +59,19 @@ const measuredContours = computed(() => resultContours(active.value?.result));
 const fluorescenceDetail = computed(() => isFluorescence.value && props.large);
 const signal = computed(() => fluorescenceDetail.value ? measureFluorescenceContours(active.value?.result) : null);
 const pairOpen = ref(false), pairUnavailable = ref(false);
+const shift=computed(()=>active.value?.alignment||{dx:0,dy:0});
+function adjust(k:'dx'|'dy',e:Event){
+  if(active.value)active.value.alignment={...shift.value,[k]:Number((e.target as HTMLInputElement).value)};
+}
+async function align(){
+  const row=active.value,c=props.comparison;if(!row||!c)return;
+  try{
+    const body=new FormData();
+    body.append('bright',await (await fetch(c.src||'/api/samples/'+encodeURIComponent(c.file))).blob());
+    body.append('signal',await (await fetch(row.image)).blob());
+    row.alignment=await api('register',{method:'POST',body});
+  }catch(e){notify((e as Error).message,'error')}
+}
 const overlay = ref(false), blend = ref(.5);
 const fused = computed(() => pairOpen.value && props.comparison && overlay.value && !pairUnavailable.value);
 function togglePair() {
@@ -292,6 +306,10 @@ function exportOverlay() {
           <button :class="{active:!overlay}" :aria-pressed="!overlay" @click="overlay=false">并排</button>
           <button :class="{active:overlay}" :aria-pressed="overlay" @click="overlay=true">叠加</button>
         </div>
+        <div v-if="fused" class="batch-toolbar">
+          <button @click="align">自动对齐</button>
+          <label v-for="k in (['dx','dy'] as const)">Δ{{k[1]}} px<input style="width:66px" type="number" step=".05" :value="shift[k]" @input="adjust(k,$event)"/></label>
+        </div>
         <label v-if="fused">明场 {{Math.round(blend*100)}}%<input v-model.number="blend" type="range" aria-label="明场叠加透明度" min="0" max="1" step=".05"/></label>
         <span v-else>同步缩放与平移</span>
       </div>
@@ -315,7 +333,7 @@ function exportOverlay() {
           <image :href="source" :width="size.width" :height="size.height"
                  :class="{pixelated:sharpPixels}" :filter="isFluorescence&&enhanced?`url(#${lutId})`:undefined"
                  :style="isFluorescence?undefined:{filter:`contrast(${contrast})`}" />
-          <image v-if="fused&&comparison" class="brightfield-overlay" :class="{pixelated:sharpPixels}"
+          <image v-if="fused&&comparison" class="brightfield-overlay" :transform="'translate('+(-shift.dx)+' '+(-shift.dy)+')'" :class="{pixelated:sharpPixels}"
                  :href="comparison.src||'/api/samples/'+encodeURIComponent(comparison.file)" :width="size.width" :height="size.height"
                  :opacity="blend" style="mix-blend-mode:screen" @error="pairUnavailable=true"/>
           <image v-if="manualThreshold&&thresholdOverlay&&!drawing" :href="thresholdOverlay" :width="size.width" :height="size.height" class="pixelated" />
@@ -344,7 +362,7 @@ function exportOverlay() {
                   :data-vertex="i" fill="var(--warning)" stroke="var(--warning-surface)" stroke-width="1" vector-effect="non-scaling-stroke"/>
         </svg>
       </div>
-      <p v-if="pairOpen&&comparison" class="signal-frame-caption">{{fused?'Ch4 + Ch3 · 按像素叠加，未校正通道偏移':enhanced?'荧光增强 · Ch4':'荧光 · Ch4'}}</p>
+      <p v-if="pairOpen&&comparison" class="signal-frame-caption">{{fused?'Ch4 + Ch3 · 相对平移，仅供核对':enhanced?'荧光增强 · Ch4':'荧光 · Ch4'}}</p>
       </div>
       <div v-if="pairOpen&&comparison&&!fused" class="signal-frame">
         <div class="evidence-image signal-pair-image">
@@ -363,6 +381,13 @@ function exportOverlay() {
         </div>
         <span>{{pairOpen&&comparison&&!fused?'从荧光图拖动可同步平移':'滚轮缩放 · 放大后可拖动'}}</span>
       </div>
+      <details v-if="rawField&&active.field" class="raw-field">
+        <summary>核对未校正视野裁剪</summary>
+        <svg width="136" height="136" style="image-rendering:pixelated" :viewBox="[active.field.x,active.field.y,active.field.size,active.field.size].join(' ')">
+          <image :href="rawField.preview" :width="rawField.width" :height="rawField.height"/>
+        </svg>
+        <small>源平面映射预览 · 未去除邻胞</small>
+      </details>
       <div class="evidence-meta"><strong>{{active.name}}</strong><span v-if="active.result">{{size.width}} × {{size.height}} px</span></div>
       <p v-if="pairOpen&&comparison" class="muted">{{comparison.src?'已配对':'配对案例 · Cell'}} {{comparison.id}}</p>
       <p v-if="active.reference" class="reference-label">官方参考标签 <b>{{active.reference}}</b></p>

@@ -20,3 +20,15 @@ pass
 Windows Chromium 目视检查导入页、单细胞空态与结果、批量列表、实验统计、模型页。1366×768 下，示例统计首屏展示完整柱状图和待复核入口。390×844 下检查示例卡片和排版。三档视口测试另含 1920×1080。
 
 npm --prefix frontend run build 通过。Playwright 29 项通过，覆盖空态控件、调整选框、人工复核、示例隔离、未分组统计和折叠表格的离线导出。
+
+## 2026-12-15 · 工作台与视野交互
+
+核对首页、明场与荧光示例、配对切换、手动补框和缩放。明场教学图实测 72 个候选，58 个默认选中。此数量用于确认界面状态，不评价检出率。
+
+本轮在 Windows 本地运行。
+
+- `npm --prefix frontend run build` 通过。
+- `python -m pytest backend -q` 通过 30 项。
+- `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2` 通过 34 项，覆盖 1366×768、1920×1080、390×844 和减少动态效果设置。
+- `python scripts/check_deployment.py` 通过。
+- `python -I _tools/links.py --skip test-results` 断链 0 项。

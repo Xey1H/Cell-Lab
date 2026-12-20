@@ -9,10 +9,10 @@ if not exist ".venv\Scripts\python.exe" (
   py -3.11 -m venv .venv
   if errorlevel 1 goto failed
 )
-if not exist ".venv\cell-lab-0.4.ready" (
+if not exist ".venv\cell-lab-0.5.ready" (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt
   if errorlevel 1 goto failed
-  echo OK > ".venv\cell-lab-0.4.ready"
+  echo OK > ".venv\cell-lab-0.5.ready"
 )
 ".venv\Scripts\python.exe" scripts\weights.py
 if errorlevel 1 goto failed

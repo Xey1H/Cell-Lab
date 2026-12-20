@@ -6,6 +6,15 @@ app.mount('/', StaticFiles(directory=ROOT / 'frontend/dist', html=True), name='w
 
 if __name__ == '__main__':
     from threading import Timer
+    import socket
+    with socket.socket() as sock:
+        try:
+            sock.bind(('127.0.0.1',8011))
+        except OSError:
+            raise SystemExit('Port 8011 is in use. Close the running server or run uvicorn backend.web:app --port 8012.')
+    from .joint import integrity
+    for filename,state in integrity.items():
+        print('SHA-256',filename,state)
     import webbrowser
     import uvicorn
 

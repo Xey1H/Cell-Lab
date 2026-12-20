@@ -22,3 +22,15 @@ pass
 ## 2026-12-12 · 工作台 0.4
 
 通过范围：Conv16 运行 20 轮及冻结选择集比较；训练与验证图像指纹交集检查通过。项目适配层以合成标签测试拟合、重复图像冲突和按来源分折。只验证软件流程；外部数据验证未完成，未据此提升准确率声明。
+
+## 2026-12-15 · 联合识别、适用性与本地微调
+
+BBBC048 通过两个预处理流程的 4,698 对内部测试样本，未按新适用性筛除。明场、荧光、联合七阶段 Macro-F1 为 0.511、0.714、0.806，四阶段为 0.677、0.730、0.778。未在新仪器或新细胞系上独立验证。测试覆盖四级门控、M 回退、联合输出、特征适配和优先审核去重。
+
+本轮在 Windows 本地运行。
+
+- `npm --prefix frontend run build` 通过。
+- `python -m pytest backend -q` 通过 30 项。
+- `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2` 通过 34 项，覆盖 1366×768、1920×1080、390×844 和减少动态效果设置。
+- `python scripts/check_deployment.py` 通过。
+- `python -I _tools/links.py --skip test-results` 断链 0 项。

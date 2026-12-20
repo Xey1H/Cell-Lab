@@ -95,17 +95,25 @@ In the fluorescence image of Cell 32898, A and B mark the centers of two bright 
 | One cropped cell | 单细胞工作台 (Single-cell workspace) | Up to 10 MB. The brightfield model was trained on centered 66 × 66 px crops. Fluorescence crops require 66 × 66 px, 8-bit grayscale. |
 | A batch of crops | 批量与统计 → 批量列表 (Batch list) | Choose the channel and enter the experimental group. Import up to 5,000 images or 2,500 brightfield and fluorescence pairs per batch. |
 
+### Working with version 0.5
+
+- Queue multiple fields, assign a group and biological replicate ID, then inspect the automatic detections. Advanced settings include background correction, neighbor removal and an auxiliary measurement channel.
+- Pause or resume the batch and prioritize uncertain, diverse cells for review. A broad M call leaves the finer mitotic stage for review. The seven-stage model summary counts unresolved M calls separately. Out-of-domain images are excluded from automatic grading.
+- In **实验统计**, open **交互设门** to brush points and locate cells in their source field. Compare repeat-level proportions, inspect the montage and export an editable SVG or 300 DPI PNG with a bilingual caption.
+
+![PCA projection of 20 fluorescence samples and representative images by stage](docs/screenshots/quickstart/projection.png)
+
 ### Crop cells from a field of view
 
 Choose the imaging mode and drop a file into the workspace. Select a page for a multipage TIFF or a channel for a color image. Try **荧光示例** (Fluorescence example) if you have no images handy.
 
 1. Adjust **预计直径** (Estimated diameter) until the gold circle matches a typical cell. If the detector misses cells, move the sensitivity slider to the right and select **更新选框** (Update boxes).
-2. Inspect touching cells and cells near the edges. Use **补框** (Add box) to draw a missing box. Merge boxes if they cover two parts of the same cell. Tune the detector first, as rerunning it replaces manual edits.
-3. Select **批量分析** (Batch analysis). The app resizes selected crops to 66 × 66 px. To locate a crop later, return to the field and select **查看结果** (View results) or export the coordinates as CSV.
+2. Inspect touching cells and cells near the edges. Use **补框** to draw missing boxes or merge regions that belong to one cell. Redetection replaces manual edits.
+3. Select **批量分析**. The selected crops are resized to 66 × 66 px. Return to the spatial map and click a stage or cell. Export coordinates as CSV, or automatic instances as QuPath GeoJSON and 16-bit Fiji label TIFF. Keep the project to preserve manually added or merged boxes.
 
 ### Compare channels for the same cell
 
-Select **双通道配对** (Pair channels) in the batch list. Give each pair a shared ID, such as `01_Ch3.ome.jpg` for brightfield and `01_Ch4.ome.jpg` for fluorescence. The models predict independently. Filter by **双通道预测分歧** (Channel disagreement) to inspect conflicting results first. Side-by-side and overlay views use pixel coordinates. Check for any channel offset yourself.
+Select **双通道配对** (Pair channels) in the batch list. Give each pair a shared ID, such as `01_Ch3.ome.jpg` for brightfield and `01_Ch4.ome.jpg` for fluorescence. The models predict independently. Filter by **双通道预测分歧** (Channel disagreement) to inspect conflicting results first. In the fluorescence workspace choose **明场对照 → 叠加 → 自动对齐** to estimate a translation. Adjust the visual overlay by hand if needed. Once you have verified the pair, select **双通道联合** for a combined prediction. Alignment does not change the model input.
 
 ## Review and analyze results
 
@@ -119,11 +127,13 @@ In **实验统计** (Statistics), select a channel and experimental group to see
 
 ### Save projects and reuse labels
 
-Regular projects autosave in the current browser. Save a version under **项目 → 本机历史快照** (Local snapshots) or export a project file before moving to another computer. Snapshots keep the crops and coordinates. Back up the original field images separately.
+Regular projects autosave in the browser. Use **项目 → 本机项目管理** to search, rename or duplicate local snapshots. For transfer, export a `.celllab` archive containing original fields, crops, masks, review records and a results table. Legacy JSON projects still open.
 
-Under **模型与微调** (Models and fine-tuning), export a ZIP for each channel with images, `labels.csv` and `measurements.csv`. With at least three distinct, manually confirmed images per class, you can fit a four- or seven-stage classifier using the current model’s predictions. Training excludes built-in examples and bulk-accepted labels. The fitted classifier stays in your project and leaves the default model unchanged.
+Under **模型与微调** (Models and fine-tuning), export a ZIP for each channel with images, `labels.csv` and `measurements.csv`. With at least three distinct, manually confirmed images per class, you can fit a four- or seven-stage classifier using image features (222 brightfield or 50 fluorescence) and log probabilities. Older projects without vectors use probabilities alone. Training excludes built-in examples and bulk-accepted labels. The fitted classifier stays in your project and leaves the default model unchanged.
 
 ## Interpreting predictions
+
+[Paired benchmark](artifacts/joint/report.json) on 4,698 internal test pairs passing both preprocessing pipelines, before applicability screening. Seven-stage macro F1 was 0.511 for brightfield, 0.714 for fluorescence and 0.806 for fusion. Four-stage scores were 0.677, 0.730 and 0.778, respectively. The fusion weight was selected on a separate selection set. The table below uses each channel’s full evaluation cohort.
 
 Both models have only been evaluated internally on Jurkat cells from BBBC048. The counts below include only images that passed preprocessing, so the test sets differ slightly. Macro-F1 gives each of the seven stages equal weight, including rare stages.
 

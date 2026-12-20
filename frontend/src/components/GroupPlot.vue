@@ -39,7 +39,7 @@ function save(){
 const eligible=computed(()=>props.groups.slice(1).filter(g=>g.final.total>0));
 const duplicated=computed(()=>{
   const sources=props.rows.filter(s=>finalStage(s)).map(s=>s.field?.sha256||s.result?.image_sha256);
-  return sources.includes(undefined)||sources.length!==new Set(sources).size;
+  return props.rows.some(s=>s.replicate||s.field)||sources.includes(undefined)||sources.length!==new Set(sources).size;
 });
 let sequence=0;
 watch(()=>props.groups,()=>{sequence++;independent.value=false;result.value='';waiting.value=false;groupIndex.value=0});

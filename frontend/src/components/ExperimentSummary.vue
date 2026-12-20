@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import ResearchLab from './ResearchLab.vue';
 import { computed, ref, watch } from 'vue';
 import GroupPlot from './GroupPlot.vue';
 import { Download } from 'lucide-vue-next';
 import { stages, type Modality } from '../types';
 import { imaging } from '../imaging';
 
-import { starterMode, exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
+import { starterMode, predictedLabel, exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
 import { textFile } from '../services';
 
 const starterOnly=computed(()=>session.settings.starter==='BBBC048'&&session.samples.every(s=>!!s.exampleId));
@@ -20,11 +21,12 @@ const channel = ref<Modality>(props.initialChannel==='brightfield'||props.initia
 const four = ref(false), preview=ref(false);
 const rows = computed(()=>pool.value.filter(s=>recordModality(s)===channel.value));
 const labels = computed(()=>four.value ? ['G1','S','G2','M'] : [...stages]);
+const modelLabels=computed(()=>!four.value&&rows.value.some(s=>predictedLabel(s)==='M')?[...labels.value,'M']:labels.value);
 const table = ref<HTMLElement>();
 function distribution(items:CellRecord[], reviewed:boolean) {
-  const values=items.map(s=>reviewed?finalStage(s):!s.error && s.result?.prediction?.stage)
+  const values=items.map(s=>reviewed?finalStage(s):predictedLabel(s,four.value))
     .filter(Boolean).map(v=>four.value && !['G1','S','G2'].includes(String(v))?'M':v);
-  return { total:values.length, counts:labels.value.map(label=>values.filter(v=>v===label).length) };
+  return { total:values.length, counts:(reviewed?labels.value:modelLabels.value).map(label=>values.filter(v=>v===label).length) };
 }
 function groupRows(source:CellRecord[]){
   const entries = new Map<string,CellRecord[]>();
@@ -69,7 +71,8 @@ function report(){
     <button v-if="rows.length" class="primary" :disabled="projectBusy" @click="report"><Download :size="15"/>下载 HTML 报告</button>
   </div>
   <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2>{{exampleCount&&!includeExamples?"示例默认排除，勾选「纳入内置示例」可练习统计。":"导入样本后，可在这里对比各实验组。"}}</div>
-  <GroupPlot v-if="preview&&pending.length" preview :groups="preliminary" :labels="labels" :rows="rows" :fluorescence="false"/>
+  <ResearchLab v-if="rows.length" :rows="rows" :channel="channel" :labels="labels"/>
+  <GroupPlot v-if="preview&&pending.length" preview :groups="preliminary" :labels="modelLabels" :rows="rows" :fluorescence="false"/>
   <article v-if="rows.length" ref="table" class="lab-report" :class="{'has-chart':groups[0].final.total}">
     <section class="report-overview">
       <h2>{{session.name}} · {{imaging[channel].label}}</h2>
@@ -85,10 +88,10 @@ function report(){
     <section :class="{'model-totals':kind==='model'}" v-for="kind in (['final','model'] as const)" :key="kind">
       <details :open="kind==='final'&&groups[0].final.total>0">
       <summary>{{kind==='final'?'已采用阶段':'模型原始预测'}}</summary>
-      <small>{{kind==='final'?referenceCount?'示例参考取自 BBBC048 标签，未标成人工审核。':'包含人工审核与策略采用，后者未经人工确认。':'计入所有成功预测，包括待审核、无法判断和已排除的样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':''}}</small>
-      <table><thead><tr><th>实验组</th><th>纳入 / 总数</th><th v-for="label in labels" :key="label">{{label}}</th></tr></thead>
+      <small>{{kind==='final'?referenceCount?'示例参考取自 BBBC048 标签，未标成人工审核。':'包含人工审核与策略采用，后者未经人工确认。':'包括未采用的候选，剔除超范围和不合格样本。'}}百分比按本行纳入数计算。{{four?'M 合并前期、中期、后期和末期的标签。':kind==='model'&&modelLabels.length>7?'M 表示子阶段待复核。':''}}</small>
+      <table><thead><tr><th>实验组</th><th>纳入 / 总数</th><th v-for="label in (kind==='model'?modelLabels:labels)"  :key="label">{{label}}</th></tr></thead>
         <tbody><tr v-for="(g,i) in groups" :key="i"><th>{{g.name}}</th><td data-column="纳入 / 总数">{{g[kind].total}} / {{g.n}}</td>
-          <td v-for="(n,j) in g[kind].counts" :key="j" :data-column="labels[j]">{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>
+          <td v-for="(n,j) in g[kind].counts" :key="j" :data-column="(kind==='model'?modelLabels:labels)[j]" >{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>
         </tr></tbody>
       </table>
       </details>
@@ -100,7 +103,7 @@ function report(){
           <td data-column="样本 / 实验组">{{s.name}}<small>{{s.group||'未分组'}} {{s.exampleId?'· 示例':''}}</small></td>
           <td data-column="模型 / 版本">{{s.result?.model_info?.name||'—'}}<small>{{s.result?.model_info?.version}}</small></td>
           <td data-column="测量 · px²">{{channel==='fluorescence'?'荧光前景':'细胞面积'}}<small>{{(s.result?.features.foreground_px2??s.result?.features.area_px2)?.toFixed(1)??'—'}}</small></td>
-          <td data-column="预测 / 参考">{{s.error?'—':s.result?.prediction?.stage||'—'}}<small>参考 {{s.reference||'—'}}</small></td>
+          <td data-column="预测 / 参考">{{predictedLabel(s,four)||'—'}}<small>参考 {{s.reference||'—'}}</small></td>
           <td data-column="质量 / 分割">{{s.error||s.result?.quality?.warnings?.join('；')||s.result?.quality?.status||'—'}}<small v-if="s.result">{{s.result.segmentation?.modified?'人工修正':'自动分割'}}</small></td>
           <td data-column="复核 / 采用">{{outcome(s)}} <strong v-if="finalStage(s)">{{finalStage(s)}}</strong></td>
           <td data-column="配对 / 备注">{{pairStatus(s)}} {{s.notes||'—'}}<small v-if="s.pairId">配对 {{s.pairId}}</small></td>

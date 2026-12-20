@@ -26,6 +26,7 @@ def database():
         with db:
             db.execute('CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT, n INTEGER, saved TEXT, body BLOB)')
             db.execute('CREATE TABLE IF NOT EXISTS images (project TEXT, digest TEXT, body BLOB, PRIMARY KEY(project,digest))')
+            db.execute('CREATE TABLE IF NOT EXISTS counts (id TEXT PRIMARY KEY, reviewed INTEGER, fields INTEGER)')
             yield db
     finally:
         db.close()
@@ -34,8 +35,8 @@ def database():
 @router.get('')
 def projects():
     with database() as db:
-        return [dict(id=i,name=name,count=n,saved=t) for i,name,n,t in
-                db.execute('SELECT id,name,n,saved FROM projects ORDER BY rowid DESC')]
+        return [dict(id=i,name=name,count=n,saved=t,reviewed=r,fields=f) for i,name,n,t,r,f in
+                db.execute('SELECT projects.id,name,n,saved,reviewed,fields FROM projects LEFT JOIN counts USING(id) ORDER BY projects.rowid DESC')]
 
 
 def snapshot(raw):
@@ -62,6 +63,8 @@ def snapshot(raw):
     with database() as db:
         db.execute("INSERT INTO projects VALUES(?,?,?,datetime('now'),?)",
                    (key,str(project.get('name',''))[:120],len(project['samples']),zlib.compress(json.dumps(project,ensure_ascii=False).encode(),2)))
+        db.execute('INSERT INTO counts VALUES(?,?,?)',(key,sum(bool(s.get('reviewed')) for s in project['samples']),
+                   len(project.get('fields',[]))))
         db.executemany('INSERT INTO images VALUES(?,?,?)', ((key,h,b) for h,b in files.items()))
     return {'id':key}
 
@@ -97,6 +100,22 @@ def remove(key: str, request: Request):
     if request.headers.get('x-cell-lab')!='local':
         raise ImageFailure('PROJECT_HEADER','请从本地工作台操作。')
     with database() as db:
+        db.execute('DELETE FROM counts WHERE id=?',(key,))
         db.execute('DELETE FROM images WHERE project=?',(key,))
         db.execute('DELETE FROM projects WHERE id=?',(key,))
     return {'deleted':key}
+
+
+@router.patch('/{key}')
+def rename(key:str,request:Request,name:str):
+    if request.headers.get('x-cell-lab')!='local' or not 0<len(name.strip())<=120:
+        raise ImageFailure('PROJECT_NAME','请在本机输入有效项目名。')
+    with database() as db:
+        row=db.execute('SELECT body FROM projects WHERE id=?',(key,)).fetchone()
+        if not row:
+            raise ImageFailure('PROJECT_MISSING','项目不存在')
+        project=json.loads(zlib.decompress(row[0]))
+        project['name']=name.strip()
+        db.execute("UPDATE projects SET name=?,saved=datetime('now'),body=? WHERE id=?",
+                   (name.strip(),zlib.compress(json.dumps(project).encode(),2),key))
+    return {'id':key}

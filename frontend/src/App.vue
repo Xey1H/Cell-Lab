@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,onMounted,watch,nextTick} from 'vue';import {useRoute} from 'vue-router';
 import {Atom,Github,Scan,Box,FlaskConical,BrainCircuit,FolderOpen,Save,Download,HelpCircle,FilePlus2,ChevronDown,Pencil} from 'lucide-vue-next';
+import {archiveProject} from './archive';
 import {starterMode,starterLink,session,saveStatus,storageError,initializeSession,refreshServices,health,projectFile,importProject,exportBundle,newProject,projectBusy} from './session';
 import { confirmAction, notify } from './feedback';
 import ProjectLibrary from './components/ProjectLibrary.vue';
@@ -64,7 +65,7 @@ async function load(event: Event) {
 }
 async function fresh() {
   closeMenu();
-  if (session.samples.length && !await confirmAction('新建项目', '当前项目的样本和审核记录将被清空。可先导出项目文件留存。', '新建项目')) return;
+  if ((session.samples.length||session.fields.length) && !await confirmAction('新建项目', '当前项目的样本和审核记录将被清空。可先导出项目文件留存。', '新建项目')) return;
   try {
     newProject();
     notify('已新建项目。');
@@ -74,7 +75,7 @@ async function fresh() {
 }
 </script>
 <template><div class="app-shell">
-<header class="topbar"><RouterLink class="brand" to="/field"><Atom :size="23"/><strong>CellCycle<span>Lab</span></strong><span class="version">0.4</span></RouterLink>
+<header class="topbar"><RouterLink class="brand" to="/field"><Atom :size="23"/><strong>CellCycle<span>Lab</span></strong><span class="version">0.5</span></RouterLink>
 <nav aria-label="主导航">
   <RouterLink to="/field" active-class="active"><Scan :size="16"/>视野分析</RouterLink>
   <RouterLink :to="studioPath" active-class="active"><Box :size="16"/>单细胞工作台</RouterLink>
@@ -99,17 +100,18 @@ async function fresh() {
       </div>
       <template v-if="!starterMode">
       <a class="starter-menu" :href="starterLink" target="_blank" rel="noopener" @click="closeMenu"><Box :size="16"/>打开完整示例<small>BBBC048 ↗</small></a>
-      <button @click="closeMenu();library?.open()"><FolderOpen :size="16"/>本机历史快照</button>
+      <button @click="closeMenu();library?.open()"><FolderOpen :size="16"/>本机项目管理</button>
       <button aria-label="新建项目" :disabled="projectBusy" @click="fresh"><FilePlus2 :size="16"/>新建项目</button>
       <button aria-label="打开本地项目" :disabled="projectBusy" @click="closeMenu(); projectInput?.click()"><FolderOpen :size="16"/>打开本地项目</button>
       </template>
+      <button :disabled="projectBusy" @click="closeMenu();archiveProject().catch(e=>notify(e.message,'error'))"><Download :size="16"/>完整归档 .celllab</button>
       <button aria-label="保存项目文件" @click="closeMenu(); projectFile()"><Save :size="16"/>保存项目文件</button>
       <button aria-label="导出完整结果包" :disabled="!session.samples.length" @click="closeMenu(); exportBundle().catch(e=>notify(e.message, 'error'))"><Download :size="16"/>导出完整结果包<small>ZIP</small></button>
     </div>
   </details>
   <RouterLink class="guide-link" to="/guide"><HelpCircle :size="16"/>入门</RouterLink>
 </div>
-<button class="service" @click="refreshServices" title="刷新服务状态"><i :class="{ready:serviceReady}"></i>{{serviceLabel}}</button><input ref="projectInput" type="file" accept=".json" hidden @change="load"/>
+<button class="service" @click="refreshServices" title="刷新服务状态"><i :class="{ready:serviceReady}"></i>{{serviceLabel}}</button><input ref="projectInput" type="file" accept=".json,.celllab" hidden @change="load"/>
 </header>
 <AppFeedback /><ProjectLibrary v-if="!starterMode" ref="library"/>
 <div v-if="starterMode&&boot" class="starter-strip">

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import {computed,onDeactivated,onBeforeUnmount,ref} from 'vue';
-import {starterLink,starterMode} from '../session';
+import {examples,starterLink,starterMode} from '../session';
 import {biology,defaultLayers} from '../renderer/stages';
 import {stages,type Stage,type RenderOptions} from '../types';
 import CellIllustration from './CellIllustration.vue';
+const real=ref(false);
+const subject=computed(()=>examples.fluorescence.find(e=>e.reference_stage===current.value));
 const english=ref(false);
 const t=(zh:string,en:string)=>english.value?en:zh;
 const index=ref(0),quiz=ref(false),answer=ref<Stage>(),playing=ref(false);
@@ -42,19 +44,25 @@ onDeactivated(stop);onBeforeUnmount(stop);
   </nav>
   <details><summary>{{t('工作台快捷键','Workspace shortcuts')}}</summary><p>{{t('← / → 切换阶段 · 空格播放或暂停 · R 重置视角 · F 适合画布 · Esc 退出聚焦 · Ctrl + Enter 保存并继续审核','← / → change stage · Space play or pause · R reset · F fit · Esc exit focus · Ctrl + Enter save and advance')}}</p></details>
   <section>
-    <div class="lesson-art"><div v-if="quiz&&answer!==current" class="quiz-hidden">? <small>{{t('答对后显示插图','Answer correctly to reveal the diagram')}}</small></div><Transition v-else name="lesson"><CellIllustration :key="current" :options="options" background="#020305"/></Transition></div>
+    <div class="lesson-art"><img v-if="real&&quiz&&subject" :src="subject.src||'/api/fluorescence/samples/'+subject.file" alt="Ch4" style="object-fit:contain;width:100%;height:100%;image-rendering:pixelated"/><div v-else-if="quiz&&answer!==current" class="quiz-hidden">? <small>{{t('答对后显示插图','Answer correctly to reveal the diagram')}}</small></div><Transition v-else name="lesson"><CellIllustration :key="current" :options="options" background="#020305"/></Transition></div>
     <article>
       <small>{{quiz?t('阶段测验','Quiz'):t('周期导览','Cell cycle')}} · {{index+1}} / 7</small>
-      <h2>{{quiz?t('描述对应哪个阶段？','Which stage fits this description?'):t(biology[current].zh,current)}}</h2>
-      <p>{{t(prompt,descriptions[current])}}</p>
+      <h2>{{real&&quiz?t('根据真实 Ch4 图判断参考阶段','Identify the Ch4 reference stage'):quiz?t('描述对应哪个阶段？','Which stage fits this description?'):t(biology[current].zh,current)}}</h2>
+      <p v-if="!real||!quiz||answer===current">{{t(prompt,descriptions[current])}}</p>
       <div class="lesson-list"><button v-for="(s,i) in stages" :key="s" :class="{chosen:quiz?answer===s:current===s}" @click="quiz?answer=s:index=i">{{t(i<3?s:biology[s].zh,s)}}</button></div>
       <p v-if="quiz&&answer" role="status">{{answer===current?t('回答正确。','Correct.'):t('再看一次结构变化，试试其他阶段。','Look at the structural changes and try again.')}}</p>
       <button v-if="!quiz" class="primary" @click="start">{{playing?t('暂停','Pause'):t('播放讲解','Play tour')}}</button>
       <button v-else class="primary" :disabled="answer!==current" @click="index=(index+1)%7;answer=undefined">{{t('下一题','Next')}}</button>
-      <button @click="change">{{quiz?t('返回导览','Back to tour'):t('开始测验','Take quiz')}}</button>
+      <button v-if="!quiz" @click="change();real=true">{{t('看真实细胞识阶段','Microscopy quiz')}}</button>
+      <button @click="change();real=false">{{quiz?t('返回导览','Back to tour'):t('开始测验','Take quiz')}}</button>
       <p><small>{{t('概念插图用于比较阶段特征，不代表实测细胞的连续变化。','These illustrations show typical features, not a time series of a measured cell.')}}</small></p>
     </article>
   </section>
+  <details><summary>{{t('易混淆阶段对照','Compare stages')}}</summary>
+    <p>{{t('G1 / G2 · 形态可重叠，需结合校准的 DNA 含量。','G1 / G2 · Shapes overlap. Check calibrated DNA content.')}}</p>
+    <p>{{t('G2 / 前期 · 观察染色质是否开始凝缩。','G2 / Prophase · Look for chromatin condensation.')}}</p>
+    <p>{{t('后期 / 末期 · 区分染色体分离与两个核的重新形成。','Anaphase / Telophase · Separating chromosomes or two re-forming nuclei?')}}</p>
+  </details>
 </main>
 </template>
 <style scoped>

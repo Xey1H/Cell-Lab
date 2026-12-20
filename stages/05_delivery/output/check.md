@@ -99,3 +99,15 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 npm --prefix frontend run build 通过，Three.js、ECharts 仍有分包大小提示。python -m pytest backend -q 通过 22 项，依赖给出 7 条弃用提示。设置 CELLCYCLE_TEST_URL 为 http://127.0.0.1:5174 后执行 npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2，29 项通过。
 
 核对视野、单细胞、批量和模型页面的截图及浏览器交互。导出检查覆盖白底 SVG、HTML 中的逐图明细与模型原始预测。使用 python -I _tools/links.py --skip test-results 和 git diff --check 检查链接与补丁格式。
+
+## 2026-12-15 · v0.5.0 本地交付
+
+检查压缩包 CRC 与当前 dist、预训练包及使用说明一致。隔离部署无外部数据集，三份模型相关文件通过 SHA-256 自检，20 对内置示例的 40 张预测与打包模型一致。本机 Chromium 目视检查明场与荧光框选、配对原图、后期标注图及 PCA 胶片。前端仍有大分块提示，后端依赖有弃用警告。
+
+本轮在 Windows 本地运行。
+
+- `npm --prefix frontend run build` 通过。
+- `python -m pytest backend -q` 通过 30 项。
+- `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2` 通过 34 项，覆盖 1366×768、1920×1080、390×844 和减少动态效果设置。
+- `python scripts/check_deployment.py` 通过。
+- `python -I _tools/links.py --skip test-results` 断链 0 项。

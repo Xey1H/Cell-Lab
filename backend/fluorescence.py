@@ -13,6 +13,7 @@ from scipy.ndimage import binary_fill_holes, gaussian_filter
 from skimage.filters import threshold_otsu
 from skimage.measure import find_contours, label, regionprops
 
+from .joint import applicability, decision, explain, integrity, ROOT
 from .calibration import temperature_probabilities
 from .preprocessing import ImageFailure
 from .schemas import STAGES, ZH
@@ -142,6 +143,8 @@ def extract(raw: bytes, *, preview: bool = False) -> dict:
         stream = io.BytesIO()
         Image.fromarray(np.rint(image * 255).astype(np.uint8)).save(stream, format="PNG")
         result.update(
+            applicability=applicability(image,mask,result["vector"],"fluorescence",
+                significant[1].area/significant[0].area if len(significant)>1 else 0),
             preview_png="data:image/png;base64," + base64.b64encode(stream.getvalue()).decode(),
             segmentation={"threshold": float(cutoff), "polarity": "bright", "method": "荧光自动分割", "modified": False},
             **contour_evidence(image, mask, len(retained)),
@@ -154,7 +157,7 @@ class FluorescencePredictor:
         self.report_path = directory / "eval_report.json"
         self.bundle = None
         model_path = directory / "model.joblib"
-        if model_path.is_file():
+        if model_path.is_file() and (directory!=ROOT/"fluorescence" or integrity["fluorescence/model.joblib"]=="ok"):
             try:
                 bundle = joblib.load(model_path)
                 if bundle["features"] != FEATURES or bundle["version"] != VERSION:
@@ -192,7 +195,8 @@ class FluorescencePredictor:
                 measured["segmentation"]["input_contours"] = manual_contours
             measured["warnings"].append("轮廓和测量已人工修正，预测仍基于自动分割。")
         prediction = None
-        if self.bundle:
+        measured["feature_vector"]=vector.tolist()
+        if self.bundle and measured["applicability"]["status"]!="rejected":
             probabilities = temperature_probabilities(
                 self.bundle["model"].predict_proba(vector[None, :]), self.bundle["temperature"],
             )[0]
@@ -203,7 +207,12 @@ class FluorescencePredictor:
                 reasons.append("该阶段的策略验证样本不足，需人工复核")
             elif probabilities[index] < threshold:
                 reasons.append("未达到该阶段的内部复核门槛")
+            measured["explanation"]=explain(self.bundle,vector[None,:],index)
+            reasons.extend(measured["applicability"]["reasons"])
+            if decision(probabilities,self.bundle["policy"])["fallback"]:
+                reasons.append("分裂期子阶段需人工区分")
             prediction = {
+                "decision":decision(probabilities,self.bundle["policy"]),
                 "stage": STAGES[index], "stage_zh": ZH[index],
                 "probabilities": dict(zip(STAGES, map(float, probabilities))),
                 "max_probability": float(probabilities[index]), "review_reasons": reasons,

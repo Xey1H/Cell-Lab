@@ -94,3 +94,11 @@ Windows 包位于 data/CellCycleLab-0.4-Windows.zip。验证命令及范围见[�
 ## 2026-12-14 · 精简操作与信息层级
 
 更新[界面规范](../../../docs/surface.md)、[使用指南](../../../docs/quickstart.md)和两版 README 共用的 5 张 1536×880 截图。保留原示例来源和阶段，截图由本机 Chromium 直接采集。普通项目可训练，完整示例仅展示模型资料。交付范围和命令见[检查](check.md)。交付分支为 Xey1H/Cell-Lab 的 main。
+
+## 2026-12-15 · v0.5.0 本地交付
+
+已更新中英文 README、快速开始、设计说明及六张截图。视野支持队列、分块检查点和 .celllab 项目往返。交互设门关联缩略图与视野。统计按独立生物学重复汇总，支持 PCA、真实细胞胶片、双语图注和 A/B/C 拼版。组间检验要求确认独立重复，荧光参考峰需对照校准。
+
+Windows 包位于 data/CellCycleLab-0.5-Windows.zip。首次运行需要 Python 3.11 与网络。已执行 `python scripts/windows_bundle.py`。解压包在临时目录使用现有 Python 环境通过首页、模型状态与示例加载检查。未在新 Windows、macOS、Linux 或 Docker 环境试装。
+
+本轮构建、后端和 Chromium 测试通过，命令和范围见[同阶段验收](check.md)。下一步用独立显微镜的带标注视野复核框选、适用性和分期表现。

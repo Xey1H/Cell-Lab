@@ -51,7 +51,7 @@ test('field, reviewed intensity plot, project snapshots and label export',async(
   await expect(button('训练本地适配层')).toBeDisabled();
   await expect(page.locator('section.local-tools')).toContainText('还缺 11 张');
   await page.locator('.project-menu summary').click();
-  await button(/本机历史快照/).click();
+  await button(/本机项目管理/).click();
   const response=page.waitForResponse(r=>r.url().endsWith('/api/projects')&&r.request().method()==='POST');
   await button(/保存当前快照/).click();
   const {id}=await (await response).json();

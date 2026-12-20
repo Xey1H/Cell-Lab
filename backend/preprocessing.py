@@ -17,7 +17,7 @@ class ImageFailure(ValueError):
         super().__init__(message)
         self.code = code
 
-def extract(raw: bytes, threshold_override=None, polarity='auto', manual_contour=None):
+def extract(raw: bytes, *, gate=False, threshold_override=None, polarity='auto', manual_contour=None):
     try:
         with Image.open(io.BytesIO(raw)) as im:
             if im.mode.startswith(('I','F')) or getattr(im,'n_frames',1)>1:
@@ -87,7 +87,12 @@ def extract(raw: bytes, threshold_override=None, polarity='auto', manual_contour
     if (w,h)!=(66,66):warnings.append('图像尺寸与训练用 66×66 明场裁剪不同，适用性未经验证')
     if manual_contour or threshold_override is not None or polarity!='auto':warnings.append('分割参数经人工调整；模型概率与拒判规则未对该处理方式验证')
     preview=io.BytesIO();Image.fromarray(np.rint(a*255).astype(np.uint8)).save(preview,format='PNG')
-    return {'image_size':{'width':w,'height':h},'preview_png':'data:image/png;base64,'+base64.b64encode(preview.getvalue()).decode(), 'contour':[[round(float(x),2),round(float(y),2)] for y,x in contour],
+    extra={}
+    if gate:
+        from .joint import applicability
+        other=max((r.area for _,r in candidates if r is not reg and not mask[tuple(r.coords.T)].any()),default=0)
+        extra['applicability']=applicability(a,mask,np.array(values),'brightfield',other/reg.area)
+    return {**extra,'image_size':{'width':w,'height':h},'preview_png':'data:image/png;base64,'+base64.b64encode(preview.getvalue()).decode(), 'contour':[[round(float(x),2),round(float(y),2)] for y,x in contour],
             'segmentation':{'threshold':float(threshold),'polarity':polarity,'method':'manual polygon' if manual_contour else 'Otsu' if threshold_override is None else 'manual threshold','modified':bool(manual_contour or threshold_override is not None or polarity!='auto')},
             'features':dict(zip(FEATURES,map(float,values))),
             'quality':{'status':'warning' if warnings else 'ok','warnings':warnings}}

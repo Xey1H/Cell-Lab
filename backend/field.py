@@ -9,6 +9,7 @@ import numpy as np
 import tifffile
 from PIL import Image, ImageOps
 from scipy import ndimage as ndi
+from skimage.measure import find_contours, approximate_polygon
 from skimage.feature import peak_local_max
 from skimage.filters import threshold_otsu
 from skimage.segmentation import watershed
@@ -79,7 +80,62 @@ def decode_plane(raw, plane, channel):
         raise ImageFailure('FIELD_TYPE', '请选择数值有限的灰度图像。')
     return a, pages, scale
 
-def detect(raw, mode, diameter, sensitivity, plane=0, channel='gray', split=True):
+def normalize_field(a, mode, diameter):
+    # Separable large kernels keep memory bounded for full microscope fields.
+    size=2*diameter+1
+    if mode=='fluorescence':
+        return np.maximum(a-ndi.grey_opening(a,size=(size,size)),0)
+    background=ndi.uniform_filter(ndi.uniform_filter(a,size),size)
+    floor=max(1.,float(np.percentile(background,90))*.12)
+    return (a+floor)/(background+floor)*np.median(background+floor)-floor
+
+
+def estimate(a, mode):
+    v=ndi.gaussian_filter(a,1)
+    contrast=np.abs(v-ndi.uniform_filter(v,65)) if mode=='brightfield' else normalize_field(v,mode,32)
+    mask=ndi.binary_fill_holes(ndi.binary_closing(contrast>max(2,threshold_otsu(contrast)),iterations=2))
+    lab,n=ndi.label(mask)
+    areas=np.bincount(lab.ravel())[1:]
+    valid=(areas>=40)&(areas<min(a.size*.3,206000))
+    if not valid.any():
+        return 32
+    distance=ndi.distance_transform_edt(mask)
+    widths=ndi.maximum(distance,lab,np.flatnonzero(valid)+1)*2
+    return int(np.clip(round(np.median(np.sqrt(4*areas[valid]/np.pi)*.45+widths*.55)),6,512))
+
+
+def erase_neighbors(a, labels, current):
+    other=(labels>0)&(labels!=current)
+    bg=a[labels==0]
+    if not other.any() or not bg.size:
+        return a
+    blend=np.maximum(other,ndi.gaussian_filter(other.astype('f'),.8))
+    blend[labels==current]=0
+    return a+(np.median(bg)-a)*blend
+
+
+def png(image):
+    stream=io.BytesIO()
+    Image.fromarray(image).save(stream,format='PNG')
+    return 'data:image/png;base64,'+base64.b64encode(stream.getvalue()).decode()
+
+
+def register(bright,signal):
+    from skimage.registration import phase_cross_correlation
+    if bright.shape!=signal.shape:
+        raise ImageFailure('PAIR_SIZE','两个通道需为相同视野、相同尺寸。')
+    gradient=ndi.gaussian_gradient_magnitude(bright.astype('f'),1.)
+    if min(np.std(gradient),np.std(signal))<1e-7:
+        raise ImageFailure('PAIR_SIGNAL','信号不足，无法对齐。')
+    (dy,dx),_,_=phase_cross_correlation(gradient-gradient.mean(),signal.astype('f')-signal.mean(),
+                                       upsample_factor=20,normalization=None)
+    aligned=ndi.shift(signal.astype('f'),(dy,dx),order=1,mode='constant')
+    return float(dx),float(dy),aligned
+
+
+def detect(raw, mode, diameter, sensitivity, plane=0, channel='gray', split=True,
+           flatfield=True, erase=True, aux_plane=None, aux_channel='gray'):
+
     a, pages, pixel = decode_plane(raw, plane, channel)
     h, w = a.shape
     low, high = np.percentile(a, [.1, 99.9])
@@ -89,7 +145,15 @@ def detect(raw, mode, diameter, sensitivity, plane=0, channel='gray', split=True
         raise ImageFailure('FIELD_FLAT', '当前平面没有灰度变化，请检查页码和通道。')
     scaled = np.clip((a.astype('f') - float(low)) * (255 / float(high-low)), 0, 255).astype('f')
     image = np.rint(scaled).astype('uint8')
-    smooth = ndi.gaussian_filter(scaled, max(.8, diameter / 28))
+    estimated=estimate(scaled,mode)
+    diameter=diameter or estimated
+    corrected=normalize_field(scaled,mode,diameter) if flatfield else scaled
+    aux=None
+    if aux_plane is not None:
+        aux=decode_plane(raw,aux_plane,aux_channel)[0].astype('f')
+        if aux.shape!=a.shape:
+            raise ImageFailure('AUX_SIZE','辅助通道的宽高需与主通道一致。')
+    smooth = ndi.gaussian_filter(corrected, max(.8, diameter / 28))
     if mode == 'brightfield':
         contrast = np.abs(smooth - ndi.uniform_filter(smooth, size=diameter * 2 + 1))
     else:
@@ -125,12 +189,34 @@ def detect(raw, mode, diameter, sensitivity, plane=0, channel='gray', split=True
         side = min(w, h, int(max(size * 1.85, diameter * 1.35)))
         x, y = (sx.start+sx.stop-side)//2, (sy.start+sy.stop-side)//2
         edge = x < 0 or y < 0 or x+side > w or y+side > h
-        boxes.append(dict(x=max(0,min(x,w-side)), y=max(0,min(y,h-side)), size=side, edge=edge))
+        region=labels[bounds]==index
+        points=max(find_contours(np.pad(region,1),.5),key=len)
+        polygon=approximate_polygon(points,.6)[:,::-1]+[sx.start-.5,sy.start-.5]
+        boxes.append(dict(instance=index,polygon=polygon.tolist(),area=int(areas[index]),
+                          equivalent_diameter=math.sqrt(4*areas[index]/math.pi),x=max(0,min(x,w-side)), y=max(0,min(y,h-side)), size=side, edge=edge))
     if len(boxes)>5000:
         raise ImageFailure('FIELD_CROWD','候选超过 5000，请分区域导入。')
-    stream = io.BytesIO()
-    Image.fromarray(image).save(stream, format='PNG')
-    return dict(width=w, height=h, plane=plane+1, pages=pages, channel=channel, pixel=pixel,
-                sha256=hashlib.sha256(raw).hexdigest(), dtype=str(a.dtype), gray_range=[float(low),float(high)],
-                preview='data:image/png;base64,'+base64.b64encode(stream.getvalue()).decode(),
-                boxes=sorted(boxes, key=lambda b:(b['y'],b['x'])))
+    boxes.sort(key=lambda b:(b['y'],b['x']))
+    lookup=np.zeros(len(areas),dtype='uint16')
+    for number,box in enumerate(boxes,1):
+        i,x,y,size=(box[k] for k in ('instance','x','y','size'))
+        roi=np.s_[y:y+size,x:x+size]
+        lab=labels[roi]
+        crop=corrected[roi]
+        if erase:
+            crop=erase_neighbors(crop,lab,i)
+        if aux is not None:
+            bg=aux[roi][lab==0]
+            if bg.size:
+                values=aux[roi][lab==i].astype(float)-float(np.median(bg))
+                box.update(aux_mean=float(values.mean()),aux_integral=float(values.sum()))
+        box['crop']=png(np.asarray(Image.fromarray(np.clip(np.rint(crop),0,255).astype('uint8')).resize((66,66))))
+        lookup[i]=number
+        box['instance']=number
+    stream=io.BytesIO()
+    tifffile.imwrite(stream,lookup[labels],compression='deflate',metadata=None)
+    return dict(width=w,height=h,plane=plane+1,pages=pages,channel=channel,pixel=pixel,
+                sha256=hashlib.sha256(raw).hexdigest(),dtype=str(a.dtype),gray_range=[float(low),float(high)],
+                preview=png(image),corrected=png(np.rint(corrected).clip(0,255).astype('uint8')) if flatfield else None,
+                estimated_diameter=estimated,diameter=diameter,label_tiff=base64.b64encode(stream.getvalue()).decode(),
+                boxes=boxes)

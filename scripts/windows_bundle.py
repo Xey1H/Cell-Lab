@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
-out = root/'data/CellCycleLab-0.4-Windows.zip'
+out = root/'data/CellCycleLab-0.5-Windows.zip'
 out.parent.mkdir(exist_ok=True)
 paths = ['Start-CellCycleLab.cmd','requirements.txt','scripts/weights.py','artifacts/pretrained.zip',
          'artifacts/eval_report.json','artifacts/feature_schema.json','artifacts/fluorescence/eval_report.json',

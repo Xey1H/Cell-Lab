@@ -23,7 +23,7 @@ function connect(event:Event){
 }
 function detach(){
   const other=mate(s.value);
-  if(other){delete other.pairId;delete other.policyAdopted;}
+  delete s.value.joint;delete s.value.alignment;if(other){delete other.joint;delete other.alignment;delete other.pairId;delete other.policyAdopted;}
   delete s.value.policyAdopted;
   delete s.value.pairId;
 }
@@ -39,12 +39,13 @@ function reopen(){
   s.value.reviewed=false;
   delete s.value.disposition;
 }
+const explicit=computed(()=>['out_of_domain','rejected'].includes(s.value.result?.applicability?.status||'')||s.value.result?.prediction?.decision?.fallback);
 function commit(disposition?:CellRecord['disposition']){
   const row=s.value;
   if(projectBusy.value||row.error||!row.result)return;
   if(!disposition){
     if(!row.checked){notify('请先检查原图与分割。','warning');return;}
-    const stage=row.manualStage||row.result.prediction?.stage;
+    const stage=row.manualStage||(!explicit.value&&row.result.prediction?.stage);
     if(!stage){notify('请指定人工阶段。','warning');return;}
     row.manualStage=stage;
   }else row.manualStage='';
@@ -52,6 +53,7 @@ function commit(disposition?:CellRecord['disposition']){
   delete row.referenceAdopted;
   delete row.policyAdopted;
   row.reviewed=true;
+  (row.audit??=[]).push({time:new Date().toISOString(),action:disposition||'确认',stage:row.manualStage,notes:row.notes});
   notify(row.name+' · '+outcome(row)+' '+finalStage(row));
 }
 function advance(){
@@ -72,7 +74,7 @@ onDeactivated(()=>window.removeEventListener('keydown',key));
 onBeforeUnmount(()=>window.removeEventListener('keydown',key));
 function groupChange(){
   const other=mate(s.value);
-  if(other)other.group=s.value.group;
+  if(other){other.group=s.value.group;other.replicate=s.value.replicate;}
 }
 </script>
 <template>
@@ -82,7 +84,7 @@ function groupChange(){
   <label class="checkbox-label"><input v-model="s.checked" @change="reopen" type="checkbox"/>已检查原图与分割</label>
   <div v-if="s.result&&!s.error" class="decision-grid">
     <template v-if="!s.reviewed&&!s.policyAdopted&&!s.referenceAdopted">
-      <button class="primary" :disabled="projectBusy||!s.checked||(!s.manualStage&&!s.result.prediction)" @click="commit()">{{s.manualStage && s.manualStage!==s.result.prediction?.stage?'采用 '+s.manualStage:'确认预测'}}</button>
+      <button class="primary" :disabled="projectBusy||!s.checked||(!s.manualStage&&(explicit||!s.result.prediction))" @click="commit()">{{s.manualStage && s.manualStage!==s.result.prediction?.stage?'采用 '+s.manualStage:'确认预测'}}</button>
       <button class="secondary" :disabled="projectBusy" @click="advance" v-if="next">稍后复核</button>
       <button :disabled="projectBusy" @click="commit('unknown')">无法判断</button>
       <button :disabled="projectBusy" @click="commit('excluded')">排除样本</button>
@@ -95,6 +97,7 @@ function groupChange(){
   </div>
   <small v-if="next">Ctrl + Enter · 保存并转到同通道下一张</small>
   <label class="group-name">实验组<input v-model.trim="s.group" maxlength="40" placeholder="未分组" @change="groupChange"/></label>
+  <label class="group-name">生物学重复<input v-model.trim="s.replicate" maxlength="40" placeholder="如 Rep 1" @change="groupChange"/></label>
   <button v-if="s.pairId" class="quiet" :disabled="projectBusy" @click="detach">解除双通道配对</button>
   <label v-else-if="!s.exampleId&&s.result&&!s.error&&options.length" class="group-name">
     通道配对

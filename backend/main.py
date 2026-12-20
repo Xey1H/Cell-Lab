@@ -13,7 +13,8 @@ from .experiments import router as experiment_router
 from .library import router as projects_router
 from .model_catalog import catalog
 
-app = FastAPI(title='CellCycleLab',version='0.3.0')
+from . import joint
+app = FastAPI(title='CellCycleLab',version='0.5.0')
 app.include_router(projects_router)
 app.include_router(experiment_router)
 predictor = Predictor()
@@ -23,7 +24,9 @@ LIMIT = 10*1024*1024
 def error(code,message,status=400):
     return JSONResponse({'error':{'code':code,'message':message}},status_code=status)
 @app.exception_handler(ImageFailure)
-async def image_error(request, exc): return error(exc.code,str(exc),422)
+async def image_error(request, exc):
+    return JSONResponse({'error':{'code':exc.code,'message':str(exc)},
+        'applicability':{'status':'rejected','reasons':[str(exc)]}},status_code=422)
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc): return error('INVALID_REQUEST','缺少文件或请求字段错误',422)
 @app.exception_handler(Exception)
@@ -34,7 +37,7 @@ async def read(file):
     return raw
 @app.get('/api/health')
 def health():
-    return {'status':'ok','model_ready':predictor.bundle is not None,
+    return {'status':'ok','version':app.version,'sha256':joint.integrity,'joint_ready':joint.ready,'model_ready':predictor.bundle is not None,
             'model_version':predictor.bundle['metadata']['version'] if predictor.bundle else None,
             'fluorescence_ready':fluorescence.bundle is not None,
             'fluorescence_version':fluorescence.bundle['version'] if fluorescence.bundle else None}
@@ -67,7 +70,7 @@ async def predict(file:UploadFile=File(...),threshold:float|None=Form(None),pola
     if polarity not in ['auto','bright','dark']:return error('INVALID_POLARITY','前景极性无效')
     try:manual=json.loads(contour) if contour else None
     except (ValueError,TypeError):return error('INVALID_CONTOUR','轮廓 JSON 格式无效')
-    return predictor.predict(await read(file),Path(file.filename or 'upload').name,threshold_override=threshold,polarity=polarity,manual_contour=manual)
+    return await run_in_threadpool(predictor.predict,await read(file),Path(file.filename or 'upload').name,threshold_override=threshold,polarity=polarity,manual_contour=manual)
 @app.post('/api/predict-batch')
 async def batch(files:list[UploadFile]=File(...)):
     if not 1<=len(files)<=50: return error('BATCH_LIMIT','每批需上传 1–50 张图片')
@@ -87,8 +90,8 @@ def samples():
     return json.loads(p.read_text()) if p.exists() else []
 @app.get('/api/model-catalog')
 def model_catalog():
-    try:return catalog(ROOT,predictor.bundle['metadata'] if predictor.bundle else None,
-                       fluorescence.report(), fluorescence.bundle['version'] if fluorescence.bundle else None)
+    try:return {'joint':{**joint.report,'enabled':joint.ready},**catalog(ROOT,predictor.bundle['metadata'] if predictor.bundle else None,
+                       fluorescence.report(), fluorescence.bundle['version'] if fluorescence.bundle else None)}
     except FileNotFoundError:return error('MODEL_NOT_READY','尚无真实模型资料',503)
 @app.get('/api/samples/{name}')
 def sample(name:str):
@@ -97,7 +100,7 @@ def sample(name:str):
     return FileResponse(p)
 
 from typing import Literal
-from .field import detect
+from .field import detect, register, decode_plane
 
 
 @app.post('/api/image-size')
@@ -120,10 +123,40 @@ def image_size(file: UploadFile):
 
 @app.post('/api/field')
 async def field(file: UploadFile, mode: Literal['brightfield','fluorescence'] = Form(),
-                diameter: int = Form(32, ge=6, le=512), sensitivity: float = Form(1., ge=.25, le=2.5),
+                diameter: int | None = Form(None, ge=6, le=512), sensitivity: float = Form(1., ge=.25, le=2.5),
                 plane: int = Form(1, ge=1), channel: Literal['gray','r','g','b'] = Form('gray'),
-                split: bool = Form(True)):
+                split: bool = Form(True), flatfield: bool = Form(True), erase: bool = Form(True),
+                aux_plane: int | None = Form(None,ge=1), aux_channel: Literal['gray','r','g','b'] = Form('gray')):
     raw = await file.read(64*1024**2+1)
     if len(raw)>64*1024**2:
         raise ImageFailure('FIELD_SIZE','视野文件超过 64 MB，请按平面或区域拆分。')
-    return await run_in_threadpool(detect, raw, mode, diameter, sensitivity, plane-1, channel, split)
+    return await run_in_threadpool(detect, raw, mode, diameter, sensitivity, plane-1, channel, split, flatfield, erase, aux_plane-1 if aux_plane else None, aux_channel)
+
+
+@app.post('/api/register')
+async def align(bright: UploadFile, signal: UploadFile):
+    a,b=await read(bright),await read(signal)
+    def compute():
+        dx,dy,_=register(decode_plane(a,0,'gray')[0],decode_plane(b,0,'gray')[0])
+        return dict(dx=round(dx,2),dy=round(dy,2))
+    return await run_in_threadpool(compute)
+
+
+@app.post('/api/joint')
+async def paired(bright: UploadFile,signal: UploadFile,cell_id: str=Form(min_length=1,max_length=120)):
+    if not (joint.ready and predictor.bundle and fluorescence.bundle):
+        return error('JOINT_UNAVAILABLE','联合模型不可用，请使用单通道。',503)
+    ids=[re.match(r'^(\d+)_Ch[34]\.',file.filename or '') for file in (bright,signal)]
+    if any(m and m[1]!=cell_id for m in ids) or any(
+            re.search(r'_Ch[34]\.',f.filename or '',re.I) and f'_ch{ch}.' not in f.filename.lower()
+            for ch,f in [(3,bright),(4,signal)]):
+        return error('PAIR_ID','请核对同一细胞的配对编号。',422)
+    a,b=await read(bright),await read(signal)
+    def compute():
+        bf=predictor.predict(a,cell_id)
+        fl=fluorescence.predict(b,cell_id)
+        if bf.image_size.width!=66 or bf.image_size.height!=66 or any(
+                g['status'] in ['out_of_domain','rejected'] for g in [bf.applicability,fl['applicability']]):
+            raise ImageFailure('PAIR_QUALITY','通道超出适用范围，请先核对单通道。')
+        return joint.fuse(bf,fl,[predictor.bundle,fluorescence.bundle])
+    return await run_in_threadpool(compute)

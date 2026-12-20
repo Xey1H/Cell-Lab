@@ -17,6 +17,7 @@ class Prediction(BaseModel):
     uncertain: bool
     probabilities: dict[str,float]
     four_phase_summary: dict[str,float]
+    decision: dict = {}
     accepted: bool = False
     review_reasons: list[str] = []
 class RenderParams(BaseModel):
@@ -25,6 +26,9 @@ class RenderParams(BaseModel):
     orientation_rad: float
     predicted_stage: Stage | None
 class Result(BaseModel):
+    applicability: dict = {}
+    feature_vector: list[float] = []
+    explanation: list[dict] = []
     schema_version: str = '1.0'
     sample_id: str
     image_size: ImageSize

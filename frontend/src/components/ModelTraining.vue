@@ -10,7 +10,7 @@ import {api,textFile} from '../services';
 import {notify} from '../feedback';
 type StageMetrics={stage:string;training_count:number;class_weight:number;test_count:number;precision:number;recall:number;f1:number;review_threshold:number|null};
 type Model={id:string;name:string;kind:string;status:string;channel?:'fluorescence';version:string|null;description:string;training_summary:string;dataset:any;features:{count:number;description:string}|null;metrics:any;stage_metrics?:StageMetrics[];selection_macro_f1?:number;settings:{label:string;value:string}[];importance:{feature:string;importance:number}[];limits:string[]};
-type Catalog={training_enabled:boolean;deployed_version:string|null;deployed_model_id:string|null;artifact_version:string|null;models:Model[]};
+type Catalog={joint?:any;training_enabled:boolean;deployed_version:string|null;deployed_model_id:string|null;artifact_version:string|null;models:Model[]};
 const route=useRoute();
 const expanded=ref(route.query.evaluation==='1');
 watch(()=>route.query.evaluation,v=>{if(v==='1'){selectedId.value='brightfield-current';expanded.value=true}});
@@ -49,6 +49,10 @@ onMounted(load);
     </span>
   </header>
   <LocalTraining v-if="!starterMode"/>
+  <details v-if="report?.joint?.enabled" class="joint-card"><summary>双通道联合 · 配对样本</summary>
+    <p>同一细胞的明场与荧光按 {{report.joint.weight}} / {{1-report.joint.weight}} 融合原始对数概率。使用明场固定划分，单独选择、校准、设定策略。</p>
+    <p v-for="(m,k) of report.joint.test">{{k}} · 同批 {{m.n}} 对测试细胞 · 七阶段 Macro-F1 {{m.seven.toFixed(3)}} · 四阶段 {{m.four.toFixed(3)}}</p>
+  </details>
   <p v-else class="muted">示例仅供查看。使用自己的项目可导出标注并进行本地训练。</p>
   <div v-if="loading" class="training-loading" role="status"><RefreshCw class="spin" :size="20"/>正在加载模型…</div>
   <section v-else-if="error" class="training-error" role="alert"><AlertTriangle :size="24"/><h2>模型资料暂时无法读取</h2><p>{{error}}</p><button class="secondary" @click="load"><RefreshCw :size="14"/>重新读取资料</button></section>

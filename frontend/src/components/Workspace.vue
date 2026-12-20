@@ -21,7 +21,7 @@ const visibleFeatures = computed(() => isFluorescence.value ? fluorescenceFeatur
 const settingsKey = computed(() => isFluorescence.value ? 'fluorescenceRender' : 'render');
 const sampleUrl = (example: SampleExample) => example.src||'/api/' + profile.value.samplesEndpoint + '/' + encodeURIComponent(example.file);
 const route = useRoute();
-import { starterMode,incomingField,localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
+import { predictedLabel,starterMode,incomingField,localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
 import ReviewActions from './ReviewActions.vue';
 import ReferenceMatch from './ReferenceMatch.vue';
 const router = useRouter();
@@ -67,6 +67,7 @@ const starterExamples = computed(() => ['G1','Metaphase','Telophase']
   .filter((s): s is SampleExample => !!s));
 const reviewDetails = computed(() => [...new Set([...(pred.value?.review_reasons ?? []), ...(result.value?.quality.warnings ?? [])])]);
 const topCandidates = computed(() => {
+  if(outside.value)return [];
   const prediction = pred.value;
   return prediction
     ? stages.map(stage => ({stage, probability:prediction.probabilities[stage]})).sort((a,b) => b.probability-a.probability).slice(0,2)
@@ -81,7 +82,40 @@ const pairedBrightfield = computed(() => {
   ? sampleLibraries.brightfield.find(example => example.id === active.value?.exampleId)
   : undefined;
 });
-const options=computed<RenderOptions>(()=>({stage:stage.value,layers:layers.value,membrane:membrane.value,nucleus:nucleus.value,rotate:rotate.value,motion:motion.value,labels:labels.value,fluorescent:fluorescent.value,highlight:highlight.value,scale:result.value?.render_params.area_scale||1,aspect:result.value?.render_params.aspect_ratio||1,orientation:result.value?.render_params.orientation_rad||0}));
+const base=ref(false),cut=ref(100),four=ref(false),jointBusy=ref(false);
+const gate=computed(()=>result.value?.applicability);
+const outside=computed(()=>gate.value?.status==='out_of_domain'||gate.value?.status==='rejected');
+watch(outside,v=>{if(v)setView('original')});
+const coarse=computed(()=>pred.value?.decision?.fallback||four.value&&pred.value?.decision?.coarse==='M');
+const loft=computed(()=>{
+  const row=active.value,r=result.value;if(!row||!r)return;
+  const other=partner.value?.result;
+  const compatible=other&&other.image_size.width===r.image_size.width&&other.image_size.height===r.image_size.height;
+  const bf=isFluorescence.value?(compatible?other:null):r;
+  const fl=isFluorescence.value?r:(compatible?other:null);
+  const delta=(isFluorescence.value?row:partner.value)?.alignment;
+  const regions=measureFluorescenceContours(fl)?.regions.map(c=>({...c,x:c.x+(delta?.dx??0),y:c.y+(delta?.dy??0)}));
+  return {contour:bf?.contour||[],...r.image_size,image:bf?.preview_png||r.preview_png||row.image,pixel:row.pixelSize,regions};
+});
+async function joint(){
+  const row=active.value,other=partner.value;if(!row||!other)return;
+  const [a,b]=isFluorescence.value?[other,row]:[row,other];
+  jointBusy.value=true;
+  try{
+    const body=new FormData();
+    body.append('cell_id',a.name.split(/_Ch3/i)[0]||a.pairId!);
+    for(const [k,s] of [['bright',a],['signal',b]] as const)body.append(k,await (await fetch(s.image)).blob(),s.name);
+    const response=await api('joint',{method:'POST',body});
+    if(a.pairId&&a.pairId===b.pairId)a.joint=b.joint=response;
+  }catch(e){notify((e as Error).message,'warning')}finally{jointBusy.value=false}
+}
+async function splitField(){
+  const row=active.value;if(!row)return;
+  const blob=await (await fetch(row.image)).blob();
+  incomingField.value={file:new File([blob],row.name,{type:blob.type}),mode:props.modality};
+  await router.push('/field');
+}
+const options=computed<RenderOptions>(()=>({base:base.value,cut:cut.value,loft:loft.value,stage:stage.value,layers:layers.value,membrane:membrane.value,nucleus:nucleus.value,rotate:rotate.value,motion:motion.value,labels:labels.value,fluorescent:fluorescent.value,highlight:highlight.value,scale:result.value?.render_params.area_scale||1,aspect:result.value?.render_params.aspect_ratio||1,orientation:result.value?.render_params.orientation_rad||0}));
 const filtered = computed(() => {
   const term = query.value.trim().toLowerCase();
   return examples.value.filter(s => `${s.id} ${s.reference_stage} ${biology[s.reference_stage].zh}`.toLowerCase().includes(term));
@@ -144,13 +178,13 @@ watch(() => active.value?.id, (_, previous) => {
   playing.value = false;
   tab.value = 'analysis';
   if (previous) stage.value = 'G1';
-  if (active.value?.result?.prediction) stage.value = active.value.result.prediction.stage;
+  if (!outside.value&&active.value?.result?.prediction) stage.value = active.value.result.prediction.stage;
   if (isFluorescence.value && (previous || (!params.has('view') && !params.has('stage')))) {
     playing.value = false;
     setView('original');
   }
 });
-watch(options,o=>{session.settings[settingsKey.value]=o;},{deep:true});
+watch(options,({loft,...o})=>{session.settings[settingsKey.value]=o;},{deep:true});
 async function analyze(file:File, reference?:Stage, exampleId?:string){
   busy.value = true;
   try {
@@ -172,7 +206,7 @@ async function analyze(file:File, reference?:Stage, exampleId?:string){
     const item = await addFile(file, reference, exampleId, props.modality);
     selectSample(item);
     await analyzeRecord(item);
-    if (item.result?.prediction && active.value?.id === item.id) stage.value = item.result.prediction.stage;
+    if (!outside.value&&item.result?.prediction && active.value?.id === item.id) stage.value = item.result.prediction.stage;
     if (item.error) notify(item.error, 'error');
   } catch (error) {
     notify((error as Error).message, 'error');
@@ -195,7 +229,7 @@ async function rerun(){
     } : undefined);
     if (item.error) notify(item.error, 'error');
     else {
-      if (item.result?.prediction && active.value?.id === item.id) stage.value = item.result.prediction.stage;
+      if (!outside.value&&item.result?.prediction && active.value?.id === item.id) stage.value = item.result.prediction.stage;
       notify('样本已重新分析。');
     }
   } catch (error) {
@@ -267,7 +301,7 @@ function keyboard(event: KeyboardEvent) {
   if (event.key === 'Escape') { presentation.value=false;inspectorOpen.value=false; }
 }
 onActivated(()=>window.addEventListener('keydown',keyboard));onDeactivated(()=>{playing.value=false;resetDrop();window.removeEventListener('keydown',keyboard);});
-onMounted(async()=>{narrowScreen.addEventListener('change',adaptSidebar);{const saved=session.settings[settingsKey.value] as RenderOptions|undefined;if(saved&&stages.includes(saved.stage)&&Array.isArray(saved.layers)&&saved.layers.length===6){stage.value=saved.stage;layers.value=saved.layers;membrane.value=saved.membrane;nucleus.value=saved.nucleus;}const s=examples.value.find(s=>s.id===params.get('sample'));if(s&&!active.value)await sample(s);else if(pred.value)stage.value=pred.value.stage;}});
+onMounted(async()=>{narrowScreen.addEventListener('change',adaptSidebar);{const saved=session.settings[settingsKey.value] as RenderOptions|undefined;if(saved&&stages.includes(saved.stage)&&Array.isArray(saved.layers)&&saved.layers.length===6){stage.value=saved.stage;layers.value=saved.layers;membrane.value=saved.membrane;nucleus.value=saved.nucleus;}const s=examples.value.find(s=>s.id===params.get('sample'));if(s&&!active.value)await sample(s);else if(pred.value&&!outside.value)stage.value=pred.value.stage;}});
 onMounted(() => compactScreen.addEventListener('change', adaptViewport));
 onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);compactScreen.removeEventListener('change',adaptViewport);clearInterval(timer);window.removeEventListener('keydown',keyboard);});
 </script>
@@ -356,7 +390,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
 
     <div class="studio-imaging" :class="{'with-evidence':dockEvidence}">
       <div v-if="dockEvidence" class="studio-evidence-dock scroll">
-        <EvidencePanel :record="active" @edit="openEditor" @updated="pred&&(stage=pred.stage)"/>
+        <EvidencePanel :comparison="pairedBrightfield" :record="active" @edit="openEditor" @updated="pred&&(stage=pred.stage)"/>
       </div>
       <div class="studio-scene">
         <CellViewport v-if="view==='3d'&&showDiagram" ref="viewport" :options="options" @ready="webglReady=$event" @select="selectLayer" @preset="cameraPreset=$event"/>
@@ -398,10 +432,10 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
 
     <div v-if="visibleDiagram" class="studio-scene-footer">
       <div class="preview-stage" :class="{manual:pred&&pred.stage!==stage}">
-        <span>{{pred&&pred.stage===stage?'对应预测':'预览'}}</span><strong>{{info.zh}}</strong><span>{{stage}}</span>
-        <button v-if="pred&&pred.stage!==stage" @click="stage=pred.stage">返回模型预测 {{pred.stage}}</button>
+        <span>{{pred&&!outside&&!coarse&&pred.stage===stage?'对应预测':'预览'}}</span><strong>{{info.zh}}</strong><span>{{stage}}</span>
+        <button v-if="pred&&!outside&&!coarse&&pred.stage!==stage" @click="stage=pred.stage">返回模型预测 {{pred.stage}}</button>
       </div>
-      <p><span class="source-illustrative">Illustrative</span> · 结构示意，非实测重建<span v-if="view==='3d'&&webglReady"> · 拖动旋转 · 滚轮缩放 · 右键平移</span><span v-else-if="view==='2d'"> · 点击结构高亮</span></p>
+      <p><span class="source-illustrative">Illustrative</span> · 结构示意，非实测重建<span v-if="view==='2d'&&loft?.contour.length"> · 蓝色虚线为实测轮廓</span><span v-if="view==='3d'&&webglReady"> · 拖动旋转 · 滚轮缩放 · 右键平移</span><span v-else-if="view==='2d'"> · 点击结构高亮</span></p>
     </div>
     <div v-if="dragging&&!starterMode" class="file-drop-overlay" role="status"><Upload :size="24"/>松开以上传{{profile.label}}裁剪图</div>
     <div v-if="busy" class="loading-overlay" role="status"><LoaderCircle class="spin" :size="24"/><span>正在测量并预测周期阶段…</span></div>
@@ -411,19 +445,20 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
    <div v-if="busy" class="prediction-summary" role="status">正在分析{{profile.label}}图像…</div>
    <div v-else-if="!pred&&!visibleDiagram" class="prediction-summary">
      <div class="summary-source">阶段识别结果</div>
-     <h1>{{active?.error?'分析未完成':'暂无阶段预测'}}</h1>
-     <p class="model-caption">{{active?.error || (result?'已保留测量，当前模型不可用。':'等待分析。')}}</p>
+     <button v-if="active?.error&&!starterMode" class="secondary" @click="splitField">转视野分析 · 拆分或检查通道</button>
+     <h1>{{active?.error||gate?.status==='rejected'?'图像不合格':'暂无阶段预测'}}</h1>
+     <p class="model-caption">{{active?.error || (gate?.status==='rejected'?gate.reasons.join(' · '):result?'已保留测量，当前模型不可用。':'等待分析。')}}</p>
    </div>
    <div v-else class="prediction-summary">
      <div class="summary-source"><span>{{pred&&active?outcome(active)+' '+finalStage(active):'阶段结构示意'}}</span><span v-if="pred" class="source-predicted">{{active?.reviewed?'原预测':'预测'}} · Predicted</span></div>
      <div class="prediction-title">
-       <div><h1>{{pred?biology[pred.stage].zh:info.zh}}</h1><span class="stage-en">{{pred?.stage||stage}}</span></div>
-       <div v-if="pred" class="prob-value">{{(pred.max_probability*100).toFixed(1)}}<small>%</small>
+       <div><h1>{{outside?'仅保留实测':coarse?'分裂期 M':pred?biology[pred.stage].zh:info.zh}}</h1><div class="stage-caption"><span class="stage-en">{{outside?'超出模型训练分布，不自动定级':coarse&&pred&&stages.indexOf(pred.stage)<3?pred.decision!.candidates.join(' / '):pred?.stage||stage}}</span><small v-if="coarse&&!outside">子阶段待复核</small></div></div>
+       <div v-if="pred" class="prob-value"><template v-if="!outside">{{((coarse?pred.decision!.m:pred.max_probability)*100).toFixed(1)}}<small>%</small></template>
          <button class="prediction-info" aria-label="查看模型与测试依据"><Info :size="16"/>
            <span role="tooltip">
              {{result?.model_info?.name}} · {{result?.model_info?.version}} {{modelVersion&&result?.model_info?.version!==modelVersion?'（旧版）':''}}<br/>
              {{result?.model_info?.probability_calibrated?'内部校准概率':'未校准概率'}}，仅供筛查。
-             <span v-if="validation">该阶段内部测试 {{validation.support}} 张 · F1 {{validation['f1-score'].toFixed(3)}}</span>
+             <span v-if="validation">{{pred?.stage}} 内部测试 {{validation.support}} 张 · F1 {{validation['f1-score'].toFixed(3)}}</span>
              <span v-if="active?.field">视野 #{{active.field.index}} · 原图 ({{active.field.x}}, {{active.field.y}}) · {{active.field.size}} px → 66 px</span>
            </span>
          </button>
@@ -439,11 +474,27 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
    <div class="inspector-tabs"><button :class="{active:tab==='analysis'}" @click="tab='analysis'"><SlidersHorizontal :size="13"/>分析</button><button :class="{active:tab==='layers'}" :disabled="!layersAvailable" @click="tab='layers'"><Layers :size="13"/>图层</button><button :class="{active:tab==='export'}" @click="tab='export'"><Download :size="13"/>导出</button></div>
    <div v-if="!busy" :key="active?.id" class="inspector-content scroll">
     <template v-if="tab==='analysis'">
-      <section v-if="active&&partner" class="inspector-group channel-link">
-        <button @click="showPartner"><img :src="partner.result?.preview_png||partner.image" alt=""/><span>{{isFluorescence?'明场':'荧光'}} · {{partner.result?.prediction?.stage||'无预测'}}<small :class="{'pair-conflict':pairStatus(active)==='预测分歧'}">{{pairStatus(active)}} · 切换通道</small></span><ArrowUpRight :size="15"/></button>
+      <div class="batch-toolbar mode-tools">
+        <button :aria-pressed="view==='original'" @click="setView('original')">分析模式</button>
+        <button :aria-pressed="view!=='original'" @click="setView(diagramView)">可视化模式</button>
+        <button v-if="pred?.decision&&!outside" @click="four=!four">{{four?'四阶段稳健':'七阶段精细'}}</button>
+      </div>
+      <details v-if="gate" class="inspector-group">
+        <summary>适用性 · {{({analyzable:'可分析',review_recommended:'建议复核',out_of_domain:'超出范围',rejected:'图像不合格'})[gate.status]}}</summary>
+        <p>{{gate.reasons.join(' · ')}}</p>
+        <p>清晰度 {{gate.focus.toFixed(1)}} · 信噪比 {{gate.snr.toFixed(1)}} · 边界 {{(100*gate.border).toFixed(1)}}% · 偏心 {{gate.offset.toFixed(2)}} · 次目标 {{gate.secondary.toFixed(2)}} · 饱和 {{gate.saturation.toFixed(2)}} · 越界特征 {{gate.ood==null?'未知':(gate.ood*100).toFixed(0)+'%'}}</p>
+        <button class="secondary" v-if="!starterMode" @click="splitField">转视野拆分</button>
+        <button class="secondary" @click="setView('original')">核对分割与曝光</button>
+      </details>
+      <section v-if="active&&partner" class="inspector-group pair-compact">
+        <div class="channel-link">
+        <button @click="showPartner" title="切换通道"><img :src="partner.result?.preview_png||partner.image" alt=""/><span>{{isFluorescence?'明场':'荧光'}} · {{predictedLabel(partner,four)||'未定级'}}<template v-if="predictedLabel(partner,four)==='M'&&partner.result?.prediction&&stages.indexOf(partner.result.prediction.stage)>2"> · 候选 {{partner.result.prediction.stage}}</template><small :class="{'pair-conflict':pairStatus(active)==='预测分歧'}">{{pairStatus(active)}}</small></span><ArrowUpRight :size="15"/></button>
+        </div>
+        <button class="secondary" :disabled="jointBusy||outside||!predictedLabel(partner)" @click="joint">双通道联合</button>
+        <p v-if="active.joint">联合候选 · {{active.joint.decision?.fallback?'分裂期 M':active.joint.stage}} · {{(100*(active.joint.decision?.fallback?active.joint.decision.m:active.joint.max_probability)).toFixed(1)}}%</p>
         <small v-if="isFluorescence&&partner.result&&!pairedBrightfield">两图尺寸不同，仅支持切换查看。</small>
       </section>
-      <section v-if="pred" class="inspector-group candidate-group">
+      <section v-if="pred&&!outside" class="inspector-group candidate-group">
         <h2>候选阶段</h2>
         <div v-for="candidate in topCandidates" :key="candidate.stage" class="candidate">
           <strong>{{biology[candidate.stage].zh}} <small>{{candidate.stage}}</small></strong>
@@ -451,8 +502,16 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <b>{{(candidate.probability*100).toFixed(1)}}%</b>
         </div>
         <p class="muted" v-if="active&&localCandidate(active)">本地适配候选 · {{localCandidate(active)}}</p>
+        <details v-if="result?.explanation?.length" class="tree-shap">
+          <summary>单样本预测依据 · TreeSHAP</summary>
+          <small>{{pred.stage}} · {{isFluorescence?'校准前类别得分':'子模型原始得分加权，非概率分解'}} · 蓝色支持，金色反向</small>
+          <div v-for="v in result.explanation" :key="v.name">
+            <small>{{featureLabels[v.name]||v.name}} {{v.value?.toFixed(3)}} · {{v.contribution.toFixed(3)}}</small>
+            <i :style="{display:'block',height:'4px',width:Math.abs(v.contribution)/Math.max(...result.explanation.map(t=>Math.abs(t.contribution)))*50+'%',marginLeft:'50%',transform:v.contribution<0?'translateX(-100%)':'',background:v.contribution<0?'var(--warning)':'var(--accent)'}"></i>
+          </div>
+        </details>
         <ReferenceMatch v-if="active" :record="active" @open="sample"/>
-        <details><summary>完整七阶段概率</summary><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
+        <details><summary>完整七阶段概率</summary><small v-if="coarse" class="muted">M 为四个分裂子期概率之和。</small><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
       </section>
       <section v-if="active" ref="reviewForm" class="inspector-group review-form">
         <h2>人工审核 <span v-if="!pred">{{outcome(active)}} {{finalStage(active)}}</span></h2>
@@ -480,6 +539,11 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
 
     </template>
     <template v-else-if="tab==='layers'">
+     <section v-if="view==='3d'" class="inspector-group">
+       <label v-if="result">显微原图底座<input type="checkbox" v-model="base"/></label>
+       <label class="range-label">光学剖面 {{cut===100?'关闭':cut+'%'}}<input type="range" min="-100" max="100" v-model.number="cut"/></label>
+       <small v-if="result">实测驱动 · {{loft?.contour.length?'面积、轮廓与方向':'荧光区域'}} <template v-if="loft?.regions"> · {{loft.regions.length}} 个信号区</template> · 深度与细胞器为示意</small>
+     </section>
      <section class="inspector-group layer-group"><h2>结构图层 <span>点选名称高亮模型</span></h2><div v-for="l in layers" :key="l.id" class="layer" :class="{highlight:highlight===l.id}"><input type="color" v-model="l.color" :aria-label="l.name+'颜色'"/><button class="layer-name" @click="highlight=highlight===l.id?'':l.id"><strong>{{l.name}}</strong><span>{{l.en}}</span></button><button class="eye" :aria-label="(l.visible?'隐藏':'显示')+l.name" :title="(l.visible?'隐藏':'显示')+l.name" @click="l.visible=!l.visible"><Eye v-if="l.visible" :size="15"/><EyeOff v-else :size="15"/></button></div></section><section v-if="highlight" class="inspector-group structure-detail"><h2>{{layers.find(l=>l.id===highlight)?.name}}</h2><p class="muted">{{({membrane:'细胞的连续边界，末期随胞质分裂形成收缩腰部。',nucleus:'核膜在间期完整，分裂中解体并于末期重新形成。',dna:'间期为疏松染色质，分裂期凝聚；图示仅代表结构子集。',spindle:'由微管构成，连接两极与染色体；这里展示典型空间组织。',centrosome:'微管组织中心，分裂时位于相对两极。',mitochondria:'细胞质中的典型细胞器；数量、形状与位置均为示意。'} as Record<string,string>)[highlight]}}</p><button v-if="view==='3d'&&webglReady" class="quiet" @click="viewport?.focus(highlight)"><Focus :size="14"/>定位到结构</button></section>
      <section class="inspector-group"><h2>材质与显示</h2><label class="range-label">细胞膜透明度 <b>{{Math.round(membrane*100)}}%</b><input type="range" min="0" max=".65" step=".01" v-model.number="membrane"/></label><label class="range-label">核膜透明度 <b>{{Math.round(nucleus*100)}}%</b><input type="range" min="0" max=".6" step=".01" v-model.number="nucleus"/></label><div class="segmented"><button :class="{active:!fluorescent}" @click="fluorescent=false">拟真成像</button><button :class="{active:fluorescent}" @click="fluorescent=true">模拟荧光</button></div></section>
      <section class="inspector-group toggles"><template v-if="view==='3d'&&webglReady"><label>自动旋转<input type="checkbox" v-model="rotate"/></label><label>示意微动效<input type="checkbox" v-model="motion"/></label></template><label v-if="visibleDiagram">结构标注<input type="checkbox" v-model="labels"/></label><button class="quiet" @click="reset"><RotateCcw :size="14"/>恢复默认设置</button></section>
@@ -490,7 +554,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
     </template>
    </div>
   </aside>
-  <footer class="timeline"><div class="timeline-label"><button :aria-label="playing?'暂停周期播放':'自动播放周期'" @click="playing=!playing"><Pause v-if="playing" :size="16"/><Play v-else :size="16"/></button><span>细胞周期</span></div><button class="timeline-prev" aria-label="上一阶段" @click="step(-1)"><ChevronLeft :size="16"/></button><div class="timeline-stages"><button v-for="(s,i) in stages" :key="s" :class="{active:visibleDiagram&&stage===s,predicted:pred?.stage===s}" :aria-pressed="visibleDiagram&&stage===s" @click="previewStage(s)"><i>{{i+1}}</i><span>{{s}}<small>{{biology[s].zh}}</small></span><ChevronRight v-if="i<6" :size="13"/></button></div><button class="timeline-next" aria-label="下一阶段" @click="step(1)"><ChevronRight :size="16"/></button></footer>
+  <footer class="timeline"><div class="timeline-label"><button :aria-label="playing?'暂停周期播放':'自动播放周期'" @click="playing=!playing"><Pause v-if="playing" :size="16"/><Play v-else :size="16"/></button><span>细胞周期</span></div><button class="timeline-prev" aria-label="上一阶段" @click="step(-1)"><ChevronLeft :size="16"/></button><div class="timeline-stages"><button v-for="(s,i) in stages" :key="s" :class="{active:visibleDiagram&&stage===s,predicted:!outside&&!coarse&&pred?.stage===s}" :aria-pressed="visibleDiagram&&stage===s" @click="previewStage(s)"><i>{{i+1}}</i><span>{{s}}<small>{{biology[s].zh}}</small></span><ChevronRight v-if="i<6" :size="13"/></button></div><button class="timeline-next" aria-label="下一阶段" @click="step(1)"><ChevronRight :size="16"/></button></footer>
  </main>
 
 </template>

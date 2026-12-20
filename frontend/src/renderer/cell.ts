@@ -1,3 +1,4 @@
+import {loftCell} from './loft';
 import * as T from 'three';
 import type { RenderOptions } from '../types';
 import { batchLayer, taperedTube } from './geometry';
@@ -322,7 +323,7 @@ function mitochondria(group: T.Group, stage: string, rand: Random, outsideNucleu
   return count;
 }
 
-export function buildCell(options: RenderOptions, sharedTextures?: CellTextures) {
+export function buildCell(options: RenderOptions, sharedTextures?: CellTextures,ready=()=>{}) {
   const root = new T.Group() as Cell, rand = random(), groups: Cell['userData']['groups'] = {};
   const textures = sharedTextures ?? createCellTextures();
   const clock = { value: 0 };
@@ -362,6 +363,7 @@ export function buildCell(options: RenderOptions, sharedTextures?: CellTextures)
     `).replace('gl_PointSize = size;', 'gl_PointSize = size * (0.75 + 0.47 * sin(position.x * 37.0 + position.y * 61.0));');
   };
   root.userData = { groups, clock, texture: textures.point, ownedTextures: sharedTextures ? undefined : textures, particles, mitochondriaCount };
+  if(options.loft)loftCell(root,options,ready);
   applyCellAppearance(root, options);
   return root;
 }
@@ -415,6 +417,12 @@ export function applyCellAppearance(root: Cell, options: RenderOptions) {
       }
     });
   }
+  const cut=options.cut??100;
+  for(const layer of [groups.membrane,groups.nucleus])layer.traverse(obj=>{
+    if(obj instanceof T.Mesh&&obj.material.userData.shell)
+      obj.material.clippingPlanes=cut<100?[new T.Plane(new T.Vector3(0,0,-1),cut*.025*options.scale)]:null;
+  });
+  if(options.loft){root.scale.setScalar(options.scale);root.rotation.z=0;return;}
   root.scale.set(options.scale * Math.sqrt(options.aspect) * (options.stage === 'Anaphase' ? 1.1 : 1),
     options.scale / Math.sqrt(options.aspect), options.scale);
   root.rotation.z = -options.orientation;
@@ -437,7 +445,8 @@ export function cellMotion(root: Cell, time: number) {
 export function dispose(root: T.Object3D) {
   const geometries = new Set<T.BufferGeometry>(), materials = new Set<T.Material>();
   root.traverse(object => {
-    if (!(object instanceof T.Mesh || object instanceof T.Points)) return;
+    if (!(object instanceof T.Mesh || object instanceof T.Points || object instanceof T.LineSegments)) return;
+    if(object.name==='microscopy')object.material.map?.dispose();
     geometries.add(object.geometry);
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
   });

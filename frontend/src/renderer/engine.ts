@@ -72,6 +72,7 @@ export class CellEngine {
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = .94;
     this.renderer.outputColorSpace = T.SRGBColorSpace;
+    this.renderer.localClippingEnabled=true;
     this.renderer.setClearColor(0x020305, 0);
     host.appendChild(this.renderer.domElement);
     this.createOverlay();
@@ -245,14 +246,16 @@ export class CellEngine {
 
   update(options: RenderOptions) {
     const first = !this.root;
-    const geometryChanged = this.options?.scale !== options.scale || this.options.aspect !== options.aspect ||
+    const geometryChanged = this.options?.base!==options.base || this.options?.loft!==options.loft || this.options?.scale !== options.scale || this.options.aspect !== options.aspect ||
       this.options.orientation !== options.orientation || this.options.stage !== options.stage;
-    const rebuild = !this.options || this.options.stage !== options.stage || this.options.replication !== options.replication;
+    const rebuild = !this.options || this.options.loft!==options.loft || this.options.base!==options.base || this.options.stage !== options.stage || this.options.replication !== options.replication;
     this.options = options;
     this.renderer.toneMappingExposure = options.fluorescent ? .64 : .89;
     if (rebuild) {
       this.removeRoot();
-      this.root = buildCell(options, this.textures);
+      this.root = buildCell(options, this.textures,()=>this.invalidate());
+      this.host.dataset.loft=String(!!options.loft?.contour.length);
+      this.host.dataset.base=String(!!options.base);
       this.scene.add(this.root);
       this.indexGeometry();
       this.host.dataset.geometryBuilds = String(++this.builds);
@@ -260,6 +263,7 @@ export class CellEngine {
     } else if (this.root) {
       applyCellAppearance(this.root, options);
     }
+    this.host.dataset.section=String(options.cut??100);
     if (first) this.reset(true);
     else if (geometryChanged && this.framedPreset && !options.rotate) this.fit(this.framedPreset);
     this.invalidate();
@@ -362,7 +366,9 @@ export class CellEngine {
   fit(preset: CameraPreset = 'perspective', immediate = false) {
     if (!this.root) return;
     this.framedPreset = preset;
-    this.frameMeshes(this.geometry.get('membrane')!.meshes, new T.Vector3(), directions[preset], immediate);
+    const meshes=this.geometry.get('membrane')!.meshes;
+    const plane=this.root.getObjectByName('microscopy');
+    this.frameMeshes(plane instanceof T.Mesh?[...meshes,plane]:meshes,new T.Vector3(), directions[preset], immediate);
   }
 
   // Fit the projected surface in both axes, accounting for each vertex's depth.

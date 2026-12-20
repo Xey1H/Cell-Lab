@@ -27,6 +27,7 @@ export function fluorescenceResult(raw: FluorescenceResult): Result {
   const predicted = raw.prediction;
   const probabilities = predicted?.probabilities;
   return {
+    applicability:raw.applicability,feature_vector:raw.feature_vector,explanation:raw.explanation,
     sample_id: raw.sample_id,
     image_sha256: raw.image_sha256,
     image_size: raw.image_size,
@@ -34,7 +35,7 @@ export function fluorescenceResult(raw: FluorescenceResult): Result {
     quality: { status: raw.warnings.length ? 'warning' : 'ok', warnings: raw.warnings },
     contour: raw.contours[0] ?? [],
     contours: raw.contours,
-    features: raw.measurements,
+    features: {...raw.measurements,center_distance_px:measureFluorescenceContours({features:raw.measurements,contours:raw.contours} as unknown as Result)?.center_distance_px??null},
     segmentation: raw.segmentation,
     prediction: predicted && probabilities ? {
       ...predicted,

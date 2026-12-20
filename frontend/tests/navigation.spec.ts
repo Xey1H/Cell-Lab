@@ -15,8 +15,12 @@ test('field examples retain the preview during edits and support drag boxes',asy
   const boxes=page.locator('.field-canvas g rect');
   const count=await boxes.count();
   expect(count).toBeGreaterThan(10);
-  await page.getByRole('slider',{name:'预计直径'}).press('ArrowRight');
-  await expect(page.locator('.diameter-guide')).toHaveAttribute('r','16.5');
+  const diameter=page.getByRole('slider',{name:'预计直径'});
+  await expect(page.locator('.field-advanced').first()).not.toHaveAttribute('open');
+  await page.getByText('高级检测参数',{exact:true}).click();
+  const initial=Number(await diameter.inputValue());
+  await diameter.press('ArrowRight');
+  await expect(page.locator('.diameter-guide')).toHaveAttribute('r',String((initial+1)/2));
   await expect(image).toBeVisible();
   await expect(boxes).toHaveCount(count);
   await expect(page.getByRole('button',{name:/批量分析/})).toBeDisabled();
@@ -72,7 +76,8 @@ test('unreviewed preview is separate, policy decisions are reversible and exclud
   await button(/采用通过策略的预测（1）/).click();
   await page.getByRole('dialog').getByRole('button',{name:'采用预测'}).click();
   await expect(page.locator('.batch-cell')).toHaveCount(1);
-  await expect(page.locator('.batch-cell')).toContainText('Anaphase');
+  await expect(page.locator('.batch-cell')).toContainText('41039_Ch3.ome.jpg');
+  await expect(page.locator('.batch-cell')).toContainText('分裂期 M · 后期 / 中期 待复核');
   await button('实验统计').click();
   const plot=page.locator('.lab-report .group-plot svg');
   await expect(plot).toContainText('n = 1');

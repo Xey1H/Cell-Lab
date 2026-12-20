@@ -292,3 +292,38 @@
   }
   .group-plot > svg > text:last-child {transform:translateY(14px);font-size:21px}
 }
+
+.field-advanced[open]{display:grid;gap:10px}
+.field-advanced summary,.local-tools summary{cursor:pointer;color:var(--accent)}
+.field-page aside select,.field-page aside button{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.field-page fieldset,.field-page aside{min-width:0}
+.project-library{width:min(820px,94vw)}
+.project-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,auto)}
+.project-row span{overflow-wrap:anywhere}
+.project-row small{display:block}
+
+.mode-tools{padding:8px 12px;gap:6px;font-size:12px}
+.mode-tools button[aria-pressed=true],.joint-card summary{color:var(--accent)}
+.joint-card{margin:16px 0;line-height:2}
+.tree-shap small{overflow-wrap:anywhere}
+
+.inspector-content .batch-toolbar.mode-tools{margin:0;padding:10px 14px}
+.mode-tools button{padding:5px 6px;border-radius:4px}
+.mode-tools button[aria-pressed=true]{background:var(--hover);box-shadow:inset 0 0 0 1px var(--accent-border)}
+.inspector-content>.muted{display:block;padding:0 14px}
+.raw-field{font-size:12px;color:var(--secondary)}
+.raw-field summary{cursor:pointer;color:var(--accent)}
+.field-advanced>label,.field-advanced>small,.field-advanced>button{margin-top:9px}
+.field-advanced>small{display:block}
+.inspector-group.pair-compact {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:6px;
+}
+.pair-compact>p,.pair-compact>small {grid-column:1/-1}
+.pair-compact .channel-link img {width:32px}
+.pair-compact>.secondary {padding:6px;font-size:12px}
+.field-advanced {border-top:1px solid var(--divider);padding-top:12px}
+.stage-caption {display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px}
+.stage-caption small {color:var(--warning)}

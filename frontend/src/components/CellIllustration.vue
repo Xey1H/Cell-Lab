@@ -6,6 +6,14 @@ const props=defineProps<{options:RenderOptions;background:string}>();
 const emit = defineEmits<{select:[id:string]}>();
 const mito=computed(()=>['Prophase','Metaphase','Anaphase'].includes(props.options.stage));
 const late=computed(()=>props.options.stage==='Telophase');
+const outline=computed(()=>{
+ const loft=props.options.loft;
+ if(!loft?.contour.length)return;
+ const pts=loft.contour,n=pts.length;
+ const x=pts.reduce((s,p)=>s+p[0],0)/n,y=pts.reduce((s,p)=>s+p[1],0)/n;
+ const k=props.options.scale*196*n/pts.reduce((s,p)=>s+Math.hypot(p[0]-x,p[1]-y),0);
+ return {points:pts.map(p=>[360+(p[0]-x)*k,280+(p[1]-y)*k]).join(' '),k,x,y};
+});
 const centers=computed(()=>late.value?[240,480]:[335]);
 const layer=(id:string)=>props.options.layers.find(l=>l.id===id)!;
 const tone = (id: string) => layerColor(id, layer(id).color, props.options.fluorescent && props.background !== '#ffffff');
@@ -56,6 +64,10 @@ const mitochondria=computed(()=>Array.from({length:16},(_,i)=>{const a=i*2.4;if(
  </g>
  </g>
  <g v-if="options.stage==='S'&&options.replication" fill="#f59e0b"><circle v-for="i in 16" :key="i" :cx="335+Math.cos(i*2.4)*Math.sqrt(i)*20" :cy="280+Math.sin(i*2.4)*Math.sqrt(i)*20" r="2.2"/><text x="300" y="420" font-size="12">复制位点示意 · 非实测</text></g>
+ <g v-if="outline&&layer('membrane').visible" pointer-events="none" stroke="#38bdf8" stroke-dasharray="4 3" fill="none" data-source="Measured">
+   <polygon :points="outline.points"><title>实测外轮廓投影</title></polygon>
+   <circle v-for="r in options.loft?.regions" :cx="360+(r.x-outline.x)*outline.k" :cy="280+(r.y-outline.y)*outline.k" :r="Math.sqrt(r.area_px2/Math.PI)*outline.k" stroke="#f59e0b"/>
+ </g>
  <g data-annotation v-if="options.labels" v-for="(label,i) in ['细胞膜',mito?'染色体':'染色质','纺锤体']" :key="i" :style="{display:i===2&&!mito?'none':undefined}"><path :d="`M${[[500,143],[345,240],[440,314]][i].join(' ')} L${labelPositions[i][0]} ${labelPositions[i][1]+8} h48`" fill="none" :stroke="ink" stroke-width="1"/><text :x="labelPositions[i][0]" :y="labelPositions[i][1]" :fill="ink" font-family="sans-serif" font-size="14" style="cursor:move" @pointerdown.stop="drag=i">{{label}}</text></g>
 </svg>
 </template>

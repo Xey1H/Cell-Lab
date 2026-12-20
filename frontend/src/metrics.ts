@@ -1,6 +1,7 @@
 export const keyFeatures = ['area_px2', 'perimeter_px', 'aspect_ratio', 'circularity'] as const;
 
 export const featureLabels: Record<string, string> = {
+  aux_mean:'辅助通道均值',aux_integral:'辅助通道积分',center_distance_px:'双区间距 · px',
   area_px2: '面积 · px²',
   perimeter_px: '周长 · px',
   equivalent_diameter_px: '等效直径 · px',
