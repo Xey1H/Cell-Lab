@@ -14,7 +14,7 @@ BBBC048.cellcycle.json 内含 Andrew Filby 的 [BBBC048](https://bbbc.broadinsti
 
 ## 视野分析示例
 
-这两张原始视野来自 scikit-image 数据库，用于体验候选检测、手工修框和批量裁剪。两张图都没有本项目所需的逐细胞阶段真值，不能据此评估模型性能。应用默认将示例裁剪排除在统计之外，始终排除在本地训练与训练集导出之外。
+这两张原始视野分别来自 Broad Bioimage Benchmark Collection 与 scikit-image 数据库，用于体验候选检测、手工修框和批量裁剪。两张图都没有本项目所需的逐细胞阶段真值，不能据此评估模型性能。应用默认将示例裁剪排除在统计之外，始终排除在本地训练与训练集导出之外。
 
-- cmmi-ihc.png 为 CMMI 采集的[免疫组化明场组织切片](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.immunohistochemistry)，原始说明注明无已知版权限制。SHA-256 为 `f8dd1aa387ddd1f49d8ad13b50921b237df8e9b262606d258770687b0ef93cef`。
+- `bbbc030-cho.png` 为 [BBBC030v1](https://bbbc.broadinstitute.org/BBBC030) 的 `images/cho40.png`，中国仓鼠卵巢（CHO）细胞明场 / DIC 分散视野。Peter Horvath 与 Krisztián Koós，*Scientific Reports*（2016），[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)。原图未修改，SHA-256 为 `88c7cacd5729071b7bf87d943f50e5c731d59b81835ece5ebfcc491b895ccfc9`。
 - root-mitosis.tif 为 David Root 的[人细胞有丝分裂视野](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.human_mitosis)，CC0。SHA-256 为 `2751ba667c4067c5d30817cff004aa06f6f6287f1cdbb5b8c9c6a500308cb456`。

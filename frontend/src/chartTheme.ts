@@ -1,7 +1,10 @@
-// ECharts needs resolved colors for its SVG painter and interpolated heatmap.
+// Resolve tokens for ECharts and standalone SVG exports.
+export function chartColor(name: string) {
+  return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
+}
+
 export function chartTheme() {
-  const styles = getComputedStyle(document.documentElement);
-  const token = (name: string) => styles.getPropertyValue('--' + name).trim();
+  const token = chartColor;
   const palette = {
     series: [token('accent'), token('purple'), token('warning')],
     panel: token('panel'),

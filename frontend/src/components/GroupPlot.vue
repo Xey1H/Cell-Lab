@@ -4,10 +4,13 @@ import {api,textFile} from '../services';
 import {finalStage,type CellRecord} from '../session';
 
 type Group={name:string;final:{total:number;counts:number[]}};
+const emit=defineEmits<{methods:[string]}>();
 const props=defineProps<{preview?:boolean;groups:Group[];labels:string[];rows:CellRecord[];fluorescence:boolean}>();
 const plot=ref<SVGSVGElement>();
 const groupIndex=ref(0),histogram=ref(false),independent=ref(false);
 const result=ref(''),waiting=ref(false);
+const method=ref('');
+watch(method,v=>emit('methods',v),{immediate:true});
 const selected=computed(()=>props.groups[groupIndex.value]??props.groups[0]);
 const values=computed(()=>props.rows.filter(row=>finalStage(row)&&(!groupIndex.value||(row.group||'未分组')===selected.value.name))
   .map(row=>row.result?.features.integrated_gray).filter((x):x is number=>typeof x==='number'&&Number.isFinite(x)));
@@ -42,14 +45,21 @@ const duplicated=computed(()=>{
   return props.rows.some(s=>s.replicate||s.field)||sources.includes(undefined)||sources.length!==new Set(sources).size;
 });
 let sequence=0;
-watch(()=>props.groups,()=>{sequence++;independent.value=false;result.value='';waiting.value=false;groupIndex.value=0});
+watch(independent,()=>{sequence++;waiting.value=false;result.value='';method.value=''});
+watch(()=>props.groups,()=>{sequence++;independent.value=false;result.value='';method.value='';waiting.value=false;groupIndex.value=0});
 watch(()=>props.fluorescence,()=>histogram.value=false);
 async function compare(){
   const request=++sequence;
-  waiting.value=true;
+  waiting.value=true;method.value='';
   try{
     const data=await api('experiments/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rows:eligible.value.map(g=>g.final.counts)})});
-    if(request===sequence)result.value=data.reason||('Pearson χ² = '+data.chi.toFixed(3)+' · df = '+data.df+' · p = '+data.p.toPrecision(4));
+    if(request===sequence){
+      result.value=data.reason||(
+        (data.method==='Pearson chi-square'?'Pearson χ² = '+data.chi.toFixed(3)+' · df = '+data.df:
+          data.method==='Fisher exact'?'Fisher exact · OR = '+(data.odds_ratio?.toPrecision(4)??'∞ / undefined'):
+          data.method+' · '+data.draws+' draws · seed '+data.seed)+' · p = '+data.p.toPrecision(4));
+      method.value=data.reason?'':result.value;
+    }
   }catch(e){if(request===sequence)result.value=(e as Error).message}
   finally{if(request===sequence)waiting.value=false}
 }
@@ -83,16 +93,16 @@ async function compare(){
     <text x="460" y="310" text-anchor="middle">{{histogram?'积分灰度 · 每组宽度 '+hist.step+' · 图像数':'周期阶段 · 按图像计数'}}</text>
   </svg>
   <p v-else>暂无{{histogram?'积分灰度':'阶段'}}数据。</p>
-  <small v-if="preview">仅显示待审核样本的预测，预览图不写入报告。</small>
-  <small v-else-if="histogram">分割区域内 8 位灰度总和。视野裁剪经过缩放和灰度映射，跨图比较须核对采集与处理条件。未校准 DNA 含量，不标注 2C / 4C。</small>
-  <small v-else title="采用 Wilson 方法计算 95% 置信区间">区间假设图像相互独立，未考虑同一视野内的相关性。</small>
+  <small v-if="preview">待审核预测 · 仅预览，不入报告</small>
+  <small v-else-if="histogram">8 位积分灰度 · 跨图需同采集与处理条件 · DNA 未校准</small>
+  <small v-else title="采用 Wilson 方法计算 95% 置信区间">置信区间 · 假设图像独立</small>
   <template v-if="!preview&&!histogram&&eligible.length>1">
-    <p v-if="rows.some(r=>r.exampleId)">含教学示例，不执行组间检验。</p>
-    <p v-else-if="rows.some(r=>r.policyAdopted)">含策略采用样本，逐张人工核对后可做组间检验。</p>
-    <p v-else-if="duplicated||rows.some(r=>!r.group&&finalStage(r))">存在重复来源、同一视野的多个细胞或未分组记录，暂不执行独立性检验。</p>
+    <p v-if="rows.some(r=>r.exampleId)">教学示例 · 暂停组间检验</p>
+    <p v-else-if="rows.some(r=>r.policyAdopted)">策略采用样本需人工复核后检验</p>
+    <p v-else-if="duplicated||rows.some(r=>!r.group&&finalStage(r))">待核对重复来源、同视野细胞或未分组记录</p>
     <div v-else class="batch-toolbar" data-controls>
-      <label class="checkbox-label"><input type="checkbox" v-model="independent" @change="result=''"/>已确认各组观测相互独立</label>
-      <button class="secondary" :disabled="!independent||waiting" @click="compare">组间卡方检验</button>
+      <label class="checkbox-label"><input type="checkbox" v-model="independent"/>已确认各组观测相互独立</label>
+      <button class="secondary" :disabled="!independent||waiting" @click="compare">组间检验</button>
     </div>
     <p v-if="result">{{result}}</p>
   </template>

@@ -411,7 +411,7 @@ function exportOverlay() {
           </template>
         </dl>
         <p v-if="active.result.quality.warnings.length" class="quality-warning">{{active.result.quality.warnings[0]}}</p>
-        <small>{{signal?.regions.length===2?'A、B 标记两处荧光区域的形心。':'轮廓标记荧光信号范围。'}}</small>
+        <small>{{signal?.regions.length===2?'A / B：区域形心':'荧光信号轮廓'}}</small>
       </div>
       <SignalProfile v-if="signal?.regions.length&&pixels&&!manualThreshold&&!drawing" :sample-name="active.name" :pixels="pixels" :regions="signal.regions" @inspect="inspectedPixel=$event"/>
       <div class="evidence-display-controls">
@@ -422,7 +422,7 @@ function exportOverlay() {
         <label v-if="fluorescenceDetail" class="quick-lut">伪彩<select v-model="lut" aria-label="荧光图伪彩"><option value="gray">灰度</option><option value="green">绿荧光</option><option value="cyan">青荧光</option></select></label>
         <label class="checkbox-label" :class="{'signal-overlay-option':fluorescenceDetail}"><input v-model="showMask" type="checkbox"/>显示分割遮罩与轮廓</label>
       </div>
-      <small class="canvas-display-hint"><span>滚轮缩放，放大后可拖动。</span>{{isFluorescence?'显示增强不影响测量与预测。':'显示设置仅用于查看。'}}</small>
+      <small class="canvas-display-hint">显示设置 · 仅查看</small>
       <details v-if="isFluorescence" class="signal-settings">
         <summary>荧光图像显示设置</summary>
         <label class="compact-slider">亮度 <b>{{brightness.toFixed(1)}}</b><input v-model.number="brightness" type="range" min=".5" max="3" step=".1" aria-label="荧光图亮度"/></label>
@@ -432,11 +432,11 @@ function exportOverlay() {
       </details>
       <details :open="correctionsOpen" @toggle="correctionsOpen=($event.target as HTMLDetailsElement).open">
         <summary>修正分割</summary>
-        <p v-if="isFluorescence" class="muted">修正仅更新荧光轮廓和测量。阶段预测使用自动分割。</p>
+        <p v-if="isFluorescence" class="muted">修正仅更新测量 · 分类用自动分割</p>
         <label class="checkbox-label"><input v-model="manualThreshold" type="checkbox" :disabled="drawing||!active.result||projectBusy"/>手动阈值</label>
         <template v-if="manualThreshold">
           <label class="compact-slider">阈值 <b>{{threshold.toFixed(2)}}</b><input v-model.number="threshold" type="range" min=".05" max=".95" step=".01" aria-label="分割阈值"/></label>
-          <p class="threshold-hint">黄色为即时阈值预览。确认后由后端计算轮廓与测量。</p>
+          <p class="threshold-hint">黄色：阈值预览 · 确认后测量</p>
         </template>
         <label v-if="!isFluorescence" class="select-label">前景极性<select v-model="polarity"><option value="auto">自动判断</option><option value="dark">暗前景</option><option value="bright">亮前景</option></select></label>
         <div class="segmentation-actions">

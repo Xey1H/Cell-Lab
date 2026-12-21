@@ -167,14 +167,14 @@
 }
 
 .polygon-tools button {
-  color: var(--accent);
+  color: var(--detail);
   padding: 5px;
 }
 
 .loading-overlay {
   position: absolute;
   inset: 0;
-  background: #020305b8;
+  background: var(--overlay);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -210,7 +210,7 @@
 }
 
 .prediction-summary {
-  padding: 18px 20px;
+  padding: 12px 14px;
   flex-shrink: 0;
 }
 
@@ -271,7 +271,7 @@
 }
 
 .inspector-tabs {
-  height: 43px;
+  height: 38px;
   display: flex;
   border-block: 1px solid var(--border);
   flex-shrink: 0;
@@ -295,7 +295,7 @@
 }
 
 .inspector-group {
-  padding: 18px 20px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--divider);
 }
 
@@ -324,7 +324,7 @@
 }
 
 .dna-note b {
-  color: #b9bfff;
+  color: var(--purple-text);
   font-size: 14px;
 }
 
@@ -352,7 +352,7 @@
 
 .inspector-footer {
   border-top: 1px solid var(--border);
-  padding: 11px 15px;
+  padding: 7px 12px;
   font-size: 11px;
   color: var(--secondary);
   display: flex;
@@ -626,7 +626,7 @@
     position: absolute;
     z-index: 20;
     left: 0;
-    top: 56px;
+    top: var(--topbar-height);
     bottom: 64px;
     width: 260px;
     box-shadow: 8px 0 24px #0008;
@@ -635,7 +635,7 @@
   .drawer-close {
     display: flex;
     font-size: 12px;
-    color: var(--accent);
+    color: var(--detail);
   }
 
   .inspector-close {
@@ -670,7 +670,7 @@
     position: absolute;
     z-index: 21;
     right: 0;
-    top: 96px;
+    top: var(--topbar-height);
     bottom: 64px;
     width: min(340px,94vw);
     box-shadow: -8px 0 24px #0008;
@@ -685,7 +685,7 @@
   }
 
   .library {
-    top: 96px;
+    top: var(--topbar-height);
     bottom: 64px;
     width: min(280px,88vw);
   }
@@ -742,8 +742,8 @@
 .studio-toolbar {
   flex: none;
   display: grid;
-  gap: 7px;
-  padding: 10px 12px 8px;
+  gap: 4px;
+  padding: 6px 10px;
   background: var(--bar);
   border-bottom: 1px solid var(--border);
 }
@@ -758,13 +758,13 @@
 .studio-viewtools { min-width: 0; }
 .studio-viewtools > summary { display: none; }
 .studio-dock, .studio-view-actions {
-  padding: 3px;
-  border: 1px solid var(--accent-border);
+  padding: 2px;
+  border: 1px solid var(--divider);
   border-radius: 5px;
 }
 .studio-dock label { display: flex; align-items: center; gap: 5px; padding-left: 6px; }
 .studio-dock select { padding-block: 5px; }
-.studio-dock button, .studio-view-actions button { min-height: 32px; min-width: 32px; padding: 4px 7px; font-size: 12px; }
+.studio-dock button, .studio-view-actions button { min-height: 29px; min-width: 29px; padding: 3px 6px; font-size: 12px; }
 .studio-dock button.active, .studio-view-actions button.active { color: var(--accent); background: var(--selected); }
 .studio-render-modes { padding-inline: 4px; border-inline: 1px solid var(--border); }
 .inspector-toggle { display: none; }
@@ -789,9 +789,8 @@
   gap: 13px;
   width: min(420px, calc(100% - 28px));
   margin: 0 auto;
-  padding: 18px;
-  background: var(--panel);
-  border: 1px solid var(--border);
+  padding: 16px;
+  background: transparent;
   border-radius: 6px;
 }
 .studio-scene:has(.studio-empty) { display: grid; align-items: center; overflow: auto; padding-block: 10px; }
@@ -800,7 +799,7 @@
 .studio-empty p { margin-top: 7px; color: var(--secondary); line-height: 1.65; }
 .studio-empty small { display: block; margin-top: 6px; }
 .start-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-.start-actions button { padding: 4px 6px; color: var(--accent-text); border-color: var(--accent-border); }
+.start-actions button { padding: 4px 6px; color: var(--detail); border-color: var(--control-border); }
 .start-upload { margin-top: 9px; }
 .studio-scene-footer { flex: none; padding: 5px 12px 9px; text-align: center; }
 .studio-scene-footer p { margin-top: 3px; font-size: 11px; color: var(--secondary); }
@@ -881,8 +880,7 @@
   padding: 13px;
   margin-bottom: 9px;
   background: var(--hover);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border-top: 1px solid var(--divider);
 }
 .signal-readout h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 8px; margin-bottom: 9px; font-size: 14px; }
 .signal-readout h3 span { font-size: 11px; color: var(--accent); font-weight: 400; }
@@ -891,7 +889,7 @@
 .signal-mobile-review { display: none; }
 .candidate strong small { font-weight: 400; color: var(--secondary); }
 
-.prediction-summary { padding: 11px 14px; }
+.prediction-summary { padding: 10px 12px; }
 .summary-source { margin-bottom: 4px; }
 .prediction-title h1 { font-size: 23px; }
 .model-caption { margin-top: 4px; }
@@ -901,18 +899,18 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border: 1px solid var(--warning-border);
+  border-left: 2px solid var(--warning);
   background: var(--warning-surface);
   color: var(--warning-text);
   line-height: 1.35;
 }
 .review-alert small { display: block; color: var(--warning-text); }
 .review-alert button { padding-inline: 8px; border-color: var(--warning-border); white-space: nowrap; }
-.inspector-group { padding: 12px 14px; }
+.inspector-group { padding: 10px 12px; }
 .inspector-group h2 { margin-bottom: 8px; }
-.candidate-group .candidate { padding-block: 6px; }
+.candidate-group .candidate { padding-block: 4px; }
 .review-form ul { margin-top: 5px; padding-left: 15px; list-style: disc; }
-.review-evidence-link { color: var(--accent); margin-bottom: 7px; }
+.review-evidence-link { color: var(--detail); margin-bottom: 7px; }
 .measurement-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 0; gap: 5px 10px; }
 .measurement-grid > div { padding: 6px 0; border-top: 1px solid var(--border); }
 .measurement-grid dt { color: var(--secondary); font-size: 11px; }
@@ -920,7 +918,7 @@
 .recent-row { display: flex; align-items: center; gap: 3px; }
 .recent-row > button:first-child { flex: 1; min-width: 0; }
 .recent-row > button.sample-remove { flex: none; width: 28px; min-height: 30px; justify-content: center; }
-.sample-remove:hover { color: #ffb6bf; background: #492a33; }
+.sample-remove:hover { color: var(--danger-text); background: var(--danger-surface); }
 .sample-remove svg { color: inherit; }
 
 .projected-labels, .label-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

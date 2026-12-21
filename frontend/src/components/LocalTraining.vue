@@ -75,9 +75,9 @@ async function exportLabels(){
     <button class="primary" :disabled="busy||projectBusy||!!blocked" @click="fit">{{busy?'处理中…':head?'重新训练':'训练本地适配层'}}</button>
     <button v-if="head" :disabled="busy" class="secondary" @click="delete session.settings['head_'+mode]">停用并移除适配层</button>
   </div>
-  <p>每阶段至少 3 张人工确认的不同图像。示例和策略采用不计入。{{phases===4?'M 含全部分裂期。':''}}</p>
+  <p>每阶段 ≥ 3 张人工审核的不同图像 · 排除示例与策略采用{{phases===4?' · M 含全部分裂期':''}}</p>
   <div class="label-counts"><span v-for="c in readiness.total?readiness.counts:[]" :key="c.label" :class="{scarce:c.n<3}">{{c.label}} <b>{{c.n}}</b>{{c.n<3?' · 缺 '+(3-c.n):''}}</span><strong role="status">{{blocked||'样本已齐，可以训练'}}</strong></div>
-  <details><summary>训练方法与限制</summary><p>当前模型 {{version||'未加载'}}，可用标注 {{readiness.total}} 张。冻结原模型，按选定阶段汇总概率，将对数概率与 222 维明场或 50 维荧光特征标准化，拟合类别均衡的 L2 逻辑回归。历史记录缺少特征时仅用概率。以折外概率校准温度。按原始视野或单图指纹分组做三折验证。人工判断如受原预测影响，验证可能偏高。仅在同版本新来源图上增加对照候选，原始预测不会被覆盖。改标后需重新训练。</p></details>
+  <details><summary>训练方法与限制</summary><p>当前模型 {{version||'未加载'}} · {{readiness.total}} 张标注。冻结模型 · L2 逻辑回归（特征与概率，旧记录可仅用概率） · 按来源三折验证与折外校准。标注受预测影响时分数可能偏高。同版本新来源候选 · 改标需重训。</p></details>
   <p v-if="error" role="alert" class="quality-warning">{{error}}</p>
   <RouterLink :to="{path:'/analysis',query:{review:'1',priority:'1',channel:mode}}">高价值优先审核 →</RouterLink>
   <p v-if="history.length">三折 Macro-F1 · {{history.join(' → ')}}</p>

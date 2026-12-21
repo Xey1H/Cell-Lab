@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import BaselineEvaluation from './BaselineEvaluation.vue';
+import ModelDiagnostics from './ModelDiagnostics.vue';
+import JointDiagnostics from './JointDiagnostics.vue';
 import LocalTraining from './LocalTraining.vue';
 import { featureLabels, formatF1 } from '../metrics';
 import {computed,onMounted,ref,watch} from 'vue';
@@ -9,11 +11,12 @@ import {ArrowRight,Download,RefreshCw,AlertTriangle} from 'lucide-vue-next';
 import {api,textFile} from '../services';
 import {notify} from '../feedback';
 type StageMetrics={stage:string;training_count:number;class_weight:number;test_count:number;precision:number;recall:number;f1:number;review_threshold:number|null};
-type Model={id:string;name:string;kind:string;status:string;channel?:'fluorescence';version:string|null;description:string;training_summary:string;dataset:any;features:{count:number;description:string}|null;metrics:any;stage_metrics?:StageMetrics[];selection_macro_f1?:number;settings:{label:string;value:string}[];importance:{feature:string;importance:number}[];limits:string[]};
+type Model={id:string;name:string;kind:string;status:string;channel?:'fluorescence';version:string|null;description:string;training_summary:string;dataset:any;features:{count:number;description:string}|null;metrics:any;stage_metrics?:StageMetrics[];selection_macro_f1?:number;settings:{label:string;value:string}[];importance:{feature:string;importance:number}[];limits:string[];confusion_matrix?:InstanceType<typeof ModelDiagnostics>['$props']['matrix'];feature_groups?:InstanceType<typeof ModelDiagnostics>['$props']['groups']};
 type Catalog={joint?:any;training_enabled:boolean;deployed_version:string|null;deployed_model_id:string|null;artifact_version:string|null;models:Model[]};
 const route=useRoute();
+const activeTab=ref<'diagnostics'|'local'>('diagnostics');
 const expanded=ref(route.query.evaluation==='1');
-watch(()=>route.query.evaluation,v=>{if(v==='1'){selectedId.value='brightfield-current';expanded.value=true}});
+watch(()=>route.query.evaluation,v=>{if(v==='1'){activeTab.value='diagnostics';selectedId.value='brightfield-current';expanded.value=true}});
 const report=ref<Catalog|null>(null),selectedId=ref('brightfield-current'),loading=ref(true),error=ref('');
 const selected=computed(()=>report.value?.models.find(m=>m.id===selectedId.value));
 const deployed=computed(()=>report.value?.models.filter(model=>model.status==='deployed')??[]);
@@ -28,7 +31,7 @@ function selectFromRoute() {
  const requested = route.query.model;
  if (typeof requested === 'string' && report.value?.models.some(model => model.id === requested)) selectedId.value = requested;
 }
-watch(()=>route.query.model, selectFromRoute);
+watch(()=>route.query.model, ()=>{activeTab.value='diagnostics';selectFromRoute()});
 async function load(){loading.value=true;error.value='';try{report.value=await api('model-catalog');if(!report.value?.models.some(m=>m.id===selectedId.value))selectedId.value=report.value?.models[0]?.id||'';selectFromRoute();}catch(e){error.value=(e as Error).message;}finally{loading.value=false;}}
 async function downloadFluorescenceReport() {
   try {
@@ -43,17 +46,21 @@ onMounted(load);
 <template>
  <main class="training-page scroll">
   <header class="training-heading">
-    <h1>模型与微调</h1>
+    <div><h1>模型与微调</h1></div>
     <span v-if="report&&!error" class="training-deployment">
       {{deployed.length?'已加载 · '+deployed.map(m=>(m.channel==='fluorescence'?'荧光 ':'明场 ')+m.version).join(' · '):'模型未加载'}}
     </span>
   </header>
-  <LocalTraining v-if="!starterMode"/>
-  <details v-if="report?.joint?.enabled" class="joint-card"><summary>双通道联合 · 配对样本</summary>
-    <p>同一细胞的明场与荧光按 {{report.joint.weight}} / {{1-report.joint.weight}} 融合原始对数概率。使用明场固定划分，单独选择、校准、设定策略。</p>
-    <p v-for="(m,k) of report.joint.test">{{k}} · 同批 {{m.n}} 对测试细胞 · 七阶段 Macro-F1 {{m.seven.toFixed(3)}} · 四阶段 {{m.four.toFixed(3)}}</p>
-  </details>
-  <p v-else class="muted">示例仅供查看。使用自己的项目可导出标注并进行本地训练。</p>
+  <div class="segmented view-tabs" aria-label="模型视图">
+    <button :class="{active:activeTab==='diagnostics'}" :aria-pressed="activeTab==='diagnostics'" @click="activeTab='diagnostics'">内置模型与诊断</button>
+    <button :class="{active:activeTab==='local'}" :aria-pressed="activeTab==='local'" @click="activeTab='local'">本地适配微调</button>
+  </div>
+  <section v-show="activeTab==='local'">
+    <LocalTraining v-if="!starterMode"/>
+    <p v-else class="muted">示例仅供查看 · 本地项目可微调</p>
+  </section>
+  <section v-show="activeTab==='diagnostics'">
+  <JointDiagnostics v-if="report?.joint?.enabled" :report="report.joint"/>
   <div v-if="loading" class="training-loading" role="status"><RefreshCw class="spin" :size="20"/>正在加载模型…</div>
   <section v-else-if="error" class="training-error" role="alert"><AlertTriangle :size="24"/><h2>模型资料暂时无法读取</h2><p>{{error}}</p><button class="secondary" @click="load"><RefreshCw :size="14"/>重新读取资料</button></section>
   <template v-else-if="report">
@@ -72,9 +79,10 @@ onMounted(load);
     <p v-if="selected.status==='planned'" class="training-empty">尚无训练或评价结果。</p>
     <div v-else class="training-sections">
      <section class="training-section"><h3>训练数据</h3><template v-if="selected.dataset"><dl class="training-data"><div><dt>数据来源</dt><dd>{{selected.dataset.source}}</dd></div><div><dt>输入图像</dt><dd>{{selected.dataset.modality}} · {{selected.dataset.image_shape}}</dd></div><div><dt>有效训练图像</dt><dd>{{selected.dataset.training_count.toLocaleString()}}</dd></div><div><dt>验证 / 测试图像</dt><dd>{{selected.dataset.validation_count.toLocaleString()}} / {{selected.dataset.test_count.toLocaleString()}}</dd></div><div v-if="selected.dataset.calibration_count!=null"><dt>校准 / 复核验证</dt><dd>{{selected.dataset.calibration_count.toLocaleString()}} / {{selected.dataset.policy_count.toLocaleString()}}</dd></div><div><dt>类别</dt><dd>{{selected.dataset.classes.join(' · ')}}</dd></div><div><dt>数据许可</dt><dd>{{selected.dataset.license}}</dd></div></dl><p class="training-footnote">{{selected.dataset.note}}</p></template><p v-else class="training-empty">暂无训练数据。</p></section>
-     <section class="training-section"><h3>测试表现 <span v-if="selected.metrics">七阶段 · 内部留出测试集</span></h3><table v-if="selected.metrics" class="training-metrics"><thead><tr><th>指标</th><th>实际结果</th><th>含义</th></tr></thead><tbody><tr><th>准确率</th><td>{{percent(selected.metrics.accuracy)}}</td><td>全部测试图像中预测正确的比例</td></tr><tr><th>Macro-F1</th><td>{{formatF1(selected.metrics.macro_f1)}}</td><td>对各阶段 F1 取平均，兼顾稀有阶段</td></tr><tr><th>平衡准确率</th><td>{{percent(selected.metrics.balanced_accuracy)}}</td><td>各阶段召回率的平均值</td></tr></tbody></table><p v-else class="training-empty">暂无评价。</p><p v-if="selected.dataset" class="training-footnote">{{selected.dataset.scope}}</p></section>
+     <section class="training-section"><h3>测试表现 <span v-if="selected.metrics">七阶段 · 内部留出测试集</span></h3><table v-if="selected.metrics" class="training-metrics"><thead><tr><th>指标</th><th>实际结果</th><th>含义</th></tr></thead><tbody><tr><th>准确率</th><td>{{percent(selected.metrics.accuracy)}}</td><td>预测正确比例</td></tr><tr><th>Macro-F1</th><td>{{formatF1(selected.metrics.macro_f1)}}</td><td>各阶段 F1 平均值</td></tr><tr><th>平衡准确率</th><td>{{percent(selected.metrics.balanced_accuracy)}}</td><td>各阶段召回率的平均值</td></tr></tbody></table><p v-else class="training-empty">暂无评价。</p><p v-if="selected.dataset" class="training-footnote">{{selected.dataset.scope}}</p></section>
+     <ModelDiagnostics :matrix="selected.confusion_matrix" :groups="selected.feature_groups" :feature-name="featureName"/>
      <details class="training-section"><summary>训练情况与参数</summary><p class="training-summary">{{selected.training_summary}}</p><dl v-if="selected.features" class="training-data"><div><dt>模型输入</dt><dd>{{selected.features.count}} 维特征</dd></div><div><dt>特征构成</dt><dd>{{selected.features.description}}</dd></div><div v-for="setting in selected.settings" :key="setting.label"><dt>{{setting.label}}</dt><dd>{{setting.value}}</dd></div></dl><p v-else class="training-footnote">暂无参数。</p></details>
-     <details class="training-section"><summary>全局特征重要性 · 前六项</summary><table v-if="selected.importance.length" class="training-importance"><thead><tr><th>输入特征</th><th>相对重要性</th></tr></thead><tbody><tr v-for="feature in selected.importance" :key="feature.feature"><th>{{featureName(feature.feature)}}</th><td>{{percent(feature.importance)}}</td></tr></tbody></table><p v-else class="training-empty">完成训练后显示模型的特征重要性。</p><p v-if="selected.importance.length" class="training-footnote">全局评分不解释单个细胞的预测，也不等于模型组合权重。</p></details>
+     <details class="training-section"><summary>全局特征重要性 · 前六项</summary><table v-if="selected.importance.length" class="training-importance"><thead><tr><th>输入特征</th><th>相对重要性</th></tr></thead><tbody><tr v-for="feature in selected.importance" :key="feature.feature"><th>{{featureName(feature.feature)}}</th><td>{{percent(feature.importance)}}</td></tr></tbody></table><p v-else class="training-empty">完成训练后显示模型的特征重要性。</p><p v-if="selected.importance.length" class="training-footnote">全局参考 · 非单例解释</p></details>
     </div>
     <section v-if="selected.stage_metrics" class="training-stage-data">
       <h3>各阶段训练与留出集表现</h3>
@@ -84,7 +92,7 @@ onMounted(load);
           <tbody><tr v-for="row in selected.stage_metrics" :key="row.stage"><th scope="row">{{row.stage}}</th><td>{{row.training_count.toLocaleString()}}</td><td>{{row.class_weight.toFixed(3)}}</td><td>{{row.test_count}} <span v-if="row.test_count<20" class="metric-warning">样本少</span></td><td>{{percent(row.precision)}}</td><td>{{percent(row.recall)}}</td><td>{{formatF1(row.f1)}}</td><td>{{row.review_threshold==null?'须复核':percent(row.review_threshold)}}</td></tr></tbody>
         </table>
       </div>
-      <p class="training-footnote">类别权重影响训练时不同阶段的损失贡献。复核门槛由策略验证集确定，作为内部筛查依据。</p>
+      <p class="training-footnote">复核门槛 · 仅筛查</p>
     </section>
     <div v-if="selected.status!=='planned'&&selected.limits.length" class="training-limits"><AlertTriangle :size="16"/><div><p v-for="limit in selected.limits" :key="limit">{{limit}}</p></div></div>
     <button v-if="selected.channel==='fluorescence'" class="secondary training-evaluation-link" @click="downloadFluorescenceReport"><Download :size="15"/>下载完整荧光评价 JSON</button>
@@ -94,5 +102,6 @@ onMounted(load);
     </template>
    </section>
   </template>
+  </section>
  </main>
 </template>

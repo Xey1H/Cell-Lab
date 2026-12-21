@@ -7,13 +7,13 @@
 }
 
 .topbar {
-  height: 56px;
+  height: var(--topbar-height);
   flex-shrink: 0;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  gap: 24px;
+  padding: 0 14px;
+  gap: 16px;
   background: var(--bar);
 }
 
@@ -26,7 +26,7 @@
 }
 
 .brand>svg {
-  color: var(--accent);
+  color: var(--detail);
 }
 
 .brand strong {
@@ -36,7 +36,7 @@
 }
 
 .brand strong span {
-  color: var(--accent);
+  color: var(--detail);
 }
 
 .version {
@@ -57,8 +57,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 12px;
+  gap: 6px;
+  padding: 0 10px;
   color: var(--detail);
   white-space: nowrap;
   font-size: 13px;
@@ -71,7 +71,6 @@
 
 .topbar nav a.active {
   color: var(--accent);
-  background: linear-gradient(0deg, #38bdf819, transparent 85%);
 }
 
 .topbar nav a.active:after {
@@ -79,9 +78,8 @@
   height: 2px;
   position: absolute;
   bottom: 0;
-  box-shadow: 0 0 9px #38bdf866;
-  left: 12px;
-  right: 12px;
+  left: 10px;
+  right: 10px;
   background: var(--accent);
 }
 
@@ -100,7 +98,7 @@
 }
 
 .service i.ready {
-  background: var(--accent);
+  background: var(--secondary);
 }
 
 .project-actions {
@@ -120,9 +118,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin-right: 10px;
+  width: 32px;
+  height: 32px;
+  margin-right: 8px;
   color: var(--text);
   background: var(--hover);
   border: 1px solid var(--control-border);
@@ -152,125 +150,6 @@
   color: var(--secondary);
 }
 
-@media (max-width:1350px) {
-  .topbar {
-    gap: 10px;
-  }
-
-  .topbar nav a {
-    padding-inline: 8px;
-  }
-}
-
-@media (max-width:1280px) {
-  .topbar nav a span, .save-state {
-    display: none;
-  }
-
-  .repo-link {
-    margin-right: 6px;
-  }
-}
-
-@media (max-width:1100px) {
-  .service {
-    font-size: 0;
-  }
-
-  .service i {
-    width: 8px;
-    height: 8px;
-  }
-
-  .project-actions button {
-    width: 30px;
-  }
-
-  .topbar {
-    padding: 0 12px;
-  }
-
-  .topbar nav a {
-    padding: 0 8px;
-  }
-}
-
-@media (min-width:761px) and (max-width:1010px) {
-  .topbar nav {
-    min-width: 0;
-    overflow-x: auto;
-  }
-
-  .topbar nav a svg, .version {
-    display: none;
-  }
-}
-
-@media (max-width:760px) {
-  .topbar {
-    height: 96px;
-    padding: 0 10px;
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    grid-template-rows: 48px 48px;
-    gap: 0 8px;
-  }
-
-  .brand {
-    gap: 6px;
-  }
-
-  .brand strong {
-    font-size: 16px;
-  }
-
-  .version {
-    display: none;
-  }
-
-  .topbar nav {
-    grid-column: 1/-1;
-    grid-row: 2;
-    justify-content: center;
-  }
-
-  .topbar nav a {
-    flex: 1;
-    justify-content: center;
-    font-size: 13px;
-    padding: 0 10px;
-  }
-
-  .topbar nav a svg {
-    display: none;
-  }
-
-  .project-actions {
-    margin-left: 0;
-  }
-
-  .repo-link {
-    width: 34px;
-    margin-right: 4px;
-  }
-
-  .project-actions button {
-    width: 32px;
-    height: 36px;
-  }
-
-  .project-actions button:first-of-type {
-    display: none;
-  }
-
-  .service {
-    width: 18px;
-    padding: 0;
-  }
-
-
-}
-
 .project-menu {
   position: relative;
 }
@@ -280,8 +159,8 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
-  padding: 7px 11px;
+  min-height: 32px;
+  padding: 5px 9px;
   color: var(--detail);
   background: var(--hover);
   border: 1px solid var(--control-border);
@@ -301,7 +180,7 @@
 .project-menu-panel {
   position: absolute;
   right: 0;
-  top: 43px;
+  top: 38px;
   width: 248px;
   padding: 7px;
   border: 1px solid var(--accent-border);
@@ -327,7 +206,7 @@
 .project-menu-title > span { display: block; padding-right: 32px; }
 .project-actions .project-menu-panel .rename-button {
   position: absolute; top: 6px; right: 6px; width: 31px; height: 32px;
-  justify-content: center; padding: 0; color: var(--accent);
+  justify-content: center; padding: 0; color: var(--detail);
 }
 .project-rename { display: grid; gap: 7px; }
 .project-rename input { width: 100%; padding: 7px; }
@@ -355,63 +234,66 @@
   outline-offset: 3px;
 }
 
-@media (max-width:760px) {
-  .project-actions .project-menu>summary {
-    min-height: 36px;
-    font-size: 12px;
-  }
-
-  .project-actions .project-menu-panel button {
-    display: flex;
-  }
-
-  .project-menu-panel {
-    right: -38px;
-  }
-}
-
 .topbar nav .nav-development {
   color: var(--warning-text);
   font-size: 11px;
 }
 
-@media (max-width:1280px) {
-  .topbar {
-    gap: 14px;
-  }
+.guide-link {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--secondary);padding:7px 5px}
+.guide-link:hover {color:var(--text)}
+.guide-link.router-link-active {color:var(--accent)}
 
-  .topbar nav a {
-    padding-inline: 10px;
-  }
+.topbar nav a:hover { color: var(--accent-text); }
+.topbar nav { min-width: 0; }
+.project-actions { flex-shrink: 0; gap: 6px; }
+.project-menu > summary { white-space: nowrap; }
+.repo-link:hover { color: var(--text); border-color: var(--control-border); }
 
-  .topbar nav a>span {
-    display: none;
-  }
+@media (max-width: 1280px) {
+  .topbar { gap: 10px; padding-inline: 12px; }
+  .topbar nav a { padding-inline: 8px; }
+  .topbar nav a span, .save-state { display: none; }
+  .repo-link { margin-right: 2px; }
 }
 
-@media (max-width:760px) {
-  .topbar nav {
-    width: 100%;
-    min-width: 0;
-  }
+@media (max-width: 1050px) {
+  .topbar .service { display: none; }
+  .topbar nav a svg, .version { display: none; }
+}
 
+@media (max-width: 760px) {
+  :root { --topbar-height: 86px; }
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-rows: 44px 42px;
+    padding-inline: 9px;
+    gap: 0 6px;
+  }
+  .brand { gap: 5px; }
+  .brand strong { font-size: 16px; }
+  .project-actions { margin-left: 0; gap: 4px; }
+  .topbar nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    width: 100%;
+    gap: 0;
+  }
   .topbar nav a {
-    min-width: 0;
-    padding-inline: 7px;
+    flex: 1;
+    justify-content: center;
+    padding-inline: 4px;
     font-size: 12px;
   }
+  .topbar nav a.active:after { inset-inline: 5px; }
+  .repo-link { margin-right: 0; }
+  .project-menu-panel { right: -35px; }
+  .guide-link { padding-inline: 4px; }
 }
 
-@media (max-width:760px) {
-  .topbar {
-    gap: 0 8px;
-  }
-}
-
-.guide-link {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--secondary);padding:7px 5px}
-.guide-link:hover,.guide-link.router-link-active {color:var(--accent)}
-@media(max-width:1050px){.topbar .service,.topbar .save-state {display:none}}
-@media(max-width:767px){
-  .topbar nav {overflow-x:auto}
-  .topbar nav a {flex:none}
+@media (max-width: 360px) {
+  .brand strong { font-size: 14px; }
+  .brand > svg { width: 18px; }
+  .project-menu > summary { gap: 4px; padding-inline: 5px; }
+  .guide-link { gap: 3px; font-size: 12px; }
 }

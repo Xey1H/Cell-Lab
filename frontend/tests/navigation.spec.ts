@@ -6,6 +6,11 @@ test('field examples retain the preview during edits and support drag boxes',asy
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
   await expect(page.locator('.topbar nav a')).toHaveText(['视野分析','单细胞工作台','批量与统计','模型与微调']);
   await expect(page.locator('.field-idle')).toBeVisible();
+  for(const link of await page.locator('.topbar nav a').all()) await expect(link).toHaveAttribute('title', /.+/);
+  await expect(page.locator('.field-entry-links').getByRole('link',{name:'单细胞工作台'})).toHaveAttribute('href',/#\/studio/);
+  await expect(page.locator('.field-entry-links').getByRole('link',{name:'批量与统计'})).toHaveAttribute('href',/#\/analysis/);
+  await expect(page.getByRole('button',{name:'明场示例'})).toContainText('CHO 细胞明场视野 · PNG');
+  await expect(page.getByRole('button',{name:'荧光示例'})).toContainText('多细胞荧光视野');
   await expect(page.locator('.field-page aside')).toHaveCount(0);
   await expect(button('导入视野图')).toHaveCount(1);
   await page.screenshot({path:'data/ux-home.png'});
@@ -14,11 +19,13 @@ test('field examples retain the preview during edits and support drag boxes',asy
   await expect(image).toBeVisible();
   const boxes=page.locator('.field-canvas g rect');
   const count=await boxes.count();
-  expect(count).toBeGreaterThan(10);
+  expect(count).toBe(22);
+  await expect(page.locator('.demo-note').first()).toHaveText('BBBC030 · CHO 明场视野 · 仅练框选裁剪');
   const diameter=page.getByRole('slider',{name:'预计直径'});
   await expect(page.locator('.field-advanced').first()).not.toHaveAttribute('open');
   await page.getByText('高级检测参数',{exact:true}).click();
   const initial=Number(await diameter.inputValue());
+  expect(initial).toBe(68);
   await diameter.press('ArrowRight');
   await expect(page.locator('.diameter-guide')).toHaveAttribute('r',String((initial+1)/2));
   await expect(image).toBeVisible();
@@ -27,7 +34,8 @@ test('field examples retain the preview during edits and support drag boxes',asy
   await button('更新选框').click();
   await expect(button('补框')).toBeEnabled();
   await button('荧光示例').click();
-  await expect(page.locator('aside .demo-note')).toContainText('David Root');
+  await expect(page.locator('aside .demo-note')).toHaveText('教学示例 · 仅练框选裁剪');
+  await expect(page.locator('aside .demo-note')).toHaveAttribute('title',/David Root/);
   await expect(image).toBeVisible();
   await page.screenshot({path:'data/ux-field.png'});
   await button('清空选择').click();
@@ -44,7 +52,7 @@ test('field examples retain the preview during edits and support drag boxes',asy
   await button('实验统计').click();
   await expect(page.locator('.batch-empty')).toContainText('示例默认排除');
   await page.getByLabel(/纳入内置示例/).check();
-  await expect(page.locator('.totals')).toContainText('总样本 1');
+  await expect(page.locator('.report-overview')).toContainText(/总样本\s*1/);
 });
 
 test('single-cell upload hands a large TIFF to the correct field channel',async({page})=>{
@@ -85,8 +93,9 @@ test('unreviewed preview is separate, policy decisions are reversible and exclud
   await expect(page.locator('.lab-report details').first().locator('tbody tr')).toHaveCount(1);
   const records = page.locator('.lab-report details').last();
   await expect(records.locator('table')).toBeHidden();
-  await records.locator('summary').click();
+  await button('明细与 Methods').click();
   await expect(records.locator('table')).toBeVisible();
+  await button('概览与统计').click();
   await expect(plot.locator(':scope > rect')).toHaveCSS('fill','rgb(14, 19, 27)');
   const download=page.waitForEvent('download');
   await button('导出 SVG').click();
@@ -94,23 +103,32 @@ test('unreviewed preview is separate, policy decisions are reversible and exclud
   expect(svg).toContain('fill="#fff"');
   expect(svg).toContain('fill="#1c9189"');
   await page.getByRole('link',{name:'模型与微调'}).click();
+  await page.getByRole('button',{name:'本地适配微调',exact:true}).click();
   await expect(button(/导出标注 ZIP/)).toBeDisabled();
   await expect(page.locator('.label-counts')).toContainText('还缺 12 张');
   await page.getByLabel('微调阶段').selectOption('7');
   await expect(page.locator('.label-counts')).toContainText('还缺 21 张');
-  await page.getByRole('link',{name:'批量与统计'}).click();
+  await page.locator('.topbar nav').getByRole('link',{name:'批量与统计'}).click();
   await button('撤销上次批量采用').click();
   await button('审核队列').click();
   await expect(page.locator('.batch-cell')).toHaveCount(2);
 });
 
 test('narrow field and guide fit the screen and quiz hides the answer',async({page})=>{
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:320,height:740});
   await page.goto('/');
   await expect(page.locator('.field-page')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const menu=page.locator('.project-menu summary');
+  await expect(menu).toHaveCSS('white-space','nowrap');
+  await menu.click();
+  await expect(page.locator('.project-menu').getByRole('link',{name:/打开完整示例/})).toBeVisible();
+  await menu.click();
+  await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:'data/ux-narrow.png'});
   expect(await page.locator('.field-page').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await page.locator('.guide-link').click();
+  await expect(page.locator('.guide-lab').getByRole('link',{name:/打开完整示例/})).toHaveAttribute('href',/\?starter=1/);
   await page.getByText('开始测验').click();
   await expect(page.locator('.lesson-art svg')).toHaveCount(0);
   await page.getByRole('button',{name:'后期',exact:true}).click();
@@ -134,6 +152,7 @@ test('four-stage fit accepts three unique labels per class and persists the head
   }
   await page.locator('.topbar input[type=file]').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
   await page.getByRole('link',{name:'模型与微调'}).click();
+  await page.getByRole('button',{name:'本地适配微调',exact:true}).click();
   const train=page.getByRole('button',{name:'训练本地适配层'});
   await expect(train).toBeEnabled();
   await page.getByLabel('微调阶段').selectOption('7');
@@ -143,8 +162,9 @@ test('four-stage fit accepts three unique labels per class and persists the head
   await expect(page.locator('.local-tools')).toContainText('已保存 · 4 阶段');
   await expect(page.locator('.save-state')).toContainText('已保存到此浏览器');
   await page.reload();
+  await page.getByRole('button',{name:'本地适配微调',exact:true}).click();
   await expect(page.locator('.local-tools')).toContainText('已保存 · 4 阶段');
-  await page.getByRole('link',{name:'单细胞工作台'}).click();
+  await page.locator('.topbar nav').getByRole('link',{name:'单细胞工作台'}).click();
   await page.getByLabel('明场图像文件').setInputFiles('data/examples/41039_Ch3.ome.jpg');
   await expect(page.locator('.candidate-group')).toContainText(/本地适配候选 · (G1|S|G2|M)/);
 });

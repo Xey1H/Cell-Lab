@@ -1,7 +1,7 @@
 import {type CellRecord,type Instance,predictedLabel,finalStage,session,pairStatus} from './session';
 import {stages} from './types';
 import {download,textFile} from './services';
-export const colors:Record<string,string>={G1:'#38bdf8',S:'#34d399',G2:'#a78bfa',M:'#f472b6',Prophase:'#e879f9',Metaphase:'#fb7185',Anaphase:'#fb923c',Telophase:'#fde047','—':'#94a3b8'};
+export const colors:Record<string,string>={G1:'#689ac4',S:'#68aa99',G2:'#a293c9',M:'#b47f99',Prophase:'#a777af',Metaphase:'#c2797e',Anaphase:'#c39465',Telophase:'#b5aa65','—':'#94a3b8'};
 export const coord=(b:Pick<Instance,'x'|'y'|'size'>)=>[b.x,b.y,b.size].join(',');
 export function mapped(key:string){
   return new Map(session.samples.filter(s=>s.field?.key===key).map(s=>[coord(s.field!),s]));

@@ -16,11 +16,19 @@ CHECKS={
 }
 
 
+def digest(name):
+    path = ROOT/name
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+digests = {name: digest(name) for name in CHECKS}
+
+
 def verify(name):
-    path=ROOT/name
-    if not path.is_file():
+    actual = digests[name]
+    if actual is None:
         return '缺少文件'
-    return 'ok' if hashlib.sha256(path.read_bytes()).hexdigest()==CHECKS[name] else 'SHA-256 不匹配，请恢复预训练包'
+    return 'ok' if actual == CHECKS[name] else 'SHA-256 不匹配，请恢复预训练包'
 
 
 integrity={name:verify(name) for name in CHECKS}

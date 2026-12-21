@@ -102,3 +102,40 @@ Windows 包位于 data/CellCycleLab-0.4-Windows.zip。验证命令及范围见[�
 Windows 包位于 data/CellCycleLab-0.5-Windows.zip。首次运行需要 Python 3.11 与网络。已执行 `python scripts/windows_bundle.py`。解压包在临时目录使用现有 Python 环境通过首页、模型状态与示例加载检查。未在新 Windows、macOS、Linux 或 Docker 环境试装。
 
 本轮构建、后端和 Chromium 测试通过，命令和范围见[同阶段验收](check.md)。下一步用独立显微镜的带标注视野复核框选、适用性和分期表现。
+
+## 2026-12-20 · 小白入口与极简文案
+
+首页聚焦多细胞显微视野导入与自动框选裁剪；完整示例通过「项目 → 打开完整示例」与入门页进入，保留独立 `?starter=1` 沙盒。两张教学视野示例及单细胞、批量入口均可用。工作台、统计、模型和入门页使用简短流程说明；保留示意非重建、仅筛查、样本少等科研标记。同步更新四份 Playwright spec、双语 README、快速上手和前端契约。
+
+最终 dist 已生成，由现有 backend.web（8011）提供。全套 Vite Playwright 34/34，最终静态定向 10/10，实际 320、390、1366 px 布局已核对。额外检测 40 张示例预测与包内记录一致，权重完整性通过。隔离脚本受 Python 3.11 沙盒访问限制未执行成功，详见[本轮检查](check.md)。
+
+
+## 2026-12-21 · P0 科研能力交接
+
+完成四项能力，沿用 Cryo-EM Titanium Black 设计及可折叠分析界面。
+
+- `backend/experiments.py` 与 ResearchLab / CycleTrajectory：7 等距相位中心（兼容 4 阶段的 M 区间中心），输入模型概率圆均值；标准化特征的近邻角度微调（0.15 权重、最多四分之一扇区），原概率 resultant length r 表示定位一致性。圆均值不可定位时省略该点；28 环形分箱三箱移动均值仅使用有限实测信号，空窗留白。静态拟时序为相对顺序，未进行活细胞追踪。
+- `backend/model_catalog.py`、ModelTraining / ModelDiagnostics / JointDiagnostics：从真实报告读取计数及行归一化混淆矩阵，按全量重要性归入四个生物学特征组；使用真实选择集扫描及同批测试对照，#32898 单通道使用仓库已计算预测，联合调用在线模型实时计算。
+- GroupPlot / ResearchLab / ExperimentSummary：稀疏二列使用 Fisher，较大稀疏表使用固定边际 Monte Carlo Fisher–Freeman–Halton（seed=73，9999 次，加一校正）；独立重复的 Kruskal–Wallis 及两组 Welch、Mann–Whitney U，组均值±SD、差值。展示 MI、G2/G1 和带基准的阶段比例 log2FC（每阶段 0.5 伪计数，双零留空）。
+- ExperimentSummary 与 /api/health：QC 统计排除未完成、失败、超范围和不合格样本，历史人工标签仍留在项目和逐图记录。阶段组成使用质控后采用样本，实际组间检验另受独立性约束。Methods 记录通道、版本、加载产物 SHA-256 与校验状态、实际口径、组及重复编号、检验结果，并随离线 HTML 导出；历史版本哈希无法核验时明确标注。
+
+验收：完整后端 36 项、前端构建、全量 Chromium 37 项均通过，命令及环境差异见 [check.md](check.md)。现有 .venv 的原 Python 3.11 启动失败，替代环境执行了同一测试集合；模型与报告全部 56 项 SHA-256 前后一致，未训练或改动权重。
+
+## 2026-12-21 · 真实明场视野与全站 UI
+
+视野教学明场改为 BBBC030v1 的 CHO 真实分散细胞场景，预设直径 68 px。原始 PNG 字节完整，许可归属见[第三方来源](../../../docs/third-party.md)；删除旧明场切片资产。检测 22 框，默认 21 框送分析，16 张通过质控。全部框的适用性分布为 2 可分析、15 建议复核、3 超范围、2 不合格。示例裁剪仅用于操作练习，默认排除正式统计，并排除训练。
+
+重塑全站深色设计令牌与扁平控制；顶栏 50px，窄屏 86px 双排。检查器优先显示预测、候选与人工审核，补充解释移至审核之后。统计平铺 QC、组别效应、Methods，收敛统计与模型页面最大宽度，诊断图表统一令牌并保留论文印刷导出配色。更新[设计规范](../../../DESIGN.md)、[界面契约](../../../docs/surface.md)及双语使用资料。
+
+最终构建、37 项全量 Playwright、36 项后端测试及隔离部署均通过，三种指定视口通过布局断言。保护产物校验详见[交付检查](check.md)。未写入任何预训练权重或完整性清单。
+
+## 2026-12-21 · 期末作业与科研工具严谨性收口
+
+- ExperimentSummary / ResearchLab：概览与统计、交互图表与轨迹、明细与 Methods 三段平级切换。质控采用状态统一，移除重复总量；离线 HTML 在任意分段均含完整漏斗、阶段分布、效应、原始预测、逐图记录和双语方法。ModelTraining 拆为内置诊断及本地适配微调，示例模式提示只读。FieldLab 将坐标 CSV 纳入导出，结果就绪时提供审核队列链接；Workspace 删除重复成像模式按钮。
+- base / training / experiments 等 CSS 与 spatial.ts：次要折叠与导航操作中性灰白，阶段标记使用柔和科研色板，保留阶段文字及描边；主数据柱维持 #38bdf8。趋势图用淡虚线分隔等宽区间。设计契约与中英文使用文档已同步。
+- experiments.py / CycleTrajectory：保留概率圆均值及近邻微调，在同一标准化实测特征 PCA 上用 PC1/PC2 的原始极角构造无监督对照；半径归一化为 0.2–1，中心零径向点角度未定义。原始起点及方向不做标签对齐，以保持分类器输出独立。对匹配角度计算 Jammalamadaka–Sarma 圆相关，少于三点或退化时返回 null，趋势复用 28 箱环形三箱均值。静态示例所见关联只用于探索。
+- backend/cli.py 直接复用两个 Predictor，支持本地图像或递归目录，输出标准 CSV 与可选 JSON，单张错误进入结果，退出码 0/1/2。新增 test_cli.py 和无监督边界测试。
+- notebooks/benchmark_and_error_analysis.ipynb 的四节分析已保存真实执行输出。内置 4,698 对冻结测试基准与选择集权重扫描、7×7 行归一化混淆矩阵、稀有类及特征组、20 对实例独立复核。#32898 由明场 G2 到荧光 Telophase，归档概率反温度后复算联合 Telophase 约 95.1%，实时联合 API 也验证 Telophase。原始 PCA 圆相关明场 0.6508、荧光 −0.3311，轴向任意且例图经阶段挑选，未用于外部验证。
+- 最终构建、后端 40/40、Playwright 37/37、Notebook 4/4、隔离部署与 0 断链全部通过。完整命令、解释器差异和 57 个文件 SHA-256 零变化证据见 [check.md](check.md)。未改动权重及真实评价产物，未提交或推送。
+
+验收临时 API 8017 已关闭。Windows 拒绝终止本轮 Vite 的两个子进程，端口 5173/5177 仍可能被占用；原有 8011 API 未被停止。

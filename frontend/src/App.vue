@@ -77,10 +77,10 @@ async function fresh() {
 <template><div class="app-shell">
 <header class="topbar"><RouterLink class="brand" to="/field"><Atom :size="23"/><strong>CellCycle<span>Lab</span></strong><span class="version">0.5</span></RouterLink>
 <nav aria-label="主导航">
-  <RouterLink to="/field" active-class="active"><Scan :size="16"/>视野分析</RouterLink>
-  <RouterLink :to="studioPath" active-class="active"><Box :size="16"/>单细胞工作台</RouterLink>
-  <RouterLink to="/analysis" active-class="active"><FlaskConical :size="16"/>批量与统计</RouterLink>
-  <RouterLink to="/training" active-class="active"><BrainCircuit :size="16"/>模型与微调</RouterLink>
+  <RouterLink to="/field" active-class="active" title="导入多细胞显微视野图，自动框选和裁剪"><Scan :size="16"/>视野分析</RouterLink>
+  <RouterLink :to="studioPath" active-class="active" title="导入单细胞裁剪图，查看周期、测量和示意"><Box :size="16"/>单细胞工作台</RouterLink>
+  <RouterLink to="/analysis" active-class="active" title="批量导入单细胞图，逐张复核并统计出图"><FlaskConical :size="16"/>批量与统计</RouterLink>
+  <RouterLink to="/training" active-class="active" title="查看内置模型表现，按需用已审核样本微调"><BrainCircuit :size="16"/>模型与微调</RouterLink>
 </nav>
 <div class="project-actions">
   <a class="repo-link" href="https://github.com/Xey1H/Cell-Lab" target="_blank" rel="noopener noreferrer" title="GitHub 仓库" aria-label="GitHub 仓库">

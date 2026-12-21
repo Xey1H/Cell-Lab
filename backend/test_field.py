@@ -67,7 +67,7 @@ def test_adaptation_and_stats():
     rows.append(dict(rows[0],stage='S'))
     assert client.post('/api/experiments/fit',json=payload).status_code==422
     assert client.post('/api/experiments/compare',json={'rows':[[60,40,0,0],[40,60,0,0]]}).json()['chi']==8
-    assert 'reason' in client.post('/api/experiments/compare',json={'rows':[[1,0,0,0],[0,1,0,0]]}).json()
+    assert client.post('/api/experiments/compare',json={'rows':[[1,0,0,0],[0,1,0,0]]}).json()['method']=='Fisher exact'
 
 
 def test_four_phase_head_pools_mitosis_before_fitting():

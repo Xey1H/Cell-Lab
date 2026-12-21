@@ -23,7 +23,7 @@ test('channel registration, joint, TreeSHAP and contour optics',async({page})=>{
   await page.locator('.channel-link button').click();
   await page.locator('.tree-shap summary').click();
   await expect(page.locator('.tree-shap i').first()).toBeVisible();
-  await btn(page,'可视化模式').click();
+  await btn(page,'3D 细胞示意').click();
   await expect(page.locator('[data-loft="true"]')).toBeVisible();
   await btn(page,'图层').click();
   await page.getByLabel('显微原图底座').check();
@@ -65,7 +65,9 @@ test('field polygons, mask, archive round trip, gating, montage and paper panels
   });
   await page.locator('.field-page input[type=file]').setInputFiles({name:'field.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await expect(page.locator('.field-canvas polygon').first()).toBeVisible();
+  await expect(page.locator('.field-toolbar').getByRole('button',{name:'坐标 CSV'})).toHaveCount(0);
   await page.getByText('导出视野',{exact:true}).click();
+  expect((await save(page,'坐标 CSV')).toString()).toContain('ID,X,Y,Width,Height');
   const geo=JSON.parse((await save(page,'QuPath GeoJSON')).toString());
   expect(geo.features[0].geometry.type).toBe('Polygon');
   expect((await save(page,'Fiji 实例 TIFF')).readUInt16LE(2)).toBe(42);
@@ -83,7 +85,7 @@ test('field polygons, mask, archive round trip, gating, montage and paper panels
   let release!:()=>void;
   const delay=new Promise<void>(resolve=>{release=resolve});
   await page.route('**/api/experiments/projection',async route=>{await delay;await route.continue()});
-  await page.locator('.research summary').click();
+  await page.getByRole('button',{name:'交互图表与轨迹',exact:true}).click();
   const chart=page.locator('.gate-chart');await chart.scrollIntoViewIfNeeded();
   const rect=(await chart.boundingBox())!;
   await page.mouse.move(rect.x+20,rect.y+5);await page.mouse.down();
@@ -101,6 +103,8 @@ test('field polygons, mask, archive round trip, gating, montage and paper panels
   await expect(page.getByLabel('视野图层')).toHaveValue('周期空间分布');
   await page.locator('.field-page header button').filter({hasText:/%/}).first().click();
   await expect(page.locator('.field-page header button[aria-pressed=true]')).toHaveCount(1);
+  await page.getByRole('link',{name:'去审核队列 →'}).click();
+  await expect(page).toHaveURL(/review=1/);
   expect(errors).toEqual([]);
 });
 
@@ -117,7 +121,7 @@ test('reviewed biological replicates, grouped statistics and PCA',async({page})=
   }
   await page.goto('/#/analysis');
   await page.locator('.topbar input[type=file]').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
-  await btn(page,'实验统计').click();await page.locator('.research summary').click();
+  await btn(page,'实验统计').click();await page.getByRole('button',{name:'交互图表与轨迹',exact:true}).click();
   await btn(page,'重复对比').click();
   await page.getByLabel(/各组重复独立/).check();
   await expect(page.locator('.research')).toContainText('Kruskal');
@@ -147,7 +151,7 @@ test('mitotic fallback is separate from exact stages and out-of-domain records',
   await page.getByLabel('筛选批量结果').selectOption('M');
   await expect(page.locator('.batch-cell')).toHaveCount(1);
   await btn(page,'实验统计').click();
-  await page.locator('.model-totals summary').click();
+  await btn(page,'明细与 Methods').click();
   const totals=page.locator('.model-totals tbody tr').first();
   await expect(totals.locator('td').first()).toHaveText('1 / 2');
   await expect(totals.locator('[data-column="M"]')).toContainText('100.0%');

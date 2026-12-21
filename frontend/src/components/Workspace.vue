@@ -321,7 +321,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
       <button class="sample-remove" :aria-label="'删除样本 '+r.name" :disabled="projectBusy||busy" @click="removeSample(r)"><Trash2 :size="14"/></button>
     </div>
    </div><div class="library-caption"><span>BBBC048 示例</span><span>参考阶段</span></div>
-   <div class="samples scroll"><button v-for="s in filtered" :key="s.id" class="sample" :class="{selected:selectedExample(s)}" :aria-pressed="selectedExample(s)" :disabled="busy" @click="sample(s)"><img :src="sampleUrl(s)" alt="" loading="lazy"/><div><strong>Cell {{s.id}}</strong><span>{{s.reference_stage}}</span></div><ChevronRight :size="13"/></button><div v-if="!examples.length" class="empty-library"><ImageIcon :size="28"/><p>还没有真实样本</p><span>导入单细胞裁剪图，或准备 BBBC048 {{profile.label}}数据后刷新服务。</span></div><p v-if="examples.length&&!filtered.length" class="muted pad">没有匹配的样本</p></div>
+   <div class="samples scroll"><button v-for="s in filtered" :key="s.id" class="sample" :class="{selected:selectedExample(s)}" :aria-pressed="selectedExample(s)" :disabled="busy" @click="sample(s)"><img :src="sampleUrl(s)" alt="" loading="lazy"/><div><strong>Cell {{s.id}}</strong><span>{{s.reference_stage}}</span></div><ChevronRight :size="13"/></button><div v-if="!examples.length" class="empty-library"><ImageIcon :size="28"/><p>还没有真实样本</p><span>导入单细胞图或加载 BBBC048 样本。</span></div><p v-if="examples.length&&!filtered.length" class="muted pad">没有匹配的样本</p></div>
    <div v-if="starterMode" class="library-foot"><Info :size="14"/><span><a href="https://bbbc.broadinstitute.org/BBBC048" target="_blank" rel="noopener">BBBC048 · Andrew Filby</a><br/>CC BY-NC-SA 3.0</span></div>
   </aside>
   <section ref="viewportArea" class="viewport-area studio-viewport" v-on="dropEvents">
@@ -400,6 +400,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <section v-else-if="!busy&&!(view==='original'&&active)" class="studio-empty start-guide">
           <div>
             <h2>{{starterMode?'选择一个示例细胞':view==='original'&&!isFluorescence?'暂无原图与轮廓':isFluorescence?'拖入暗背景单细胞荧光图':'拖入明场单细胞裁剪图'}}</h2>
+            <p>周期识别、测量与2D/3D示意</p>
             <div v-if="!starterMode" class="start-drop">
               <button class="primary start-upload" @click="upload?.click()"><Upload :size="16"/>{{profile.upload}}</button>
               <small><RouterLink to="/field">多细胞视野或 16 位 TIFF？前往视野分析 →</RouterLink></small>
@@ -435,7 +436,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <span>{{pred&&!outside&&!coarse&&pred.stage===stage?'对应预测':'预览'}}</span><strong>{{info.zh}}</strong><span>{{stage}}</span>
         <button v-if="pred&&!outside&&!coarse&&pred.stage!==stage" @click="stage=pred.stage">返回模型预测 {{pred.stage}}</button>
       </div>
-      <p><span class="source-illustrative">Illustrative</span> · 结构示意，非实测重建<span v-if="view==='2d'&&loft?.contour.length"> · 蓝色虚线为实测轮廓</span><span v-if="view==='3d'&&webglReady"> · 拖动旋转 · 滚轮缩放 · 右键平移</span><span v-else-if="view==='2d'"> · 点击结构高亮</span></p>
+      <p><span class="source-illustrative">Illustrative</span> · 示意非重建<span v-if="view==='2d'&&loft?.contour.length"> · 蓝色虚线：实测轮廓</span></p>
     </div>
     <div v-if="dragging&&!starterMode" class="file-drop-overlay" role="status"><Upload :size="24"/>松开以上传{{profile.label}}裁剪图</div>
     <div v-if="busy" class="loading-overlay" role="status"><LoaderCircle class="spin" :size="24"/><span>正在测量并预测周期阶段…</span></div>
@@ -474,10 +475,8 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
    <div class="inspector-tabs"><button :class="{active:tab==='analysis'}" @click="tab='analysis'"><SlidersHorizontal :size="13"/>分析</button><button :class="{active:tab==='layers'}" :disabled="!layersAvailable" @click="tab='layers'"><Layers :size="13"/>图层</button><button :class="{active:tab==='export'}" @click="tab='export'"><Download :size="13"/>导出</button></div>
    <div v-if="!busy" :key="active?.id" class="inspector-content scroll">
     <template v-if="tab==='analysis'">
-      <div class="batch-toolbar mode-tools">
-        <button :aria-pressed="view==='original'" @click="setView('original')">分析模式</button>
-        <button :aria-pressed="view!=='original'" @click="setView(diagramView)">可视化模式</button>
-        <button v-if="pred?.decision&&!outside" @click="four=!four">{{four?'四阶段稳健':'七阶段精细'}}</button>
+      <div v-if="pred?.decision&&!outside" class="batch-toolbar mode-tools">
+        <button @click="four=!four">{{four?'四阶段稳健':'七阶段精细'}}</button>
       </div>
       <details v-if="gate" class="inspector-group">
         <summary>适用性 · {{({analyzable:'可分析',review_recommended:'建议复核',out_of_domain:'超出范围',rejected:'图像不合格'})[gate.status]}}</summary>
@@ -502,6 +501,15 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <b>{{(candidate.probability*100).toFixed(1)}}%</b>
         </div>
         <p class="muted" v-if="active&&localCandidate(active)">本地适配候选 · {{localCandidate(active)}}</p>
+
+      </section>
+      <section v-if="active" ref="reviewForm" class="inspector-group review-form" aria-label="人工审核">
+        <h2>人工审核 <span v-if="!pred">{{outcome(active)}} {{finalStage(active)}}</span><button v-if="!compactViewport&&view!=='original'" class="quiet review-evidence-link" type="button" @click="showReviewEvidence"><ImageIcon :size="14"/>查看原图与轮廓</button></h2>
+        <ReviewActions :sample="active"/>
+        <details v-if="reviewDetails.length||active.error"><summary>查看复核依据</summary><p v-if="active.error">{{active.error}}</p><ul><li v-for="reason in reviewDetails" :key="reason">{{reason}}</li></ul></details>
+        <button class="quiet model-refresh" aria-label="使用当前模型重新分析" :disabled="busy||projectBusy||!modelReady" @click="rerun"><RotateCcw :size="13"/>重新分析</button>
+      </section>
+      <section v-if="pred&&!outside" class="inspector-group prediction-detail">
         <details v-if="result?.explanation?.length" class="tree-shap">
           <summary>单样本预测依据 · TreeSHAP</summary>
           <small>{{pred.stage}} · {{isFluorescence?'校准前类别得分':'子模型原始得分加权，非概率分解'}} · 蓝色支持，金色反向</small>
@@ -512,13 +520,6 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         </details>
         <ReferenceMatch v-if="active" :record="active" @open="sample"/>
         <details><summary>完整七阶段概率</summary><small v-if="coarse" class="muted">M 为四个分裂子期概率之和。</small><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
-      </section>
-      <section v-if="active" ref="reviewForm" class="inspector-group review-form">
-        <h2>人工审核 <span v-if="!pred">{{outcome(active)}} {{finalStage(active)}}</span></h2>
-        <button v-if="!compactViewport&&view!=='original'" class="quiet review-evidence-link" type="button" @click="showReviewEvidence"><ImageIcon :size="14"/>查看原图与轮廓</button>
-        <ReviewActions :sample="active"/>
-        <details v-if="reviewDetails.length||active.error"><summary>查看复核依据</summary><p v-if="active.error">{{active.error}}</p><ul><li v-for="reason in reviewDetails" :key="reason">{{reason}}</li></ul></details>
-        <button class="quiet model-refresh" aria-label="使用当前模型重新分析" :disabled="busy||projectBusy||!modelReady" @click="rerun"><RotateCcw :size="13"/>重新分析</button>
       </section>
       <section v-if="measured&&result?.segmentation?.modified&&active?.history?.length" class="inspector-group revision">
         <h2>分割修正 <span>上次 → 当前</span></h2>
@@ -534,7 +535,6 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <p v-else class="inline-empty">导入图像后，先检查分割与实测指标。</p>
       </section>
       <details v-if="active?.history?.length" class="inspector-group"><summary>处理历史 · 保留原始测量</summary><div v-for="(entry,i) in active.history" :key="i" class="history-row"><p>{{entry.result.segmentation?.method||'自动处理'}} · {{entry.result.prediction?.stage||'未预测'}}</p><small>{{new Date(entry.recorded).toLocaleString()}}</small><button class="quiet" @click="restoreMeasurement(active,i)">恢复这一结果</button></div></details><details v-if="measured" class="inspector-group"><summary>全部实测指标</summary><div v-for="(v,k) in measured" :key="k" class="feature-row"><span>{{featureLabels[k]||k}}</span><b>{{v?.toFixed(3)??'—'}}</b></div></details>
-     <section v-if="isFluorescence" class="inspector-group"><h2>荧光模型</h2><p class="muted">查看训练数据、类别权重与留出集评价。</p><RouterLink :to="{path:'/training',query:{model:'fluorescence-current'}}">查看荧光模型训练信息</RouterLink></section>
      <section v-if="showDiagram" class="inspector-group biology"><h2>{{info.title}}</h2><p>{{info.description}}</p><div class="dna-note"><span>典型二倍体 DNA 含量</span><b>{{info.dna}}</b></div></section>
 
     </template>
@@ -542,15 +542,15 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
      <section v-if="view==='3d'" class="inspector-group">
        <label v-if="result">显微原图底座<input type="checkbox" v-model="base"/></label>
        <label class="range-label">光学剖面 {{cut===100?'关闭':cut+'%'}}<input type="range" min="-100" max="100" v-model.number="cut"/></label>
-       <small v-if="result">实测驱动 · {{loft?.contour.length?'面积、轮廓与方向':'荧光区域'}} <template v-if="loft?.regions"> · {{loft.regions.length}} 个信号区</template> · 深度与细胞器为示意</small>
+       <small v-if="result">实测{{loft?.contour.length?'轮廓':'荧光区域'}}<template v-if="loft?.regions"> · {{loft.regions.length}} 个信号区</template> · 深度与细胞器示意</small>
      </section>
-     <section class="inspector-group layer-group"><h2>结构图层 <span>点选名称高亮模型</span></h2><div v-for="l in layers" :key="l.id" class="layer" :class="{highlight:highlight===l.id}"><input type="color" v-model="l.color" :aria-label="l.name+'颜色'"/><button class="layer-name" @click="highlight=highlight===l.id?'':l.id"><strong>{{l.name}}</strong><span>{{l.en}}</span></button><button class="eye" :aria-label="(l.visible?'隐藏':'显示')+l.name" :title="(l.visible?'隐藏':'显示')+l.name" @click="l.visible=!l.visible"><Eye v-if="l.visible" :size="15"/><EyeOff v-else :size="15"/></button></div></section><section v-if="highlight" class="inspector-group structure-detail"><h2>{{layers.find(l=>l.id===highlight)?.name}}</h2><p class="muted">{{({membrane:'细胞的连续边界，末期随胞质分裂形成收缩腰部。',nucleus:'核膜在间期完整，分裂中解体并于末期重新形成。',dna:'间期为疏松染色质，分裂期凝聚；图示仅代表结构子集。',spindle:'由微管构成，连接两极与染色体；这里展示典型空间组织。',centrosome:'微管组织中心，分裂时位于相对两极。',mitochondria:'细胞质中的典型细胞器；数量、形状与位置均为示意。'} as Record<string,string>)[highlight]}}</p><button v-if="view==='3d'&&webglReady" class="quiet" @click="viewport?.focus(highlight)"><Focus :size="14"/>定位到结构</button></section>
+     <section class="inspector-group layer-group"><h2>结构图层 <span>点击高亮</span></h2><div v-for="l in layers" :key="l.id" class="layer" :class="{highlight:highlight===l.id}"><input type="color" v-model="l.color" :aria-label="l.name+'颜色'"/><button class="layer-name" @click="highlight=highlight===l.id?'':l.id"><strong>{{l.name}}</strong><span>{{l.en}}</span></button><button class="eye" :aria-label="(l.visible?'隐藏':'显示')+l.name" :title="(l.visible?'隐藏':'显示')+l.name" @click="l.visible=!l.visible"><Eye v-if="l.visible" :size="15"/><EyeOff v-else :size="15"/></button></div></section><section v-if="highlight" class="inspector-group structure-detail"><h2>{{layers.find(l=>l.id===highlight)?.name}}</h2><p class="muted">{{({membrane:'细胞的连续边界，末期随胞质分裂形成收缩腰部。',nucleus:'核膜在间期完整，分裂中解体并于末期重新形成。',dna:'间期为疏松染色质，分裂期凝聚；图示仅代表结构子集。',spindle:'由微管构成，连接两极与染色体；这里展示典型空间组织。',centrosome:'微管组织中心，分裂时位于相对两极。',mitochondria:'细胞质中的典型细胞器；数量、形状与位置均为示意。'} as Record<string,string>)[highlight]}}</p><button v-if="view==='3d'&&webglReady" class="quiet" @click="viewport?.focus(highlight)"><Focus :size="14"/>定位到结构</button></section>
      <section class="inspector-group"><h2>材质与显示</h2><label class="range-label">细胞膜透明度 <b>{{Math.round(membrane*100)}}%</b><input type="range" min="0" max=".65" step=".01" v-model.number="membrane"/></label><label class="range-label">核膜透明度 <b>{{Math.round(nucleus*100)}}%</b><input type="range" min="0" max=".6" step=".01" v-model.number="nucleus"/></label><div class="segmented"><button :class="{active:!fluorescent}" @click="fluorescent=false">拟真成像</button><button :class="{active:fluorescent}" @click="fluorescent=true">模拟荧光</button></div></section>
      <section class="inspector-group toggles"><template v-if="view==='3d'&&webglReady"><label>自动旋转<input type="checkbox" v-model="rotate"/></label><label>示意微动效<input type="checkbox" v-model="motion"/></label></template><label v-if="visibleDiagram">结构标注<input type="checkbox" v-model="labels"/></label><button class="quiet" @click="reset"><RotateCcw :size="14"/>恢复默认设置</button></section>
     </template>
     <template v-else>
      <section class="inspector-group"><h2>分析结果</h2><button class="secondary export" :disabled="!result" @click="exportResult"><Download :size="15"/>导出结果 JSON</button></section>
-     <section class="inspector-group"><h2>科研示意图片</h2><p class="muted">导出当前结构与图层设置。二维 SVG 保留可编辑矢量路径。</p><label class="select-label">背景<select v-model="background"><option value="transparent">透明背景</option><option value="#ffffff">白色背景</option><option value="#020305">深色背景</option></select></label><label class="select-label">输出宽度<select v-model.number="resolution"><option :value="1920">1080p · 1920 px</option><option :value="2560">2K · 2560 px</option><option :value="3840">4K · 3840 px</option></select></label><label class="checkbox-label"><input v-model="labels" type="checkbox"/>结构标注</label><button class="primary export" :disabled="!visibleDiagram||(view==='3d'&&!webglReady)" @click="exportImage('png')"><Download :size="15"/>导出 PNG</button><button class="secondary export" :disabled="!visibleDiagram" @click="exportImage('svg')"><Download :size="15"/>导出矢量 SVG</button><p class="muted">{{view==='original'?'原图与轮廓请使用图像证据面板导出。':'三维支持 PNG；SVG 自动切换二维插图。'}}</p><button class="secondary export" :disabled="!session.samples.length" @click="exportBundle(options).catch(e=>notify(e.message, 'error'))">导出完整结果包 ZIP</button></section>
+     <section class="inspector-group"><h2>科研示意图片</h2><label class="select-label">背景<select v-model="background"><option value="transparent">透明背景</option><option value="#ffffff">白色背景</option><option value="#020305">深色背景</option></select></label><label class="select-label">输出宽度<select v-model.number="resolution"><option :value="1920">1080p · 1920 px</option><option :value="2560">2K · 2560 px</option><option :value="3840">4K · 3840 px</option></select></label><label class="checkbox-label"><input v-model="labels" type="checkbox"/>结构标注</label><button class="primary export" :disabled="!visibleDiagram||(view==='3d'&&!webglReady)" @click="exportImage('png')"><Download :size="15"/>导出 PNG</button><button class="secondary export" :disabled="!visibleDiagram" title="导出可编辑的二维矢量插图" @click="exportImage('svg')"><Download :size="15"/>导出矢量 SVG</button><button class="secondary export" :disabled="!session.samples.length" @click="exportBundle(options).catch(e=>notify(e.message, 'error'))">导出完整结果包 ZIP</button></section>
     </template>
    </div>
   </aside>

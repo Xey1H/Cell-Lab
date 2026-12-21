@@ -1,5 +1,8 @@
 .analysis-page {
-  padding: 30px 36px;
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: 20px var(--page-gutter);
   flex: 1;
   min-height: 0;
 }
@@ -8,11 +11,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .analysis-header h1 {
-  font-size: 26px;
+  font-size: 23px;
   font-weight: 500;
 }
 
@@ -25,8 +28,8 @@
 .batch-toolbar, .evaluation-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 22px;
+  gap: 8px;
+  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 
@@ -40,13 +43,13 @@
 }
 
 .batch-empty {
-  min-height: 430px;
+  min-height: 300px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   color: var(--secondary);
-  gap: 20px;
+  gap: 14px;
   text-align: center;
 }
 
@@ -116,8 +119,8 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 5px;
-  padding: 20px;
-  margin-bottom: 20px;
+  padding: 14px;
+  margin-bottom: var(--section-gap);
   min-width: 0;
 }
 
@@ -149,8 +152,8 @@
 
 .evaluation-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 14px;
 }
 
 .evaluation-grid .chart-panel {
@@ -160,9 +163,9 @@
 .metric-strip {
   display: flex;
   border-block: 1px solid var(--border);
-  padding: 20px 0;
-  margin-bottom: 22px;
-  gap: 48px;
+  padding: 12px 0;
+  margin-bottom: 14px;
+  gap: 30px;
   align-items: center;
 }
 
@@ -202,7 +205,7 @@
 }
 
 .calibration-report {
-  padding: 18px 20px;
+  padding: 12px 14px;
   background: var(--hover);
   border: 1px solid var(--control-border);
   border-radius: 5px;
@@ -236,12 +239,12 @@
 
 @media (max-width:760px) {
   .analysis-page {
-    padding: 24px 16px;
+    padding: 14px var(--page-gutter);
   }
 
   .analysis-header {
     align-items: flex-start;
-    gap: 18px;
+    gap: 8px;
     flex-direction: column;
   }
 
@@ -259,7 +262,7 @@
   }
 
   .metric-strip strong {
-    font-size: 26px;
+    font-size: 23px;
   }
 
   .metric-strip span {
@@ -301,7 +304,7 @@
 .sample-comparison {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 20px;
+  gap: 14px;
   margin: 22px 0;
 }
 
@@ -349,7 +352,7 @@
   .batch-item:not(:hover,:focus-within) .sample-remove {opacity:0}
 }
 .batch-item:has(.compare-check input:checked) .batch-cell {border-color:var(--accent)}
-.batch-item .sample-remove:hover { color: #ffb6bf; background: #492a33; }
+.batch-item .sample-remove:hover { color: var(--danger-text); background: var(--danger-surface); }
 .class-performance .metric-warning { margin-left: 4px; }
 
 @media (max-width:760px) {
@@ -419,7 +422,7 @@
 
 .class-performance th, .class-performance td {
   text-align: right;
-  padding: 11px 14px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--divider);
 }
 

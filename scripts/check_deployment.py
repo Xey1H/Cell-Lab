@@ -52,13 +52,18 @@ joint=client.post('/api/joint',files=inputs,data={'cell_id':'32898'}).json()
 assert len(joint['probabilities'])==7 and joint['disagreement']
 print('Starter OK: 20 matched pairs, 40 predictions checked against packaged weights')
 
-for pattern, mode in [('cmmi-ihc-*.png','brightfield'), ('root-mitosis-*.tif','fluorescence')]:
+for pattern, mode, width, height in [('bbbc030-cho-*.png','brightfield',1376,1032), ('root-mitosis-*.tif','fluorescence',512,512)]:
     asset, = Path('frontend/dist/assets').glob(pattern)
     downloaded = client.get('/assets/' + asset.name)
     assert downloaded.status_code == 200
     files = {'file': (asset.name, downloaded.content)}
-    assert client.post('/api/image-size', files=files).json() == {'width':512, 'height':512}
-    field = client.post('/api/field',files=files,data={'mode':mode}).json()
+    assert client.post('/api/image-size', files=files).json() == {'width':width, 'height':height}
+    params = {'mode':mode}
+    if mode == 'brightfield':
+        params['diameter'] = 68
+    field = client.post('/api/field',files=files,data=params).json()
+    if mode == 'brightfield':
+        assert field['diameter'] == 68 and len(field['boxes']) == 22
     assert any(not box['edge'] for box in field['boxes'])
 
 for path,bg,fg in [('predict',150,45),('fluorescence/predict',0,200)]:

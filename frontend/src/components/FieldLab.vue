@@ -6,9 +6,9 @@ import FieldChannel from './FieldChannel.vue';
 import {api,textFile} from '../services';
 import {useFileDrop} from '../fileDrop';
 import {notify} from '../feedback';
-import brightExample from '../assets/cmmi-ihc.png';
+import brightExample from '../assets/bbbc030-cho.png';
 import fluorExample from '../assets/root-mitosis.tif?url';
-import {starterMode,starterLink,examples,incomingField,runBatch,session,projectBusy,preparingField,batchBusy,selectSample,batchProgress,cancelBatch,type FieldCrop} from '../session';
+import {starterMode,incomingField,runBatch,session,projectBusy,preparingField,batchBusy,selectSample,batchProgress,cancelBatch,type FieldCrop} from '../session';
 import type {Modality} from '../types';
 
 import {nextTick} from 'vue';
@@ -33,7 +33,6 @@ watch([four,layer],()=>{filter.value='';peek.value=undefined;tool.value='toggle'
 const router=useRouter();
 const input=ref<HTMLInputElement>(),file=shallowRef<File>(),photo=ref<HTMLImageElement>();
 const first=ref<Box>(),demo=ref<Modality>(),exampleBusy=ref(false);
-const previews=computed(()=>Object.values(examples).map(list=>list.find(s=>s.id==='32898')??list[0]));
 
 const field=shallowRef<Field>(),boxes=ref<Box[]>([]),previous=shallowRef<Box[]>();
 const mode=ref<Modality>('brightfield'),channel=ref('gray'),plane=ref(1);
@@ -69,9 +68,9 @@ async function example(kind:Modality){
     const response=await fetch(bf?brightExample:fluorExample);
     if(!response.ok)throw Error('示例读取失败，请重新加载。');
     const blob=await response.blob();
-    mode.value=kind;diameter.value=32;sensitivity.value=1;split.value=true;
+    mode.value=kind;diameter.value=bf?68:32;sensitivity.value=1;split.value=true;
     exampleBusy.value=false;
-    choose(new File([blob],bf?'CMMI-IHC.png':'Root-mitosis.tif',{type:blob.type}),kind);
+    choose(new File([blob],bf?'bbbc030-cho.png':'Root-mitosis.tif',{type:blob.type}),kind);
   }catch(e){notify((e as Error).message,'error')}finally{exampleBusy.value=false}
 }
 async function restore(entry:ArchiveField){
@@ -141,7 +140,7 @@ async function detect(){
     const form=new FormData();
     form.append('file',file.value);
     const params=settings.value;
-    // The textured IHC teaching slide needs a larger scale than its small stain granules.
+    // The CHO example uses a verified cell diameter preset.
     const useDiameter=!!field.value || demo.value==='brightfield';
     for(const [k,v] of Object.entries(params)){
       if(v!=null&&(k!=='diameter'||useDiameter))form.append(k,String(v));
@@ -305,11 +304,11 @@ const results=computed(()=>key.value?mapped(key.value):new Map((running.value?[]
         <option v-for="(e,i) in session.fields" :key="e.key" :value="e.key">{{i+1}} · {{e.name}} / P{{e.data.plane}}</option>
       </select>
       <button v-for="f in failures" @click="enqueue([f])">重试 {{f.name}}</button>
-      <small v-if="field">{{boxes.length}} 个候选 · {{demo==='brightfield'&&field.diameter===32?'示例预设直径':'直径'}} {{field.diameter}} px</small>
+      <small v-if="field">{{boxes.length}} 个候选 · {{demo==='brightfield'&&field.diameter===68?'示例预设直径':'直径'}} {{field.diameter}} px</small>
       <details :open="(!field&&!busy)||dirty" class="field-advanced"><summary>高级检测参数</summary>
       <small v-if="field">自动估计直径 {{field.estimated_diameter}} px</small>
       <label>平场校正<input type="checkbox" v-model="flatfield"/></label>
-      <label>擦除相邻实例<input type="checkbox" v-model="erase"/></label><small>仅影响模型裁剪。原图保留，手动框不擦除。</small>
+      <label title="仅影响自动模型裁剪，保留原图与手动框">擦除相邻实例<input type="checkbox" v-model="erase"/></label>
       <label>辅助定量页<input type="number" v-model.number="aux_plane" min="1" placeholder="可选"/></label>
       <label>辅助通道<select v-model="aux_channel"><option value="gray">灰度</option><option v-for="c in ['r','g','b']">{{c}}</option></select></label>
       <label>图像通道<select v-model="channel"><option value="gray">灰度</option><option value="r">红 R</option><option value="g">绿 G</option><option value="b">蓝 B</option></select></label>
@@ -332,22 +331,20 @@ const results=computed(()=>key.value?mapped(key.value):new Map((running.value?[]
         <label>实验组<input v-model="group" maxlength="40" placeholder="未分组"/></label>
         </details>
         <button v-if="session.fields.length>1" class="secondary" :disabled="locked||projectBusy" @click="allFields">连续分析未处理视野</button>
-        <details class="field-advanced"><summary>导出视野</summary>
-          <button @click="geojson(field.boxes,results,four)">QuPath GeoJSON</button>
-          <button @click="download('data:image/tiff;base64,'+field.label_tiff,'instances.tif')">Fiji 实例 TIFF</button>
-          <small>以上仅导出自动分割实例，编号对应初始选框。</small>
+        <details class="field-advanced"><summary title="切换至空间或质量图层可导出标注图">导出视野</summary>
+          <button :disabled="locked" @click="saveBoxes">坐标 CSV</button>
+          <button title="导出自动分割实例，编号对应初始选框" @click="geojson(field.boxes,results,four)">QuPath GeoJSON</button>
+          <button title="导出自动分割实例，编号对应初始选框" @click="download('data:image/tiff;base64,'+field.label_tiff,'instances.tif')">Fiji 实例 TIFF</button>
           <template v-if="spatial"><button @click="graphic(mapSvg!,'field')">标注 SVG</button><button @click="graphic(mapSvg!,'field',true)">标注 PNG</button></template>
-          <small v-else>切换至空间或质量图层可导出标注图。</small>
         </details>
       </template>
     </fieldset>
     <p v-if="count>5000" role="alert">请将选区缩减到 5000 个目标以内。</p>
-    <p v-if="demo" class="demo-note">{{demo==='brightfield'?'CMMI · 免疫组化组织切片':'David Root · 人细胞荧光视野'}}。仅练习框选与裁剪，预测未经该数据验证。</p>
-    <p v-else-if="field">外部视野需人工复核。选区统一映射至 8 位并缩放到 66 × 66 px。</p>
+    <p v-if="demo" class="demo-note" :title="demo==='brightfield'?'BBBC030 · CHO 明场视野':'David Root · 人细胞荧光视野'">{{demo==='brightfield'?'BBBC030 · CHO 明场视野 · 仅练框选裁剪':'教学示例 · 仅练框选裁剪'}}</p>
   </aside>
   <section>
-    <header v-if="field">
-      <select v-model="layer" aria-label="视野图层" style="margin:0"><option v-for="v in ['原始视野','检测轮廓','周期空间分布','适用性与质量']">{{v}}</option></select>
+    <header v-if="field" class="field-toolbar">
+      <select v-model="layer" aria-label="视野图层"><option v-for="v in ['原始视野','检测轮廓','周期空间分布','适用性与质量']">{{v}}</option></select>
       <template v-if="spatial">
         <button v-if="layer==='周期空间分布'" @click="four=!four">{{four?'四阶段':'七阶段'}}</button>
         <button v-for="[k,n] in legend" :key="k" :style="{color:colors[k]||'var(--secondary)'}" :aria-pressed="filter===k" @click="filter=filter===k?'':k">{{k}} {{(100*n/boxes.length).toFixed(0)}}%</button>
@@ -355,13 +352,13 @@ const results=computed(()=>key.value?mapped(key.value):new Map((running.value?[]
         <button v-if="peek" class="secondary" @click="selectSample(peek);router.push(mode==='fluorescence'?'/studio?channel=fluorescence':'/studio')"><img :src="peek.result?.preview_png||peek.image" width="36"/> #{{peek.field?.index}} · {{spatialLabel(peek,four)}} 精审 →</button>
       </template>
       <template v-else-if="layer==='检测轮廓'">
-      <b>{{count}} / {{boxes.length}} 已选</b>
-      <div class="segmented"><button :disabled="locked" :class="{active:tool==='toggle'}" @click="tool='toggle'">点选 / 排除</button><button :disabled="locked" :class="{active:tool==='add'}" @click="tool='add'">补框</button>
+      <b class="field-selection">{{count}} / {{boxes.length}} 已选</b>
+      <div class="segmented field-tools"><button :disabled="locked" :class="{active:tool==='toggle'}" @click="tool='toggle'">点选 / 排除</button><button :disabled="locked" :class="{active:tool==='add'}" @click="tool='add'">补框</button>
       <button :disabled="locked" :class="{active:tool==='merge'}" @click="tool='merge'">{{first?'点击第二框':'手动合框'}}</button>
       <button v-if="results.size" :disabled="locked" :class="{active:tool==='inspect'}" @click="tool='inspect'">查看结果</button></div>
       <button :disabled="locked" @click="select(true)">全选</button><button :disabled="locked" @click="select(false)">清空选择</button>
       <button :disabled="locked||!previous" @click="undo"><Undo2 :size="14"/>撤销 / 重做</button>
-      <button :disabled="locked" @click="saveBoxes">坐标 CSV</button>
+
       </template><select v-model.number="zoom" aria-label="视野缩放"><option :value="0">完整视野</option><option v-for="z in [1,1.5,2,3,4]" :value="z" :key="z">{{z===1?'适合宽度':z+'×'}}</option></select>
     </header>
     <div v-if="field&&(dirty||error||busy||tool==='add')" class="flow-notice" role="status">
@@ -382,30 +379,27 @@ const results=computed(()=>key.value?mapped(key.value):new Map((running.value?[]
         </svg>
       </div>
     </div>
-    <footer v-if="field"><div><strong v-if="demo" class="demo-note">教学示例 · </strong>{{field.width}} × {{field.height}} · {{field.dtype}}<template v-if="field.pages>1"> · 第 {{field.plane}} / {{field.pages}} 页</template> · {{field.pixel?'OME 标定 '+field.pixel+' μm/px':'无等距 OME 标定'}}<br/>{{spatial?'按全部选框计数 · 金色虚线需核对或存在通道分歧':boxes.length?'圆圈为预计直径 · 蓝框已选 · 靛蓝框为合框 · 金色虚线可能截断':'未检测到候选。尝试提高灵敏度、修改直径或点击图像补框。'}}</div>
+    <footer v-if="field"><div><strong v-if="demo" class="demo-note">教学示例 · </strong>{{field.width}} × {{field.height}} · {{field.dtype}}<template v-if="field.pages>1"> · 第 {{field.plane}} / {{field.pages}} 页</template> · {{field.pixel?'OME 标定 '+field.pixel+' μm/px':'无等距 OME 标定'}}<br/>{{spatial?'全部选框计数 · 金色虚线需复核':boxes.length?'圆圈：直径 · 蓝框：已选 · 靛蓝：合框 · 金色虚线：可能截断':'无候选 · 调整灵敏度或直径，也可补框'}}</div>
     <button class="primary" v-if="!running" :disabled="locked||!count||count>5000||projectBusy||!!pixel&&pixel<0" @click="analyze()">批量分析 {{count}} 个目标</button>
+    <RouterLink v-if="results.size>0&&!running&&!batchBusy" class="secondary" :to="{path:'/analysis',query:{review:'1',channel:mode}}">去审核队列 →</RouterLink>
     <button v-if="running&&batchBusy" class="secondary" @click="batchPaused=!batchPaused">{{batchPaused?'继续':'暂停'}} {{speed}}</button>
     <button v-if="running" class="secondary" @click="cancelled=true;batchBusy&&cancelBatch()">取消 · {{preparingField?'裁剪 '+prepared+'/'+count:'批次累计 '+batchProgress}}</button>
     </footer>
     <div v-else class="field-idle">
       <Scan :size="36"/>
-      <h1>{{busy?'正在检测候选区域…':error||(file?'请重新检测':starterMode?'选择视野练习框选':'拖入整张显微图')}}</h1>
+      <h1>{{busy?'正在检测候选区域…':error||(file?'请重新检测':starterMode?'选择视野练习框选':'拖入整张显微视野图')}}</h1>
       <template v-if="!file&&!starterMode">
-        <p>PNG、JPEG 或 8 / 16 位 TIFF · 最大 64 MB</p>
+        <p>自动框选并裁剪多细胞图像<br/>PNG、JPEG 或 8 / 16 位 TIFF · 最大 64 MB</p>
         <FieldChannel v-model="mode"/>
         <button class="primary" :disabled="!canEdit" @click="input?.click()"><Upload :size="16"/>导入视野图</button>
-        <RouterLink :to="mode==='fluorescence'?'/studio?channel=fluorescence':'/studio'">已裁剪？打开单细胞工作台 →</RouterLink>
+        <div class="field-entry-links">
+          <span>已有单细胞裁剪图？<RouterLink :to="mode==='fluorescence'?'/studio?channel=fluorescence':'/studio'">单细胞工作台</RouterLink></span>
+          <span><RouterLink to="/analysis">批量与统计 →</RouterLink></span>
+        </div>
       </template>
-    <a v-if="!busy&&!file&&!starterMode" class="starter-card" :href="starterLink" target="_blank" rel="noopener" aria-label="打开完整示例">
-      <span class="starter-pair" aria-hidden="true">
-        <img v-for="(s,i) in previews" :key="i" :src="s?.src||(s?'/api/'+(i?'fluorescence/':'')+'samples/'+s.file:undefined)" alt=""/>
-      </span>
-      <span><strong>打开完整示例 <ArrowUpRight :size="15"/></strong>
-      <small>20 个配对细胞 · 练习复核与统计</small></span>
-    </a>
     <div v-if="!busy&&!file" class="example-cards">
-      <button @click="example('brightfield')" :disabled="!canEdit" aria-label="明场示例"><Sun :size="20"/><span>明场示例<small>免疫组化切片 · PNG</small></span><ArrowUpRight :size="15"/></button>
-      <button @click="example('fluorescence')" :disabled="!canEdit" aria-label="荧光示例"><Sparkles :size="20"/><span>荧光示例<small>人细胞视野 · TIFF</small></span><ArrowUpRight :size="15"/></button>
+      <button @click="example('brightfield')" :disabled="!canEdit" aria-label="明场示例"><Sun :size="20"/><span>明场示例<small>CHO 细胞明场视野 · PNG</small></span><ArrowUpRight :size="15"/></button>
+      <button @click="example('fluorescence')" :disabled="!canEdit" aria-label="荧光示例"><Sparkles :size="20"/><span>荧光示例<small>多细胞荧光视野 · TIFF</small></span><ArrowUpRight :size="15"/></button>
     </div>
     </div>
   </section>

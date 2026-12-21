@@ -45,9 +45,12 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
   await button('排除样本').click();
   await page.getByRole('link',{name:'查看实验统计 →'}).click();
   await button('荧光 · 2').click();
-  await expect(page.locator('.totals')).toContainText('已采用 1');
-  await expect(page.locator('.totals')).toContainText('已排除 1');
+  await expect(page.locator('.report-overview')).toContainText(/已采用\s*1/);
+  await expect(page.locator('.report-overview')).toContainText('已排除 1');
   await page.screenshot({path:'data/new-report.png'});
+  await button('明细与 Methods').click();
+  await expect(page.locator('.model-totals')).toBeVisible();
+  await expect(page.locator('.report-overview')).toBeHidden();
   const report=page.waitForEvent('download');
   await button('下载 HTML 报告').click();
   const html=await read(await report);
@@ -68,13 +71,13 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
   await expect(page.locator('.save-state')).toContainText('已保存到此浏览器');
   await page.reload();
   await button('荧光 · 2').click();
-  await expect(page.locator('.totals')).toContainText('已采用 1');
+  await expect(page.locator('.report-overview')).toContainText(/已采用\s*1/);
   expect(errors).toEqual([]);
 });
 test('manual pairing, unresolved decisions and example inclusion',async({page})=>{
   await page.goto('/?sample=34551');
   await expect(page.locator('.prob-value')).toBeVisible();
-  await page.getByRole('link',{name:/批量与统计/}).click();
+  await page.locator('.topbar nav').getByRole('link',{name:/批量与统计/}).click();
   const input=page.locator('.analysis-page input[type=file]');
   await input.setInputFiles(image(32898,3));
   await expect(page.locator('.batch-toolbar')).toContainText('1 / 1');
@@ -88,11 +91,11 @@ test('manual pairing, unresolved decisions and example inclusion',async({page})=
   await expect(page.locator('.channel-link')).toContainText('Telophase');
   await page.getByRole('button',{name:'无法判断'}).click();
   await page.getByRole('link',{name:'查看实验统计 →'}).click();
-  await expect(page.locator('.totals')).toContainText('无法判断 1');
-  await expect(page.locator('.totals')).toContainText('已采用 0');
-  await expect(page.locator('.totals')).toContainText('总样本 1');
+  await expect(page.locator('.report-overview')).toContainText('无法判断 1');
+  await expect(page.locator('.report-overview')).toContainText(/已采用\s*0/);
+  await expect(page.locator('.report-overview')).toContainText(/总样本\s*1/);
   await page.getByLabel(/纳入内置示例/).check();
-  await expect(page.locator('.totals')).toContainText('总样本 2');
+  await expect(page.locator('.report-overview')).toContainText(/总样本\s*2/);
   await page.getByRole('button',{name:'四阶段',exact:true}).click();
-  await expect(page.locator('.lab-report section').nth(1)).toContainText('M 合并');
+  await expect(page.locator('.lab-report section:visible').filter({hasText:'已采用阶段'})).toContainText('M 合并');
 });

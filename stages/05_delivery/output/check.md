@@ -111,3 +111,44 @@ npm --prefix frontend run build 通过，Three.js、ECharts 仍有分包大小�
 - `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2` 通过 34 项，覆盖 1366×768、1920×1080、390×844 和减少动态效果设置。
 - `python scripts/check_deployment.py` 通过。
 - `python -I _tools/links.py --skip test-results` 断链 0 项。
+
+## 2026-12-20 · 小白入口与极简文案
+
+- `npm --prefix frontend run build` 最终构建退出码 0，TypeScript 和 Vite 通过。Three.js 与 ECharts 仍有超过 500 kB 的分块提示。
+- 首次以 `CELLCYCLE_TEST_URL=http://127.0.0.1:8011` 执行全套 Playwright，33 项通过、1 项失败。几何测试直接导入 Vite 源码路径，静态服务不提供该路径。改用 Vite 开发服务（5173，代理到 8011）执行 `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2`，34 项全部通过（1.8 分钟）。
+- 最终增加 320 px 项目菜单紧凑布局并重新构建。以 8011 的实际 dist 运行 `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2 navigation.spec.ts starter.spec.ts titanium.spec.ts`，10 项全部通过（37.7 秒）。
+- Chromium 实际查看首页、工作台空态、批量、模型及窄屏项目菜单；1366、390、320 px 首页无横向溢出。320 px 项目按钮不折行，菜单完整显示。
+- 隔离部署脚本 `.venv/Scripts/python.exe scripts/check_deployment.py` 因沙盒无法访问 Python 3.11 启动失败，提权请求未成功；通过正在运行的 8011 服务重新校验构建内 20 对 / 40 张样本的 SHA-256、阶段、概率与双通道视野资产，全部通过，模型完整性返回 ok。独立解包环境未复验。
+- `python -I _tools/links.py --skip test-results` 检查 64 个文件、240 项链接与输入，0 断链。`git diff --check` 通过。
+
+
+## 2026-12-21 · P0 核心生物信息学升级
+
+- `.\.venv\Scripts\python.exe -m pytest backend` 尝试执行，退出码 103，基础解释器 `C:\Users\32472\AppData\Local\Programs\Python\Python311\python.exe` 在当前执行环境无法访问。通过可访问的本机 Anaconda Python 3.13.5 与现有虚拟环境兼容依赖执行同一完整测试集合：
+  `D:\Anacondaenv\python.exe -c 'import sys; sys.path.append(r"D:\codex_workspace\cell\.venv\Lib\site-packages"); import pytest; raise SystemExit(pytest.main(["backend"]))'` → **36 passed, 0 failed**，6 条依赖提示。没有重建或修改原虚拟环境。
+- `npm --prefix frontend run build`（通过系统 Node 调用 npm-cli.js）→ **通过**，vue-tsc 与 Vite 均成功，仍有 Three.js/ECharts 大分块提示。
+- `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2` → **37 passed, 0 failed**（实际最终全量运行，1.7 min），包含 3 项新增 P0 流程。已有稀疏表断言更新为 Fisher；视野测试保留超范围合成目标的人工审核、显式检验 QC 剔除，另用真实荧光样本验证统计与导出。
+- 真实明场/荧光模型、联合报告由 /api/health 验证加载成功。7×7 格计数与评估原 JSON 一致，贡献组覆盖 222/50 项特征。4,698 对同批联合七阶段 Macro-F1 实际数据为 0.511 / 0.714 / 0.806，选择集权重扫描来源于 joint/report.json；真实 BBBC048 #32898 的联合预测实时返回 Telophase。
+- 1366px 桌面、390px 移动端目视核查，诊断及统计页面 390px 实测 scrollWidth=390。真实截图保存在本地 data/p0-cycle-desktop.png、data/p0-cycle-mobile.png、data/p0-diagnostics-desktop.png、data/p0-diagnostics-mobile.png、data/p0-joint-mobile.png、data/p0-qc-mobile.png、data/p0-methods-mobile.png。
+- SHA-256 前后比对：artifacts/ 内全部 55 个文件及 docs/artifact-integrity.json 共 56 个文件，变动 0；既有清单的 6 项产物逐项匹配。校验记录文件 SHA-256 为 8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74。
+- 验收日志在本地 data/p0-pytest-verified.log、data/p0-build-final.log、data/p0-playwright-final.log。
+
+## 2026-12-21 · CHO 视野与全站紧凑配色交付
+
+- 明场教学图更换为 BBBC030v1 `images/cho40.png` 原图（CHO 分散细胞，1376×1032，CC BY 3.0），SHA-256 与提供值一致。预设直径 68 px；接口实测 22 框，1 边界框默认未选。对全部 22 框调用 /api/predict，2 可分析、15 建议复核、3 超范围、2 图像不合格；17/22（77.3%）通过适用性门控。浏览器默认 21 张批量实际质控漏斗为 21 → 16 → 0 → 0（未人工审核）；该数据用于框选裁剪练习。
+- 中性色阶、50px 桌面顶栏 / 86px 移动双排、实色主按钮、视野工具条、工作台人工审核顺序、1320px 统计、1280px 模型及 1140px 入门阅读宽度统一。Chromium 在 1366×768、1920×1080、390×844 检查首页、已载入的两种视野、工作台、统计和周期轨迹、模型诊断及入门页，外层与关键布局无横向溢出。实际截图保存在本地 data/cho-visual.png、data/studio-visual.png、data/summary-visual.png、data/training-visual.png、data/guide-mobile-visual.png。
+- `npm --prefix frontend run build` 通过（vue-tsc / Vite）；既有 Three.js / ECharts 大分块提示仍在。
+- 最终 `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2`（Vite 5173 代理 8011）37 项全部通过（1.5 分钟），含三尺寸新增断言、纯色按钮、图表导出和源代码几何检查。
+- 完整后端 pytest 36 项通过，6 条环境 / 依赖提示。原 .venv 的 Python 3.11 路径不可访问，沿用上轮记录的 Anaconda Python 3.13 与现有 site-packages（sys.path.append 后 pytest.main(["backend","-q"])）完成复验。
+- 同一兼容解释器以 PYTHONPATH 补充现有依赖执行 `scripts/check_deployment.py`，隔离部署通过，20 对 / 40 张内置样本预测及新 CHO 资产、荧光视野检测通过。
+- `python -I _tools/links.py --skip test-results` 66 个文件、246 项链接与输入，0 断链。
+- 保护文件：修改前后直接比对 15 个模型文件、既有清单所列产物及 docs/artifact-integrity.json（变化 0 项）；清单全部 6 条匹配。预训练 ZIP 与 Git HEAD blob 一致，候选卷积权重未写入。清单本身 SHA-256 为 8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74。
+
+## 2026-12-21 · 期末作业与开源科研工具收口验收
+
+- 前端 `npm --prefix frontend run build` **通过**（vue-tsc 与 Vite，退出码 0）；既有 Three.js / ECharts 分块超过 500 kB 的提示仍存在。
+- 后端完整 pytest 集合 **40 passed，0 failed**（6 条依赖及环境提示）。原 .venv 的 Python 3.11 基础解释器不可访问，使用 D:/Anacondaenv/python.exe（Python 3.13.5），将 .venv/Lib/site-packages 追加至 sys.path 后执行 pytest.main(["backend"])。测试含 CLI 明场递归目录、荧光单图、CSV/JSON、错误图、PCA 环向与概率独立性、恒定及少量样本退化边界。
+- 独立 API 8017、Vite 5177：`npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2`（CELLCYCLE_TEST_URL=http://127.0.0.1:5177）最终全量 **37 passed，0 failed**（1.6 min）。三尺寸 1366×768、1920×1080、390×844 均通过关键容器横向溢出断言、主柱冰川蓝及折叠标题中性/悬停色验证。包含三分段、两种环向排序、报告跨分段完整导出、模型双 Tab、视野导出和下一步审核入口、工作台去重控件。实际检查桌面及移动端 QC、轨迹与联合诊断截图。
+- Notebook `notebooks/benchmark_and_error_analysis.ipynb` 使用 Anaconda Python 逐格 compile/exec，**4/4 code cells 通过**，根目录和 notebooks/ 目录均验证，真实 stdout 与执行序号已保存。4 个输入 SHA-256、40 张内置图像指纹核验通过。20 对示例的原始 PCA 特征环向与概率相位圆相关：明场 0.6508、荧光 −0.3311（PCA 朝向任意，仅描述性对照）。
+- 附加隔离部署 `scripts/check_deployment.py` 通过，20 对 / 40 张样本真实预测与内置结果吻合，模型状态及两套视野检测正常。CLI 模块帮助退出 0，文档链接检查 66 文件 / 248 链接与输入、0 断链。
+- SHA-256 修改前后逐文件直接比对：artifacts/ 全部 55 个文件及内置 BBBC048.cellcycle.json（共 56 个）加 docs/artifact-integrity.json 合计 57 个，**0 个变化**。清单已有 6 项哈希全部匹配，清单自身 SHA-256 为 `8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74`。未提交或推送。

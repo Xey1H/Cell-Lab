@@ -22,25 +22,25 @@
 }
 
 .toast.warning { color: var(--warning-text); border-color: var(--warning-border); }
-.toast.error { color: #ffcccc; border-color: #92616d; }
+.toast.error { color: var(--danger-text); border-color: var(--danger-border); }
 .toast > button { min-height: 32px; min-width: 32px; }
 
 .app-dialog {
   width: min(420px, calc(100% - 32px));
   margin: auto;
-  padding: 22px;
+  padding: 16px;
   border: 1px solid var(--accent-border);
   border-radius: 7px;
   color: var(--text);
 }
 
-.app-dialog::backdrop { background: #050910b8; }
+.app-dialog::backdrop { background: var(--overlay); }
 .app-dialog h2 { font-size: 17px; }
 .app-dialog p { margin-top: 10px; line-height: 1.7; color: var(--secondary); overflow-wrap: anywhere; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .dialog-actions button { min-height: 38px; padding-inline: 14px; }
-.danger-button { color: #ffdadf; border-color: #9d5864; background: #492933; }
-.danger-button:hover { background: #65363f; }
+.danger-button { color: var(--danger-text); border-color: var(--danger-border); background: var(--danger-surface); }
+.danger-button:hover { background: var(--danger-hover); }
 
 .file-drop-overlay {
   position: absolute;
@@ -52,7 +52,7 @@
   padding: 16px;
   border: 2px dashed var(--accent);
   border-radius: 7px;
-  background: #071b2aeb;
+  background: var(--tint);
   color: var(--accent-text);
   text-align: center;
   pointer-events: none;

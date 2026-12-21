@@ -75,7 +75,7 @@ The native setup has been tested on Windows. The macOS, Linux and Docker instruc
 
 ## Compare two predictions for the same cell
 
-The workspace is in Chinese. Select **入门 → English** for the English tour. On the home screen, select **打开完整示例** (Open sample project). A new tab opens with 40 paired images of 20 cells across seven stages.
+The workspace is in Chinese. Select **入门 → English** for the English tour. In the top-right **项目** (Project) menu, select **打开完整示例** (Open sample project). A new tab opens with 40 paired images of 20 cells across seven stages.
 
 1. Start with **Cell 32898**. The brightfield model predicts G2. Switch to **荧光** (Fluorescence) to see the telophase prediction. Compare the two bright regions with the intensity profile.
 2. Select **练习审核** (Practice review). Check each image and record your decisions. The other 19 pairs already count toward the distribution using the dataset’s reference labels.
@@ -121,7 +121,7 @@ Open a cell in **批量与统计 → 审核队列** (Review queue) and inspect *
 
 **Why does the report still show zero cells?** The batch list shows predictions. Statistics count only accepted stages by default. You can preview pending predictions separately. Eligible interphase predictions can be accepted in bulk and undone. Field crops, mitotic predictions and conflicting results require individual review.
 
-In **实验统计** (Statistics), select a channel and experimental group to see stage proportions with 95% confidence intervals. The four-stage view combines all mitotic stages into M. The fluorescence histogram uses the sum of 8-bit pixel values inside each mask. These values alone cannot establish 2C or 4C DNA content.
+In **实验统计 → 概览与统计** (Statistics → Overview), select a channel and experimental group to see stage proportions with 95% confidence intervals. The four-stage view combines all mitotic stages into M. The fluorescence histogram uses the sum of 8-bit pixel values inside each mask. These values alone cannot establish 2C or 4C DNA content.
 
 **Comparing treatment and control groups?** Assign groups before importing. The chi-square test requires manually confirmed stages, complete group assignments, independent observations and expected counts of at least five in every table cell. Multiple cells from one field do not count as independent replicates. Bulk-accepted results contribute to the proportions but disable the test.
 
@@ -129,7 +129,23 @@ In **实验统计** (Statistics), select a channel and experimental group to see
 
 Regular projects autosave in the browser. Use **项目 → 本机项目管理** to search, rename or duplicate local snapshots. For transfer, export a `.celllab` archive containing original fields, crops, masks, review records and a results table. Legacy JSON projects still open.
 
-Under **模型与微调** (Models and fine-tuning), export a ZIP for each channel with images, `labels.csv` and `measurements.csv`. With at least three distinct, manually confirmed images per class, you can fit a four- or seven-stage classifier using image features (222 brightfield or 50 fluorescence) and log probabilities. Older projects without vectors use probabilities alone. Training excludes built-in examples and bulk-accepted labels. The fitted classifier stays in your project and leaves the default model unchanged.
+Under **模型与微调 → 本地适配微调** (Models → Local adaptation), export a ZIP for each channel with images, `labels.csv` and `measurements.csv`. With at least three distinct, manually confirmed images per class, you can fit a four- or seven-stage classifier using image features (222 brightfield or 50 fluorescence) and log probabilities. Older projects without vectors use probabilities alone. Training excludes built-in examples and bulk-accepted labels. The fitted classifier stays in your project and leaves the default model unchanged.
+
+## Command-line batch inference (CLI)
+
+After installing dependencies, run the virtual environment's Python from the repository root. If only the pretrained archive is present, unpack it with `python scripts/weights.py`. The web service is optional.
+
+```sh
+python -m backend.cli predict ./data/examples --modality brightfield --out results.csv --json results.json
+python -m backend.cli predict ./cell.png --modality fluorescence --out fluorescence.csv
+python -m backend.cli --help
+```
+
+Accepts cropped single-cell PNG, JPEG and TIFF files or directories scanned recursively. CSV contains applicability, seven-phase probabilities, measured features and errors. Optional JSON preserves complete responses. Exit codes are 0 for all images predicted, 1 if any image lacks a prediction and 2 for input/output errors. Review flagged and out-of-domain candidates manually.
+
+## Reproducible analysis notebook
+
+Open [benchmark_and_error_analysis.ipynb](notebooks/benchmark_and_error_analysis.ipynb) and run its four sections to verify artifact hashes, reproduce the 4,698-pair benchmark, inspect confusion matrices and feature groups, and compare circular orderings on 20 paired examples. The feature-only ordering uses raw PCA angles of standardized measurements. Its correlation with probability phases is a cross-sectional comparison. No dataset download or plotting package is required.
 
 ## Interpreting predictions
 
@@ -146,4 +162,4 @@ The brightfield test set had just nine metaphase images, with an F1 of zero for 
 
 [Training and evaluation (Chinese)](docs/models.md) · [Data sources](docs/data-provenance.md) · [Third-party licenses](docs/third-party.md)
 
-The code is licensed under [MIT](LICENSE). Andrew Filby’s [BBBC048](https://bbbc.broadinstitute.org/BBBC048) images, the sample project and screenshots containing those images are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The fluorescence field image is by David Root (CC0).
+The code is licensed under [MIT](LICENSE). Andrew Filby’s [BBBC048](https://bbbc.broadinstitute.org/BBBC048) images, the sample project and screenshots containing those images are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The brightfield example is an unmodified BBBC030v1 field of dispersed CHO cells (Peter Horvath and Krisztián Koós, CC BY 3.0, preset diameter 68 px). The fluorescence field image is by David Root (CC0).

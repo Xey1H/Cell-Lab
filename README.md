@@ -75,7 +75,7 @@ sh scripts/start.sh
 
 ## 用同一个细胞对照两种预测
 
-首页点击 **打开完整示例**。新标签页会载入 20 个细胞的 40 张配对图，覆盖七个周期阶段。
+右上角点击 **项目 → 打开完整示例**。新标签页会载入 20 个细胞的 40 张配对图，覆盖七个周期阶段。
 
 1. 看 **Cell 32898**。明场模型预测为 G2，切换到「荧光」后，模型预测为末期。对照两个亮区和下方的灰度曲线。
 2. 点「练习审核」，核对两张原图，分别记录判断。其余 19 对样本已按数据集参考标签计入统计。
@@ -99,7 +99,7 @@ sh scripts/start.sh
 
 - 可一次拖入多张视野，统一填写实验组和生物学重复编号。检查平场校正、邻胞擦除与辅助通道后开始分析。中断后可在批量页继续。
 - 在审核队列按「高价值优先审核」找出不确定且形态不同的细胞。若只显示「分裂期 M」，请查看候选并自行判断子期。七阶段预测统计把这些样本单列为 M，超出分布的样本不自动定级。
-- 在实验统计展开「交互设门」，拖框筛选并定位回原视野。填写重复编号后可查看各重复占比、均值和标准差。拼版可导出 SVG 和 300 DPI PNG，附中英文图注。
+- 在实验统计切换至「交互图表与轨迹」，拖框筛选并定位回原视野。填写重复编号后可查看各重复占比、均值和标准差。拼版可导出 SVG 和 300 DPI PNG，附中英文图注。
 
 ![20 张荧光样本的 PCA 投影和分阶段代表图](docs/screenshots/quickstart/projection.png)
 
@@ -121,7 +121,7 @@ sh scripts/start.sh
 
 **为什么分析完，统计里仍是 0？** 批量列表显示模型预测，实验统计默认只计算已采用的阶段。待审图可以先预览分布。符合条件的间期预测可批量采用并撤销，视野裁剪、分裂期和冲突样本仍需逐张复核。
 
-在「实验统计」选通道和实验组，查看各阶段占比及 95% 置信区间。四阶段视图把前期到末期合并为 M。荧光积分灰度直方图统计的是分割区域内 8 位像素值之和，不能直接据此判定 2C 或 4C DNA 含量。
+在「实验统计 → 概览与统计」选通道和实验组，查看各阶段占比及 95% 置信区间。四阶段视图把前期到末期合并为 M。荧光积分灰度直方图统计的是分割区域内 8 位像素值之和，不能直接据此判定 2C 或 4C DNA 含量。
 
 **比较处理组和对照组**时，请在导入前填写实验组。组间卡方检验要求阶段经人工确认、分组完整、观测相互独立，且每格期望计数至少为 5。同一视野中的多个细胞不能当作独立重复。若使用了批量采用的结果，仍可查看占比，组间检验会暂停。
 
@@ -129,7 +129,23 @@ sh scripts/start.sh
 
 普通项目自动保存到当前浏览器。「项目 → 本机项目管理」可搜索、改名和复制快照。换电脑请导出 `.celllab`，它按文件指纹保存原始视野、裁剪、掩膜、审核记录和结果表。旧版 JSON 仍可打开。
 
-在「模型与微调」按通道导出标注 ZIP，内含图像、`labels.csv` 和 `measurements.csv`。每类至少有 3 张不同的人工确认图像后，可用明场 222 维或荧光 50 维特征与对数概率拟合四阶段或七阶段适配层。旧记录缺少特征时仅用概率。内置示例和批量策略采用的结果不参与训练。适配结果保存在项目内，默认模型保持不变。
+在「模型与微调 → 本地适配微调」按通道导出标注 ZIP，内含图像、`labels.csv` 和 `measurements.csv`。每类至少有 3 张不同的人工确认图像后，可用明场 222 维或荧光 50 维特征与对数概率拟合四阶段或七阶段适配层。旧记录缺少特征时仅用概率。内置示例和批量策略采用的结果不参与训练。适配结果保存在项目内，默认模型保持不变。
+
+## 命令行批处理（CLI）
+
+安装项目依赖后，在根目录使用虚拟环境的 Python。若只有预训练压缩包，先运行 `python scripts/weights.py` 解包。无需启动网页服务。
+
+```powershell
+python -m backend.cli predict ./data/examples --modality brightfield --out results.csv --json results.json
+python -m backend.cli predict ./cell.png --modality fluorescence --out fluorescence.csv
+python -m backend.cli --help
+```
+
+支持本地单细胞 PNG、JPEG、TIFF 文件或递归目录。CSV 包含适用性、七阶段概率、实测指标和错误；JSON 可保留完整响应。退出码 0 表示全部得到预测，1 表示有图未得到预测，2 表示输入或输出错误。超范围候选及建议复核记录需人工核对。
+
+## 可复现分析 Notebook
+
+打开 [benchmark_and_error_analysis.ipynb](notebooks/benchmark_and_error_analysis.ipynb)，逐格运行四节分析即可核验内置产物、复现 4,698 对测试细胞的基准、分析混淆矩阵与特征分组，以及比较 20 对示例的环向排序。特征空间环向基于标准化实测向量的 PCA 原始极角，其与有监督概率相位排序的相关性仅是静态对照。无需下载数据集或安装绘图库。
 
 ## 如何看待预测结果
 
@@ -148,4 +164,4 @@ sh scripts/start.sh
 
 [模型训练与评估](docs/models.md) · [数据来源](docs/data-provenance.md) · [第三方许可](docs/third-party.md)
 
-代码采用 [MIT](LICENSE) 许可。Andrew Filby 的 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 图像、示例项目及含这些图像的截图遵循 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。荧光视野示例由 David Root 提供（CC0）。
+代码采用 [MIT](LICENSE) 许可。Andrew Filby 的 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 图像、示例项目及含这些图像的截图遵循 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。明场视野示例为 BBBC030v1 CHO 分散细胞原图（Peter Horvath 与 Krisztián Koós，CC BY 3.0，预设直径 68 px）。荧光视野示例由 David Root 提供（CC0）。

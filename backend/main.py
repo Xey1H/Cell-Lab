@@ -37,7 +37,7 @@ async def read(file):
     return raw
 @app.get('/api/health')
 def health():
-    return {'status':'ok','version':app.version,'sha256':joint.integrity,'joint_ready':joint.ready,'model_ready':predictor.bundle is not None,
+    return {'status':'ok','version':app.version,'sha256':joint.integrity,'artifact_sha256':joint.digests,'joint_ready':joint.ready,'model_ready':predictor.bundle is not None,
             'model_version':predictor.bundle['metadata']['version'] if predictor.bundle else None,
             'fluorescence_ready':fluorescence.bundle is not None,
             'fluorescence_version':fluorescence.bundle['version'] if fluorescence.bundle else None}

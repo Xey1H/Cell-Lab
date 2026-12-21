@@ -8,23 +8,30 @@ import {notify,confirmAction} from '../feedback';
 import {colors,category,graphic,mapped} from '../spatial';
 import {featureLabels} from '../metrics';
 import {summarize} from '../replicates';
+import {chartColor} from '../chartTheme';
 import SuperPlot from './SuperPlot.vue';
+import CycleTrajectory, {type Trajectory} from './CycleTrajectory.vue';
 import SpatialMap from './SpatialMap.vue';
 
-const props=defineProps<{rows:CellRecord[];channel:Modality;labels:string[]}>();
-const router=useRouter(),open=ref(false),mode=ref('散点设门'),stack=ref(false),target=ref('G1');
+const props=defineProps<{rows:CellRecord[];channel:Modality;labels:string[];active:boolean}>();
+const emit=defineEmits<{methods:[string]}>();
+const router=useRouter(),mode=ref('散点设门'),stack=ref(false),target=ref('G1');
 const chart=ref<SVGSVGElement>(),film=ref<SVGSVGElement>(),figure=ref<SVGSVGElement>();
 const preset=ref('钛黑展示'),fieldKey=ref(''),compose=ref(false),group=ref(''),rep=ref('');
-const ink=computed(()=>preset.value==='钛黑展示'?'#f1f5f9':'#111827');
-const paper=computed(()=>preset.value==='钛黑展示'?'#0b0e13':'white');
+const ink=computed(()=>preset.value==='钛黑展示'?chartColor('text'):'#111827');
+const paper=computed(()=>preset.value==='钛黑展示'?chartColor('chart'):'#ffffff');
+const plotAccent=computed(()=>preset.value==='钛黑展示'?chartColor('accent'):'#0284c7');
+const plotWarning=computed(()=>preset.value==='钛黑展示'?chartColor('warning'): '#d97706');
 const size=computed(()=>preset.value==='学术汇报'?17:14);
-const rows=computed(()=>props.rows.filter(s=>s.result&&!s.error&&!s.disposition&&
+const rows=computed(()=>props.rows.filter(s=>s.result&&!s.error&&!s.disposition&&s.result.quality?.status!=='failed'&&
   !['out_of_domain','rejected'].includes(s.result.applicability?.status||'')));
 const fields=computed(()=>session.fields.filter(f=>props.rows.some(s=>s.field?.key===f.key)));
 const field=computed(()=>fields.value.find(f=>f.key===fieldKey.value)||fields.value[0]);
 const keys=computed(()=>[...new Set(rows.value.flatMap(s=>Object.keys(s.result!.features)))]);
 const xKey=ref(''),yKey=ref('');
 const hist=computed(()=>mode.value==='DNA 双峰'),pca=computed(()=>mode.value==='PCA 形态投影');
+const cycle=computed(()=>mode.value==='周期轨迹');
+const trajectory=ref<Trajectory|null>(null);
 const superplot=computed(()=>mode.value==='重复对比');
 const box=computed(()=>mode.value==='箱线图');
 const xName=computed(()=>pca.value?'PC 1':hist.value?'积分灰度':featureLabels[xKey.value]||xKey.value);
@@ -35,22 +42,23 @@ const validReps=computed(()=>summary.value.series.reduce((n,g)=>n+g.members.leng
 const candidates=computed(()=>rows.value.map(s=>s.result!.feature_vector));
 const vectors=computed(()=>candidates.value.every(x=>x?.length===(props.channel==='fluorescence'?50:222))?
   candidates.value:rows.value.map(s=>keys.value.map(k=>s.result!.features[k]??0)));
-const peaks=ref<number[][]>([]),projection=ref<number[][]>([]),test=ref<{h:number;p:number;small:boolean}>();
+const peaks=ref<number[][]>([]),projection=ref<number[][]>([]),test=ref<{h:number|null;p:number|null;small:boolean;groups:{n:number;mean:number;sd:number}[];difference?:number;welch?:{t:number;p:number}|null;mann_whitney?:{u:number;p:number}}>();
 const independent=ref(false),pending=ref(false);
 let seq=0;
-watch([open,vectors,summary,target,independent],async()=>{
+watch([()=>props.active,vectors,summary,target,independent],async()=>{
   const id=++seq;
-  test.value=undefined;peaks.value=[];projection.value=[];
-  if(!open.value||!rows.value.length)return;
+  pending.value=false;
+  if(!props.active||!rows.value.length)return;
+  test.value=undefined;peaks.value=[];projection.value=[];trajectory.value=null;
   const {series}=summary.value;
   const signal=rows.value.map(s=>s.result!.features.integrated_gray).filter(v=>typeof v==='number');
   const groups=independent.value&&eligible.value?series.map(g=>g.bars.find(b=>b.label===target.value)?.values||[]):[];
   pending.value=true;
   try{
-    const data=await api('experiments/projection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({signal,vectors:vectors.value,groups})});
-    if(id===seq){projection.value=data.pca;peaks.value=data.peaks;test.value=data.test}
-  }catch(e){notify((e as Error).message,'error')}finally{if(seq===id)pending.value=false}
-});
+    const data=await api('experiments/projection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({signal,vectors:vectors.value,groups,probabilities:rows.value.map(s=>{const p=s.result!.prediction;if(!p)return null;const seven=stages.map(k=>p.probabilities?.[k]);const four=['G1','S','G2','M'].map(k=>p.four_phase_summary?.[k]);return seven.every(v=>typeof v==='number')?seven:four.every(v=>typeof v==='number')?four:null}),signals:Object.fromEntries(keys.value.map(k=>[k,rows.value.map(s=>s.result!.features[k]??null)]))})});
+    if(id===seq){projection.value=data.pca;peaks.value=data.peaks;test.value=data.test;trajectory.value=data.trajectory}
+  }catch(e){if(seq===id)notify((e as Error).message,'error')}finally{if(seq===id)pending.value=false}
+},{immediate:true});
 watch(()=>props.channel,()=>{xKey.value=keys.value[0];yKey.value=keys.value.includes('integrated_gray')?'integrated_gray':keys.value[1];mode.value='散点设门';independent.value=false},{immediate:true});
 watch(()=>props.labels,()=>target.value='G1');
 const points=computed(()=>rows.value.flatMap((s,i)=>{
@@ -119,7 +127,19 @@ const strip=computed(()=>stages.map(k=>{
   const list=rows.value.filter(s=>category(s)===k);
   return {k,s:list.find(s=>finalStage(s))||list[0]};
 }));
-const stats=computed(()=>superplot.value&&test.value?'Kruskal–Wallis '+target.value+' · H = '+test.value.h.toFixed(3)+', p = '+test.value.p.toPrecision(3)+(test.value.small?' (exploratory)':''):'');
+const stats=computed(()=>{
+  const t=test.value;
+  if(!t)return '';
+  const parts=[t.h===null?'Kruskal–Wallis: 恒定重复值':'Kruskal–Wallis H = '+t.h.toFixed(3)+', p = '+t.p!.toPrecision(4)];
+  if(t.groups.length===2){
+    parts.push(t.welch?'Welch t = '+t.welch.t.toFixed(3)+', p = '+t.welch.p.toPrecision(4):'Welch t: 方差为零，无法估计');
+    if(t.mann_whitney)parts.push('Mann–Whitney U = '+t.mann_whitney.u.toFixed(2)+', p = '+t.mann_whitney.p.toPrecision(4));
+    parts.push('Δ (第2组 − 第1组) = '+t.difference!.toFixed(2)+' pp');
+  }
+  return target.value+' · '+parts.join(' · ')+(t.small?' · exploratory':'');
+});
+watch(stats,v=>emit('methods',v),{immediate:true});
+
 const legend=computed(()=>{
   const versions=[...new Set(rows.value.map(s=>s.result?.model_info?.version).filter(Boolean))].join(', ')||'—';
   const n=rows.value.length,confirmed=rows.value.filter(s=>finalStage(s)).length;
@@ -148,23 +168,23 @@ async function make(){
 async function copy(){await navigator.clipboard.writeText(legend.value);notify('图注已复制')}
 </script>
 <template>
-<details class="research" @toggle="open=($event.target as HTMLDetailsElement).open">
-<summary>交互设门 · 重复对比 · 论文拼版</summary>
-<template v-if="open">
-  <div class="batch-toolbar">
-    <button v-for="m in ['散点设门',...(channel==='fluorescence'?['DNA 双峰']:[]),'箱线图','PCA 形态投影','重复对比']" :aria-pressed="mode===m" @click="mode=m;compose=false">{{m}}</button>
+<section class="research" v-show="active">
+  <div class="batch-toolbar research-modes">
+    <button v-for="m in ['散点设门','DNA 双峰','箱线图','PCA 形态投影','周期轨迹','重复对比']" :aria-pressed="mode===m" :disabled="m==='DNA 双峰'&&channel!=='fluorescence'" @click="mode=m;compose=false">{{m}}</button>
     <select v-model="preset" aria-label="图表预设"><option>科研论文</option><option>学术汇报</option><option>钛黑展示</option></select>
   </div>
-  <p>可探索 {{rows.length}} / {{props.rows.length}} 张 · 含未审核预测，剔除不合格、超出范围与人工排除项。{{pending?'正在计算…':''}}</p>
+  <p>可探索 {{rows.length}} / {{props.rows.length}} 张 · 含待审核预测 · 排除不合格、越界及人工排除项{{pending?'正在计算…':''}}</p>
+  <CycleTrajectory v-if="cycle" :rows="rows" :data="trajectory" :channel="channel" :ink="ink" :paper="paper" :pending="pending" @detail="detail"/>
+  <template v-else>
   <div class="batch-toolbar" v-if="superplot">
     <button @click="stack=!stack">{{stack?'100% 堆叠':'分组均值 ± SD'}}</button>
     <select v-model="target" aria-label="检验阶段"><option v-for="l in labels">{{l}}</option></select>
     <label v-if="eligible"><input type="checkbox" v-model="independent"/>各组重复独立，按重复检验</label>
     <span v-if="stats">{{stats}}</span>
     <span v-else-if="eligible&&independent&&!pending">重复占比无差异，无法计算秩检验。</span>
-    <span v-if="!eligible">检验仅含人工审核的实验样本，每组 ≥ 2 个独立重复，来源不重复，组与重复编号完整。</span>
+    <span v-if="!eligible">检验条件：人工审核 · 每组 ≥ 2 独立重复 · 完整组与重复编号</span>
     <small v-if="summary.missing">{{summary.missing}} 张缺少组名或重复编号，未计入重复对比。</small>
-    <p v-for="g in summary.series">{{g.name}} · {{g.members.map(r=>r.id+' / '+r.fields+' 视野 / '+r.n+' 张').join('，')}}</p>
+    <p v-for="(g,i) in summary.series">{{g.name}} · {{g.members.map(r=>r.id+' / '+r.fields+' 视野 / '+r.n+' 张').join('，')}}<template v-if="test?.groups[i]"> · {{test.groups[i].mean.toFixed(2)}} ± {{test.groups[i].sd.toFixed(2)}}%</template></p>
   </div>
   <div v-else-if="!hist&&!pca" class="batch-toolbar">
     <label v-if="!box">X <select v-model="xKey" aria-label="横轴"><option v-for="k in keys" :value="k">{{featureLabels[k]||k}}</option></select></label>
@@ -184,12 +204,12 @@ async function copy(){await navigator.clipboard.writeText(legend.value);notify('
         <text v-if="!hist" x="59" text-anchor="end" :y="265-t*210">{{+(Y[0]+t*(Y[1]-Y[0])).toPrecision(3)}}</text>
       </g>
       <g v-if="hist">
-        <rect v-for="(n,i) in bins" :x="75+i*680/28" :y="260-210*n/Math.max(1,...bins)" width="22" :height="210*n/Math.max(1,...bins)" fill="#0284c7"/>
-        <path v-for="peak in peaks" :d="'M'+px(peak[0])+' 34v230'" stroke="#d97706" stroke-width="2" stroke-dasharray="6 4"/>
+        <rect v-for="(n,i) in bins" :x="75+i*680/28" :y="260-210*n/Math.max(1,...bins)" width="22" :height="210*n/Math.max(1,...bins)" :fill="plotAccent"/>
+        <path v-for="peak in peaks" :d="'M'+px(peak[0])+' 34v230'" :stroke="plotWarning" stroke-width="2" stroke-dasharray="6 4"/>
       </g>
       <g v-else-if="box" v-for="(b,j) in boxes" :transform="'translate('+(80+660*(j+.5)/boxes.length)+' 0)'">
         <path :d="'M0 '+b.q[0]+'V'+b.q[4]" :stroke="ink"/>
-        <rect x="-20" width="40" :y="b.q[3]" :height="b.q[1]-b.q[3]" fill="#38bdf8"/>
+        <rect x="-20" width="40" :y="b.q[3]" :height="b.q[1]-b.q[3]" :fill="plotAccent"/>
         <path :d="'M-20 '+b.q[2]+'h40'" :stroke="ink"/><text y="290" text-anchor="middle">{{b.name}}</text>
       </g>
       <g v-else>
@@ -198,7 +218,7 @@ async function copy(){await navigator.clipboard.writeText(legend.value);notify('
         </g>
         <circle v-for="p in points" class="measurement-dot" :cx="px(p.x)" :cy="py(p.y)" r="4" :opacity="bounds&&!chosen.has(p.s.id)?.1:.8" :stroke="ink" stroke-width=".45" :fill="colors[category(p.s,labels.length===4)]"><title>{{p.s.name}} · {{category(p.s)}}</title></circle>
       </g>
-      <rect v-if="bounds"  :x="Math.max(65,bounds.x)" :y="Math.max(32,bounds.y)" :width="Math.max(0,Math.min(770,bounds.x+bounds.width)-Math.max(65,bounds.x))" :height="Math.max(0,Math.min(267,bounds.y+bounds.height)-Math.max(32,bounds.y))" stroke="#0284c7"  fill="#38bdf82f"/>
+      <rect v-if="bounds"  :x="Math.max(65,bounds.x)" :y="Math.max(32,bounds.y)" :width="Math.max(0,Math.min(770,bounds.x+bounds.width)-Math.max(65,bounds.x))" :height="Math.max(0,Math.min(267,bounds.y+bounds.height)-Math.max(32,bounds.y))" :stroke="plotAccent" :fill="plotAccent" fill-opacity=".18"/>
     </g>
   </svg>
   <div v-if="!box&&!superplot" class="batch-toolbar">
@@ -211,10 +231,11 @@ async function copy(){await navigator.clipboard.writeText(legend.value);notify('
     </template>
   </div>
   <div class="gate-cards"><button v-for="s in selected.slice(0,120)" @click="detail(s)" :title="s.name"><img width="48" :src="s.result?.preview_png||s.image" :alt="s.name"/></button></div>
-  <small v-if="selected.length>120">仅展示前 120 张缩略图，操作应用于框内全部记录。</small>
+  <small v-if="selected.length>120">预览 120 张 · 操作应用全部选中项</small>
+  </template>
   <div class="batch-toolbar"><b>真实细胞 · 阶段排序，非连续追踪</b>
     <button @click="graphic(film!,'montage')">胶片 SVG</button><button @click="graphic(film!,'montage',true)">胶片 PNG</button>
-    <button @click="graphic(chart!,'plot')">图表 SVG</button><button @click="graphic(chart!,'plot',true)">图表 PNG</button>
+    <template v-if="!cycle"><button @click="graphic(chart!,'plot')">图表 SVG</button><button @click="graphic(chart!,'plot',true)">图表 PNG</button></template>
   </div>
   <svg ref="film" viewBox="0 0 800 135" :font-size="size" :fill="ink">
     <rect width="800" height="135" :fill="paper"/>
@@ -226,7 +247,7 @@ async function copy(){await navigator.clipboard.writeText(legend.value);notify('
   </svg>
   <div class="batch-toolbar">
     <select v-if="fields.length" v-model="fieldKey" aria-label="拼版视野"><option value="">首个视野</option><option v-for="f in fields" :value="f.key">{{f.name}}</option></select>
-    <button class="secondary" :disabled="!field||!rows.length||superplot&&(summary.conflict||!summary.series.length||pending)"  @click="make">生成论文组合图</button>
+    <button class="secondary" :disabled="!field||!rows.length||superplot&&(summary.conflict||!summary.series.length||pending)"  @click="make">{{cycle?'生成论文组合图（散点）':'生成论文组合图'}}</button>
     <small v-if="!field">A 图需要从视野裁剪的样本</small>
   </div>
   <template v-if="compose&&field">
@@ -243,18 +264,18 @@ async function copy(){await navigator.clipboard.writeText(legend.value);notify('
     <button @click="graphic(figure!,'Figure-ABC',true)">300 DPI PNG</button><button @click="copy">复制双语图注</button></div>
     <textarea readonly rows="7" :value="legend" aria-label="Methods & Figure Legend"/>
   </template>
-</template>
-</details>
+</section>
 </template>
 <style scoped>
-.research{padding:14px 18px;background:var(--panel);border:1px solid var(--border);border-radius:9px;margin:14px 0;max-width:100%}
-summary{color:var(--accent);cursor:pointer}
+.research{padding:10px 0;border-block:1px solid var(--divider);margin:12px 0;max-width:100%;min-width:0}
+
 .research>svg{width:100%;display:block;max-width:990px;margin:auto;font-family:Arial,sans-serif}
 .gate-chart{touch-action:none;cursor:crosshair;user-select:none}
-p{color:var(--secondary);margin:12px 0}
+p{color:var(--secondary);margin:6px 0}
 .gate-cards{display:flex;gap:4px;overflow:auto}
 .gate-cards button{flex:none}
 input:not([type=checkbox]){width:118px}
 textarea{width:100%}
-button[aria-pressed=true]{color:var(--accent)}
+button[aria-pressed=true]{color:var(--accent);background:var(--selected)}
+.batch-toolbar{gap:6px;margin-block:6px}.research-modes{border-bottom:1px solid var(--divider);padding-bottom:8px}.research-modes button{padding-inline:8px}.research-modes select{margin-left:auto;max-width:100%}.batch-toolbar label{min-width:0}.batch-toolbar select{max-width:180px}.batch-toolbar input{max-width:100%}
 </style>

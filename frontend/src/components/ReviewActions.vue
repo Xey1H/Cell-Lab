@@ -78,9 +78,8 @@ function groupChange(){
 }
 </script>
 <template>
-  <p v-if="s.referenceAdopted" class="muted">统计采用数据集参考标签。可重新审核并记录自己的判断。</p>
+  <p v-if="s.referenceAdopted" class="muted">示例参考标签 · 可重新审核</p>
   <label class="select-label">人工阶段标签<select v-model="s.manualStage" @change="reopen"><option value="">尚未指定</option><option v-for="stage in stages" :key="stage" :value="stage">{{biology[stage].zh}} · {{stage}}</option></select></label>
-  <label>审核备注<textarea v-model="s.notes" rows="2" placeholder="分割质量、异常或判定依据"/></label>
   <label class="checkbox-label"><input v-model="s.checked" @change="reopen" type="checkbox"/>已检查原图与分割</label>
   <div v-if="s.result&&!s.error" class="decision-grid">
     <template v-if="!s.reviewed&&!s.policyAdopted&&!s.referenceAdopted">
@@ -95,6 +94,7 @@ function groupChange(){
       <RouterLink v-else :to="{path:'/analysis',query:{summary:'1',channel:recordModality(s)}}">查看实验统计 →</RouterLink>
     </template>
   </div>
+  <label>审核备注<textarea v-model="s.notes" rows="2" placeholder="分割质量、异常或判定依据"/></label>
   <small v-if="next">Ctrl + Enter · 保存并转到同通道下一张</small>
   <label class="group-name">实验组<input v-model.trim="s.group" maxlength="40" placeholder="未分组" @change="groupChange"/></label>
   <label class="group-name">生物学重复<input v-model.trim="s.replicate" maxlength="40" placeholder="如 Rep 1" @change="groupChange"/></label>

@@ -3,6 +3,42 @@ from pathlib import Path
 import json
 from .schemas import STAGES
 
+def confusion(matrix):
+    return dict(labels=list(STAGES), counts=matrix,
+                normalized=[[v/sum(row) if sum(row) else None for v in row] for row in matrix])
+
+
+def feature_groups(importance, fluorescence=False):
+    if isinstance(importance, dict):
+        importance = [dict(feature=k, importance=v) for k, v in importance.items()]
+    labels = (['核面积与形态', '核分离与多级拓扑', '荧光强度分布', '边缘梯度与背景']
+              if fluorescence else ['形态与几何', '轮廓边界', '灰度强度', '局部纹理与梯度'])
+    def group(name):
+        if fluorescence:
+            if name == 'regions' or name.endswith(('_components', '_second_fraction', '_separation')):
+                return 1
+            if name.startswith('signal_') or name == 'saturated_fraction':
+                return 2
+            if name.startswith(('gradient_', 'background', 'laplace_')):
+                return 3
+            return 0
+        if name in ('perimeter_px', 'circularity', 'solidity'):
+            return 1
+        if name.startswith(('intensity_', 'mean_intensity', 'patch_')):
+            return 2
+        if name.startswith(('glcm_', 'hog_', 'lbp_', 'shannon_')):
+            return 3
+        return 0
+    bins = [[] for _ in labels]
+    for item in importance:
+        bins[group(item['feature'])].append(item)
+    total = sum(item['importance'] for item in importance)
+    return [dict(label=label, count=len(items),
+                 share=sum(item['importance'] for item in items)/total if total else None,
+                 top=sorted(items, key=lambda item: -item['importance'])[:3])
+            for label, items in zip(labels, bins)]
+
+
 def fluorescence_entry(report, deployed_version):
     counts = report['split_counts']
     parameters = report['parameters']
@@ -33,6 +69,8 @@ def fluorescence_entry(report, deployed_version):
         },
         'features': {'count': report['feature_count'], 'description': '荧光前景形态、像素信号和五个强度层级的区域特征'},
         'metrics': {key: test[key] for key in ('accuracy', 'macro_f1', 'balanced_accuracy')},
+        'confusion_matrix': confusion(test['confusion_matrix']),
+        'feature_groups': feature_groups(report['feature_importance'], True),
         'stage_metrics': [{
             'stage': stage,
             'training_count': report['class_counts']['train'][stage],
@@ -92,6 +130,8 @@ def catalog(root:Path, deployed_metadata=None, fluorescence_report=None, fluores
                          {'label':'模型选择依据','value':'固定选择子集七分类 Macro-F1'},
                          {'label':'随机种子','value':str(meta['seed'])}],
              'importance':selected.get('feature_importance',[])[:6],
+             'confusion_matrix':confusion(selected['test']['seven']['confusion_matrix']),
+             'feature_groups':feature_groups(selected.get('feature_importance',[])),
              'limits':['中期识别仍不足；稀有阶段测试样本少，需要人工复核。','概率组合权重与特征重要性含义不同，均不代表单例判定依据。']}
     models=[current]
     forest=report['models'].get('Random Forest')
@@ -109,6 +149,8 @@ def catalog(root:Path, deployed_metadata=None, fluorescence_report=None, fluores
                         {'label':'候选特征比例','value':str(params.get('max_features','未指定'))},
                         {'label':'随机种子','value':str(params['random_state'])}],
             'importance':forest.get('feature_importance',[])[:6],
+            'confusion_matrix':confusion(forest['test']['seven']['confusion_matrix']),
+            'feature_groups':feature_groups(forest.get('feature_importance',[])),
             'limits':['此模型为对照，选择查看不会将它部署到识别工作台。','与当前组合模型的训练量略有差别。']})
     models.append({'id':'brightfield-planned','name':'模型三 · 自定义明场模型','kind':'规划中的模型','status':'planned','version':None,
         'description':'后续可在这里配置明场训练数据和模型方案，当前尚未实现。',
