@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,onBeforeUnmount,onActivated,onDeactivated,watch,nextTick} from 'vue';
 import {useRoute,useRouter} from 'vue-router';
-import {Atom,Upload,ChevronRight,ChevronLeft,RotateCcw,Rotate3D,Maximize,Tags,Play,Pause,Eye,EyeOff,Download,Layers,SlidersHorizontal,Image as ImageIcon,PanelLeftClose,PanelLeftOpen,Info,LoaderCircle,AlertTriangle,Search,Columns2,Focus,Expand,Minimize2,Plus,Minus,Sparkles,ArrowUpRight,Trash2} from 'lucide-vue-next';
+import {Upload,ChevronRight,ChevronLeft,RotateCcw,Rotate3D,Maximize,Tags,Play,Pause,Eye,EyeOff,Download,Layers,SlidersHorizontal,Image as ImageIcon,PanelLeftClose,PanelLeftOpen,LoaderCircle,AlertTriangle,Search,Columns2,Focus,Expand,Minimize2,Plus,Minus,Sparkles,ArrowUpRight,Trash2} from 'lucide-vue-next';
 import CellViewport from './CellViewport.vue';import CellIllustration from './CellIllustration.vue';import EvidencePanel from './EvidencePanel.vue';
-import {stages,type Stage,type RenderOptions,type Modality,type SampleExample} from '../types';import {biology,defaultLayers} from '../renderer/stages';import {api,download,textFile,serializeSvg,svgPng} from '../services';
-import {session,activeSample,health,examples as sampleLibraries,addFile,analyzeRecord,conflict,requiresReview,exportBundle,restoreMeasurement,projectBusy,removeSample,recordModality,selectSample} from '../session';
+import {stages,type Stage,type RenderOptions,type Modality} from '../types';import {biology,defaultLayers} from '../renderer/stages';import {api,download,textFile,serializeSvg,svgPng} from '../services';
+import {session,activeSample,health,addFile,analyzeRecord,conflict,requiresReview,exportBundle,restoreMeasurement,projectBusy,removeSample,recordModality,selectSample} from '../session';
 import { useFileDrop } from '../fileDrop';
 import { confirmAction,notify } from '../feedback';
 import { featureLabels, keyFeatures, fluorescenceFeatures } from '../metrics';
@@ -14,16 +14,13 @@ const props = withDefaults(defineProps<{modality?: Modality}>(), {modality:'brig
 const isFluorescence = computed(() => props.modality === 'fluorescence');
 const profile = computed(() => imaging[props.modality]);
 const active = computed(() => activeSample(props.modality));
-const examples = computed(() => sampleLibraries[props.modality]);
 const modelReady = computed(() => isFluorescence.value ? health.value?.fluorescence_ready : health.value?.model_ready);
 const modelVersion = computed(() => isFluorescence.value ? health.value?.fluorescence_version : health.value?.model_version);
 const visibleFeatures = computed(() => isFluorescence.value ? fluorescenceFeatures : keyFeatures);
 const settingsKey = computed(() => isFluorescence.value ? 'fluorescenceRender' : 'render');
-const sampleUrl = (example: SampleExample) => example.src||'/api/' + profile.value.samplesEndpoint + '/' + encodeURIComponent(example.file);
 const route = useRoute();
-import { predictedLabel,starterMode,incomingField,localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
+import { predictedLabel,incomingField,localCandidate, mate, testEvidence, finalStage, pairStatus, outcome } from '../session';
 import ReviewActions from './ReviewActions.vue';
-import ReferenceMatch from './ReferenceMatch.vue';
 const router = useRouter();
 const partner = computed(()=>active.value && mate(active.value));
 const validation = computed(()=>active.value && testEvidence(active.value));
@@ -33,13 +30,13 @@ function showPartner(){
 }
 // Preserve bookmarks from the original brightfield workspace.
 const params = new URLSearchParams(isFluorescence.value ? '' : location.search);
-for (const key of ['sample','view','stage','mode']) {
+for (const key of ['view','stage','mode']) {
   const value = route.query[key];
   if (typeof value === 'string') params.set(key, value);
 }
 const previewOnly = ref(params.has('stage'));
 const showDiagram=computed(()=>!!result.value||previewOnly.value);
-const views = {'3d':'3D 细胞示意','2d':'2D 细胞插图',original:'原图与轮廓'} as const;
+const views = {original:'原图与轮廓','2d':'2D 示意','3d':'3D 示意'} as const;
 type View = keyof typeof views;
 const initialView = params.get('view') as View;
 const stage=ref<Stage>(stages.includes(params.get('stage') as Stage)?params.get('stage') as Stage:'G1'),view=ref<View>(
@@ -61,10 +58,7 @@ const upload=ref<HTMLInputElement>(),viewport=ref<InstanceType<typeof CellViewpo
 const background=ref('transparent'),resolution=ref(1920),playing=ref(false);let timer:ReturnType<typeof setInterval>|undefined;
 const info=computed(()=>biology[stage.value]);const pred=computed(()=>result.value?.prediction);const measured=computed(()=>result.value?.features);
 const conflictWarning=computed(()=>active.value&&conflict(active.value));
-const pendingReview = computed(() => !busy.value && !!active.value && requiresReview(active.value) && !active.value.reviewed && !active.value.referenceAdopted);
-const starterExamples = computed(() => ['G1','Metaphase','Telophase']
-  .map(stage => examples.value.find(s => s.reference_stage === stage))
-  .filter((s): s is SampleExample => !!s));
+const pendingReview = computed(() => !busy.value && !!active.value && requiresReview(active.value) && !active.value.reviewed);
 const reviewDetails = computed(() => [...new Set([...(pred.value?.review_reasons ?? []), ...(result.value?.quality.warnings ?? [])])]);
 const topCandidates = computed(() => {
   if(outside.value)return [];
@@ -78,9 +72,7 @@ const pairedBrightfield = computed(() => {
   if (isFluorescence.value && other && !other.error && other.result && result.value &&
       other.result.image_size.width===result.value.image_size.width && other.result.image_size.height===result.value.image_size.height)
     return {id:other.name,file:other.name,src:other.result.preview_png||other.image};
-  return isFluorescence.value && active.value?.exampleId
-  ? sampleLibraries.brightfield.find(example => example.id === active.value?.exampleId)
-  : undefined;
+  return undefined;
 });
 const base=ref(false),cut=ref(100),four=ref(false),jointBusy=ref(false);
 const gate=computed(()=>result.value?.applicability);
@@ -116,14 +108,12 @@ async function splitField(){
   await router.push('/field');
 }
 const options=computed<RenderOptions>(()=>({base:base.value,cut:cut.value,loft:loft.value,stage:stage.value,layers:layers.value,membrane:membrane.value,nucleus:nucleus.value,rotate:rotate.value,motion:motion.value,labels:labels.value,fluorescent:fluorescent.value,highlight:highlight.value,scale:result.value?.render_params.area_scale||1,aspect:result.value?.render_params.aspect_ratio||1,orientation:result.value?.render_params.orientation_rad||0}));
-const filtered = computed(() => {
+const channelSamples = computed(() => session.samples.filter(item => recordModality(item) === props.modality));
+const recent = computed(() => {
   const term = query.value.trim().toLowerCase();
-  return examples.value.filter(s => `${s.id} ${s.reference_stage} ${biology[s.reference_stage].zh}`.toLowerCase().includes(term));
+  return channelSamples.value.filter(s => [s.name, predictedLabel(s), finalStage(s)].join(' ').toLowerCase().includes(term)).slice().reverse();
 });
-const recent=computed(()=>starterMode?[]:session.samples.filter(item => recordModality(item) === props.modality).slice(-8).reverse());
-const selectedExample = (example: SampleExample) => active.value?.exampleId === example.id ||
-  (!active.value?.exampleId && active.value?.reference === example.reference_stage && active.value?.name === example.file);
-const exampleIndex = computed(() => filtered.value.findIndex(selectedExample));
+function closeNarrowSidebar(){if(innerWidth <= 1000)sidebar.value=false;}
 function cameraView(){viewport.value?.fit(cameraPreset.value);}
 function setView(next: View) {
   if (next === view.value) return;
@@ -185,25 +175,22 @@ watch(() => active.value?.id, (_, previous) => {
   }
 });
 watch(options,({loft,...o})=>{session.settings[settingsKey.value]=o;},{deep:true});
-async function analyze(file:File, reference?:Stage, exampleId?:string){
+async function analyze(file:File){
   busy.value = true;
   try {
-    if(starterMode&&!exampleId){notify('请在自己的项目中导入图片。','warning');return}
-    if(!exampleId){
       if(file.size>64*1024**2)throw Error('文件超过 64 MB，请按视野或平面拆分。');
-      const body=new FormData();
-      body.append('file',file);
-      const {width,height}=await api('image-size',{method:'POST',body});
-      if(Math.max(width,height)>160){
-        const proceed=await confirmAction('图像较大，先检查视野',width+' × '+height+' px。可直接使用这张图框选细胞，取消后不会上传到样本库。','前往视野分析');
-        if(proceed){
-          incomingField.value={file,mode:props.modality};
-          await router.push('/field');
-        }
-        return;
+    const body=new FormData();
+    body.append('file',file);
+    const {width,height}=await api('image-size',{method:'POST',body});
+    if(Math.max(width,height)>160){
+      const proceed=await confirmAction('图像较大，先检查视野',width+' × '+height+' px。可直接使用这张图框选细胞，取消后不会上传到样本库。','前往视野分析');
+      if(proceed){
+        incomingField.value={file,mode:props.modality};
+        await router.push('/field');
       }
+      return;
     }
-    const item = await addFile(file, reference, exampleId, props.modality);
+    const item = await addFile(file, props.modality);
     selectSample(item);
     await analyzeRecord(item);
     if (!outside.value&&item.result?.prediction && active.value?.id === item.id) stage.value = item.result.prediction.stage;
@@ -238,29 +225,6 @@ async function rerun(){
     busy.value = false;
   }
 }
-async function sample(s: SampleExample) {
-  if (busy.value) return;
-  const channelSamples = session.samples.filter(item => recordModality(item) === props.modality);
-  const existing = channelSamples.find(item => item.exampleId === s.id)
-    ?? channelSamples.find(item => !item.exampleId && item.name === s.file && item.reference === s.reference_stage);
-  if (existing) {
-    existing.exampleId = s.id;
-    selectSample(existing);
-    if (innerWidth <= 1000) sidebar.value = false;
-    return;
-  }
-  busy.value = true;
-  try {
-    const response = await fetch(sampleUrl(s));
-    if (!response.ok) throw new Error('无法读取示例样本，请重试。');
-    if (innerWidth <= 1000) sidebar.value = false;
-    await analyze(new File([await response.blob()], s.file, { type: 'image/jpeg' }), s.reference_stage, s.id);
-  } catch (error) {
-    notify((error as Error).message, 'error');
-  } finally {
-    busy.value = false;
-  }
-}
 function uploadChanged(e:Event){const f=(e.target as HTMLInputElement).files?.[0];if(f&&!busy.value)void analyze(f);(e.target as HTMLInputElement).value='';}
 const { active: dragging, events: dropEvents, reset: resetDrop } = useFileDrop(files => {
   if (busy.value) return;
@@ -276,7 +240,7 @@ function exportResult() {
   textFile(JSON.stringify({
     group:record.group, pair_id:record.pairId, pair_status:pairStatus(record), review_status:outcome(record), final_stage:finalStage(record)||null,
     field:record.field, modality: props.modality, reference_stage: record.reference ?? null,
-    manual_stage: record.manualStage || null, reviewed: record.reviewed, policy_adopted: !!record.policyAdopted, reference_adopted: !!record.referenceAdopted, notes: record.notes,
+    manual_stage: record.manualStage || null, reviewed: record.reviewed, policy_adopted: !!record.policyAdopted, notes: record.notes,
     model_version: record.result.model_info?.version ?? null, ...record.result,
     ...(isFluorescence.value ? { fluorescence_signal_geometry: measureFluorescenceContours(record.result) } : {}),
   }, null, 2), `CellCycleLab-${props.modality}-result.json`,'application/json');
@@ -301,7 +265,7 @@ function keyboard(event: KeyboardEvent) {
   if (event.key === 'Escape') { presentation.value=false;inspectorOpen.value=false; }
 }
 onActivated(()=>window.addEventListener('keydown',keyboard));onDeactivated(()=>{playing.value=false;resetDrop();window.removeEventListener('keydown',keyboard);});
-onMounted(async()=>{narrowScreen.addEventListener('change',adaptSidebar);{const saved=session.settings[settingsKey.value] as RenderOptions|undefined;if(saved&&stages.includes(saved.stage)&&Array.isArray(saved.layers)&&saved.layers.length===6){stage.value=saved.stage;layers.value=saved.layers;membrane.value=saved.membrane;nucleus.value=saved.nucleus;}const s=examples.value.find(s=>s.id===params.get('sample'));if(s&&!active.value)await sample(s);else if(pred.value&&!outside.value)stage.value=pred.value.stage;}});
+onMounted(async()=>{narrowScreen.addEventListener('change',adaptSidebar);{const saved=session.settings[settingsKey.value] as RenderOptions|undefined;if(saved&&stages.includes(saved.stage)&&Array.isArray(saved.layers)&&saved.layers.length===6){stage.value=saved.stage;layers.value=saved.layers;membrane.value=saved.membrane;nucleus.value=saved.nucleus;}if(pred.value&&!outside.value)stage.value=pred.value.stage;}});
 onMounted(() => compactScreen.addEventListener('change', adaptViewport));
 onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);compactScreen.removeEventListener('change',adaptViewport);clearInterval(timer);window.removeEventListener('keydown',keyboard);});
 </script>
@@ -309,20 +273,19 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
  <main class="workspace" :aria-label="profile.title" :style="{'--inspector-width':panelWidth+'px'}" :class="{idle,'sidebar-collapsed':!sidebar,'inspector-open':inspectorOpen,'presentation-mode':presentation}">
   <input ref="upload" type="file" accept="image/png,image/jpeg,image/tiff,.tif,.tiff" :aria-label="profile.label+'图像文件'" hidden @change="uploadChanged"/>
   <aside v-if="sidebar" class="library panel" :aria-label="profile.library">
-   <div class="panel-heading"><span>{{profile.library}}</span><span class="small-mono">{{examples.length.toString().padStart(2,'0')}}</span><button class="drawer-close" aria-label="关闭样本库" @click="sidebar=false">关闭</button></div>
-   <div class="library-tools"><button v-if="!starterMode&&(!idle||compactViewport)" class="import-button" :disabled="busy" @click="upload?.click()"><Upload :size="15"/>{{profile.upload}}</button><label class="search"><Search :size="13"/><input v-model="query" type="search" :aria-label="isFluorescence?'搜索荧光案例':'搜索样本'" placeholder="搜索 ID / 阶段"/></label></div>
-   <div v-if="recent.length" class="recent-samples">
-    <h2>最近处理</h2>
+   <div class="panel-heading"><span>{{profile.library}}</span><span class="small-mono">{{channelSamples.length.toString().padStart(2,'0')}}</span><button class="drawer-close" aria-label="关闭样本库" @click="sidebar=false">关闭</button></div>
+   <div class="library-tools"><button v-if="(!idle||compactViewport)" class="import-button" :disabled="busy" @click="upload?.click()"><Upload :size="15"/>{{profile.upload}}</button><label class="search"><Search :size="13"/><input v-model="query" type="search" :aria-label="'搜索样本'" placeholder="搜索文件名 / 阶段"/></label></div>
+   <div v-if="recent.length" class="recent-samples scroll">
+    <h2>项目样本</h2>
     <div v-for="r in recent" :key="r.id" class="recent-row">
-      <button :class="{selected:active?.id===r.id}" :disabled="busy" @click="selectSample(r)">
+      <button :class="{selected:active?.id===r.id}" :disabled="busy" @click="selectSample(r);closeNarrowSidebar()">
         <img :src="r.result?.preview_png||r.image" alt=""/><span>{{r.name}}</span>
         <AlertTriangle v-if="(!busy||r.id!==active?.id)&&requiresReview(r)&&!r.reviewed" :size="13"/>
       </button>
       <button class="sample-remove" :aria-label="'删除样本 '+r.name" :disabled="projectBusy||busy" @click="removeSample(r)"><Trash2 :size="14"/></button>
     </div>
-   </div><div class="library-caption"><span>BBBC048 示例</span><span>参考阶段</span></div>
-   <div class="samples scroll"><button v-for="s in filtered" :key="s.id" class="sample" :class="{selected:selectedExample(s)}" :aria-pressed="selectedExample(s)" :disabled="busy" @click="sample(s)"><img :src="sampleUrl(s)" alt="" loading="lazy"/><div><strong>Cell {{s.id}}</strong><span>{{s.reference_stage}}</span></div><ChevronRight :size="13"/></button><div v-if="!examples.length" class="empty-library"><ImageIcon :size="28"/><p>还没有真实样本</p><span>导入单细胞图或加载 BBBC048 样本。</span></div><p v-if="examples.length&&!filtered.length" class="muted pad">没有匹配的样本</p></div>
-   <div v-if="starterMode" class="library-foot"><Info :size="14"/><span><a href="https://bbbc.broadinstitute.org/BBBC048" target="_blank" rel="noopener">BBBC048 · Andrew Filby</a><br/>CC BY-NC-SA 3.0</span></div>
+   </div>
+   <div v-else class="empty-library"><ImageIcon :size="28"/><p>{{channelSamples.length?'没有匹配的样本':'暂无项目样本'}}</p><span v-if="!channelSamples.length">导入单细胞裁剪图。</span></div>
   </aside>
   <section ref="viewportArea" class="viewport-area studio-viewport" v-on="dropEvents">
     <div class="studio-toolbar">
@@ -336,22 +299,9 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
           <button class="icon-only library-toggle" :aria-label="sidebar?'折叠样本库':'展开样本库'" @click="sidebar=!sidebar">
             <PanelLeftClose v-if="sidebar" :size="15"/><PanelLeftOpen v-else :size="15"/>
           </button>
-          <template v-if="isFluorescence">
-            <button :class="{active:view==='original'}" :aria-pressed="view==='original'" @click="setView('original')">原图与轮廓</button>
-            <div class="stage-view-switch" role="group" aria-label="阶段示意">
-              <span aria-hidden="true">阶段示意</span>
-              <button :class="{active:view==='2d'}" :aria-pressed="view==='2d'" :aria-label="views['2d']" @click="setView('2d')">2D</button>
-              <button :class="{active:view==='3d'}" :aria-pressed="view==='3d'" :aria-label="views['3d']" @click="setView('3d')">3D</button>
-            </div>
-          </template>
-          <template v-else>
+          <div class="view-segments" role="group" aria-label="成像视图">
             <button v-for="(name,key) in views" :key="key" :class="{active:view===key}" :aria-pressed="view===key" @click="setView(key)">{{name}}</button>
-          </template>
-        </div>
-        <div v-if="exampleIndex>=0" class="example-stepper" role="group" aria-label="浏览筛选后的示例">
-          <button aria-label="上一示例" title="上一示例" :disabled="busy||exampleIndex===0" @click="sample(filtered[exampleIndex-1])"><ChevronLeft :size="16"/></button>
-          <span>Cell {{filtered[exampleIndex].id}}</span><small>{{exampleIndex+1}} / {{filtered.length}}</small>
-          <button aria-label="下一示例" title="下一示例" :disabled="busy||exampleIndex===filtered.length-1" @click="sample(filtered[exampleIndex+1])"><ChevronRight :size="16"/></button>
+          </div>
         </div>
         <button v-if="!idle" class="inspector-toggle" :class="{'needs-review':pendingReview}"
                 :aria-label="pendingReview?'参数与复核':'参数与图层'" :title="pendingReview?'参数与复核':'参数与图层'"
@@ -397,22 +347,14 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <div v-else-if="view==='2d'&&showDiagram" ref="illustration" class="svg-host">
           <CellIllustration :options="options" :background="background" @select="selectLayer"/>
         </div>
-        <section v-else-if="!busy&&!(view==='original'&&active)" class="studio-empty start-guide">
+        <section v-else-if="!busy&&!(view==='original'&&active)" class="studio-empty">
           <div>
-            <h2>{{starterMode?'选择一个示例细胞':view==='original'&&!isFluorescence?'暂无原图与轮廓':isFluorescence?'拖入暗背景单细胞荧光图':'拖入明场单细胞裁剪图'}}</h2>
+            <h2>{{view==='original'&&!isFluorescence?'暂无原图与轮廓':isFluorescence?'拖入暗背景单细胞荧光图':'拖入明场单细胞裁剪图'}}</h2>
             <p>周期识别、测量与2D/3D示意</p>
-            <div v-if="!starterMode" class="start-drop">
+            <div class="start-drop">
               <button class="primary start-upload" @click="upload?.click()"><Upload :size="16"/>{{profile.upload}}</button>
               <small><RouterLink to="/field">多细胞视野或 16 位 TIFF？前往视野分析 →</RouterLink></small>
             </div>
-            <template v-if="starterExamples.length">
-              <div class="start-caption">示例 · 参考阶段</div>
-              <div class="start-actions">
-                <button v-for="s in starterExamples" :key="s.id" :aria-label="s.reference_stage+' 样本'" @click="sample(s)">
-                  <img :src="sampleUrl(s)" alt=""/><span>{{biology[s.reference_stage].zh}}<small>{{s.reference_stage}}</small></span><ArrowUpRight :size="14"/>
-                </button>
-              </div>
-            </template>
           </div>
         </section>
         <div v-if="active&&(view==='original'||!compactViewport)" v-show="view==='original'" ref="originalView"
@@ -438,7 +380,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
       </div>
       <p><span class="source-illustrative">Illustrative</span> · 示意非重建<span v-if="view==='2d'&&loft?.contour.length"> · 蓝色虚线：实测轮廓</span></p>
     </div>
-    <div v-if="dragging&&!starterMode" class="file-drop-overlay" role="status"><Upload :size="24"/>松开以上传{{profile.label}}裁剪图</div>
+    <div v-if="dragging" class="file-drop-overlay" role="status"><Upload :size="24"/>松开以上传{{profile.label}}裁剪图</div>
     <div v-if="busy" class="loading-overlay" role="status"><LoaderCircle class="spin" :size="24"/><span>正在测量并预测周期阶段…</span></div>
   </section>
   <aside v-if="!idle" class="inspector panel"><div class="panel-resizer" role="separator" aria-label="调整参数面板宽度" @pointerdown="resizePanel"></div>
@@ -446,7 +388,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
    <div v-if="busy" class="prediction-summary" role="status">正在分析{{profile.label}}图像…</div>
    <div v-else-if="!pred&&!visibleDiagram" class="prediction-summary">
      <div class="summary-source">阶段识别结果</div>
-     <button v-if="active?.error&&!starterMode" class="secondary" @click="splitField">转视野分析 · 拆分或检查通道</button>
+     <button v-if="active?.error" class="secondary" @click="splitField">转视野分析 · 拆分或检查通道</button>
      <h1>{{active?.error||gate?.status==='rejected'?'图像不合格':'暂无阶段预测'}}</h1>
      <p class="model-caption">{{active?.error || (gate?.status==='rejected'?gate.reasons.join(' · '):result?'已保留测量，当前模型不可用。':'等待分析。')}}</p>
    </div>
@@ -482,7 +424,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <summary>适用性 · {{({analyzable:'可分析',review_recommended:'建议复核',out_of_domain:'超出范围',rejected:'图像不合格'})[gate.status]}}</summary>
         <p>{{gate.reasons.join(' · ')}}</p>
         <p>清晰度 {{gate.focus.toFixed(1)}} · 信噪比 {{gate.snr.toFixed(1)}} · 边界 {{(100*gate.border).toFixed(1)}}% · 偏心 {{gate.offset.toFixed(2)}} · 次目标 {{gate.secondary.toFixed(2)}} · 饱和 {{gate.saturation.toFixed(2)}} · 越界特征 {{gate.ood==null?'未知':(gate.ood*100).toFixed(0)+'%'}}</p>
-        <button class="secondary" v-if="!starterMode" @click="splitField">转视野拆分</button>
+        <button class="secondary" @click="splitField">转视野拆分</button>
         <button class="secondary" @click="setView('original')">核对分割与曝光</button>
       </details>
       <section v-if="active&&partner" class="inspector-group pair-compact">
@@ -518,7 +460,6 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
             <i :style="{display:'block',height:'4px',width:Math.abs(v.contribution)/Math.max(...result.explanation.map(t=>Math.abs(t.contribution)))*50+'%',marginLeft:'50%',transform:v.contribution<0?'translateX(-100%)':'',background:v.contribution<0?'var(--warning)':'var(--accent)'}"></i>
           </div>
         </details>
-        <ReferenceMatch v-if="active" :record="active" @open="sample"/>
         <details><summary>完整七阶段概率</summary><small v-if="coarse" class="muted">M 为四个分裂子期概率之和。</small><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
       </section>
       <section v-if="measured&&result?.segmentation?.modified&&active?.history?.length" class="inspector-group revision">

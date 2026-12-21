@@ -48,16 +48,8 @@
   border-bottom: 1px solid var(--divider);
 }
 
-.training-selector>label {
-  font-size: 13px;
-  color: var(--secondary);
-}
-
-.training-selector select {
-  min-width: 250px;
-  font-size: 14px;
-  min-height: 34px;
-}
+.training-selector .model-views { max-width: 100%; }
+.training-selector .model-views button { padding: 6px 12px; }
 
 .training-model-status {
   padding: 5px 9px;
@@ -71,12 +63,6 @@
   background: var(--selected);
   color: var(--accent-text);
   border-color: var(--accent-border);
-}
-
-.training-model-status.planned {
-  background: var(--warning-surface);
-  color: var(--warning-text);
-  border-color: var(--warning-border);
 }
 
 .training-model-heading {
@@ -297,15 +283,8 @@
     flex-wrap: wrap;
   }
 
-  .training-selector>label {
-    width: 100%;
-  }
-
-  .training-selector select {
-    min-width: 0;
-    flex: 1;
-    font-size: 13px;
-  }
+  .training-selector .model-views { flex-basis: 100%; }
+  .training-selector .model-views button { padding-inline: 6px; }
 
   .training-model-status {
     font-size: 10px;
@@ -346,7 +325,7 @@
 .training-model-heading { margin-top: 12px; flex-wrap: wrap; }
 .training-model-description { margin-top: 5px; }
 .training-section.model-diagnostics { grid-column: 1/-1; }
-.training-section > summary, .joint-card > summary { font-size: 14px; padding-block: 7px; }
+.training-section > summary { font-size: 14px; padding-block: 7px; }
 .training-section[open] > summary { margin-bottom: 10px; }
 .training-table-scroll { min-width: 0; max-width: 100%; }
 .training-page .training-metrics, .training-page .training-importance { margin: 10px 0; }

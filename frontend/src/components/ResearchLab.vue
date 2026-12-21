@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,watch,nextTick} from 'vue';
 import {useRouter} from 'vue-router';
-import {starterMode,session,gateIds,activeField,selectSample,finalStage,projectBusy,type CellRecord} from '../session';
+import {session,gateIds,activeField,selectSample,finalStage,projectBusy,type CellRecord} from '../session';
 import {stages,type Modality} from '../types';
 import {api} from '../services';
 import {notify,confirmAction} from '../feedback';
@@ -37,7 +37,7 @@ const box=computed(()=>mode.value==='箱线图');
 const xName=computed(()=>pca.value?'PC 1':hist.value?'积分灰度':featureLabels[xKey.value]||xKey.value);
 const yName=computed(()=>pca.value?'PC 2':hist.value?'细胞数':featureLabels[yKey.value]||yKey.value);
 const summary=computed(()=>summarize(rows.value,props.labels));
-const eligible=computed(()=>summary.value.canTest&&!rows.value.some(s=>!!s.exampleId||s.policyAdopted));
+const eligible=computed(()=>summary.value.canTest&&!rows.value.some(s=>s.policyAdopted));
 const validReps=computed(()=>summary.value.series.reduce((n,g)=>n+g.members.length,0));
 const candidates=computed(()=>rows.value.map(s=>s.result!.feature_vector));
 const vectors=computed(()=>candidates.value.every(x=>x?.length===(props.channel==='fluorescence'?50:222))?
@@ -117,7 +117,7 @@ async function apply(action:string){
   for(const s of items){
     (s.audit??=[]).push({time:new Date().toISOString(),action,stage:s.manualStage,notes:s.notes});
     if(action==='归组'){s.group=group.value.trim();s.replicate=rep.value.trim();continue}
-    delete s.referenceAdopted;delete s.policyAdopted;s.manualStage='';s.checked=false;
+    delete s.policyAdopted;s.manualStage='';s.checked=false;
     s.reviewed=action==='排除';s.disposition=s.reviewed?'excluded':undefined;
   }
   brush.value=undefined;
@@ -225,7 +225,7 @@ async function copy(){await navigator.clipboard.writeText(legend.value);notify('
     <b>拖动框选 · {{selected.length}} 张</b>
     <button v-if="bounds" @click="brush=undefined">清空设门</button>
     <button :disabled="!selected.some(s=>s.field?.key)" @click="locate">定位视野</button>
-    <template v-if="!starterMode&&selected.length&&!projectBusy">
+    <template v-if="selected.length&&!projectBusy">
       <input v-model="group" placeholder="新分组"/><input v-model="rep" placeholder="重复编号"/>
       <button :disabled="!group.trim()" @click="apply('归组')">归组</button><button @click="apply('排除')">排除碎片</button><button @click="apply('送审')">送入审核</button>
     </template>

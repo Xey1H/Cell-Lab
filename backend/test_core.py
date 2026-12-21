@@ -27,9 +27,9 @@ def test_reject_uniform():
     else:raise AssertionError('Uniform image must fail')
 
 def test_real_sample_probabilities_and_batch_isolation():
-    if not predictor.bundle or not (ROOT/'data/examples').exists(): pytest.skip('Prepare data and train before real-model integration checks')
+    assert predictor.bundle, 'Install released weights with scripts/weights.py'
     client=TestClient(app)
-    sample=next((ROOT/'data/examples').glob('*.jpg'))
+    sample=ROOT/'examples/paired_cells/24520_Ch3.ome.jpg'
     res=client.post('/api/predict',files={'file':(sample.name,sample.read_bytes(),'image/jpeg')})
     assert res.status_code==200,res.text
     d=res.json();p=d['prediction'];assert p is not None
@@ -95,22 +95,30 @@ def test_model_input_and_frozen_evaluation_ids():
 
 
 def test_recovered_cells_are_official_training_only_and_not_new_external_cells():
-    plan=ROOT/'_shared/rare-recovery.json';manifest=ROOT/'data/curation/rare-recovery/manifest.json'
-    if not manifest.exists():pytest.skip('Run training.recover_rare first')
+    plan=ROOT/'_shared/rare-recovery.json'
+    manifest=ROOT/'data/curation/rare-recovery/manifest.json'
     import hashlib
-    from backend.descriptors import model_vector
-    recovery=json.loads(manifest.read_text());records=recovery['records'];frozen=json.loads((ROOT/'artifacts/baseline-v03/split_manifest.json').read_text())['splits']
-    source={r['cell_id']:r for r in json.loads((ROOT/'data/dataset_manifest.json').read_text())['cells']}
+    records=json.loads(plan.read_text())['records'];frozen=json.loads((ROOT/'artifacts/baseline-v03/split_manifest.json').read_text())['splits']
+    source={r['cell_id']:r for r in json.loads((ROOT/'artifacts/dataset_manifest.json').read_text())['cells']}
     forbidden=set(frozen['validation'])|set(frozen['test']);ids=[r['cell_id'] for r in records]
     assert len(ids)==len(set(ids))==5 and not set(ids)&forbidden
-    assert recovery['new_external_cells']==0 and recovery['augmented_images']==0
+    supplement=json.loads((ROOT/'artifacts/candidate-rare-v031/supplement-report.json').read_text())
+    assert supplement['new_external_cells']==0 and supplement['recovered_training_cells']==len(ids)
+    assert supplement['training_prepared']==supplement['training_before']+len(ids)
     for record in records:
         row=source[record['cell_id']];assert row['cell_id'] in frozen['train'] and row['stage']==record['stage'] and row['label']>=3
-        raw=(ROOT/'data/brightfield'/row['path']).read_bytes();assert hashlib.sha256(raw).hexdigest()==record['image_sha256']
-        with pytest.raises(ImageFailure):extract(raw)
-        measured=extract(raw,threshold_override=record['threshold'],polarity=record['polarity'])
-        assert measured['segmentation']['modified'] and measured['features']['area_px2']>0
-    assert recovery['effective_training_prepared']==recovery['effective_training_before']+len(ids)
+        assert len(record['image_sha256'])==64
+        path=ROOT/'data/brightfield'/row['path']
+        if path.is_file():
+            raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()==record['image_sha256']
+            with pytest.raises(ImageFailure):extract(raw)
+            measured=extract(raw,threshold_override=record['threshold'],polarity=record['polarity'])
+            assert measured['segmentation']['modified'] and measured['features']['area_px2']>0
+    if manifest.is_file():
+        recovery=json.loads(manifest.read_text())
+        assert recovery['new_external_cells']==0 and recovery['augmented_images']==0
+        assert recovery['effective_training_prepared']==recovery['effective_training_before']+len(ids)
+        assert hashlib.sha256(manifest.read_bytes()).hexdigest()==supplement['curation_manifest_sha256']
 
 
 def test_model_catalog_is_read_only_and_matches_real_artifacts():

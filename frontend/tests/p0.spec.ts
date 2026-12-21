@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {importedProject, reviewedIds} from './images';
 
 test('P0 real model diagnostics, paired correction and mobile layout',async({page})=>{
   await page.goto('/#/training');
@@ -9,20 +10,23 @@ test('P0 real model diagnostics, paired correction and mobile layout',async({pag
   await expect(page.locator('.local-tools')).toBeVisible();
   await expect(page.locator('.training-model')).toBeHidden();
   await page.getByRole('button',{name:'内置模型与诊断'}).click();
-  await page.getByText('模型诊断 · 混淆矩阵 / 特征贡献',{exact:true}).click();
   await expect(page.locator('.confusion-heatmap')).toBeVisible();
   await expect(page.locator('.confusion-heatmap title')).toHaveCount(49);
   await expect(page.locator('.feature-group')).toHaveCount(4);
   await expect(page.locator('.confusion-heatmap')).toContainText('1720');
-  await page.getByLabel('查看模型').selectOption('fluorescence-current');
-  await page.getByText('模型诊断 · 混淆矩阵 / 特征贡献',{exact:true}).click();
+  await expect(page.locator('.training-stage-data tbody tr')).toHaveCount(7);
+  await expect(page.locator('.training-stage-data tbody tr').first()).toContainText('2094');
+  await page.getByRole('button',{name:'荧光模型',exact:true}).click();
+  await expect(page.locator('.confusion-heatmap')).toBeVisible();
+  await expect(page.locator('.confusion-heatmap title')).toHaveCount(49);
+  await expect(page.locator('.feature-group')).toHaveCount(4);
   await expect(page.locator('.confusion-heatmap')).toContainText('1879');
-  await page.getByText('双通道联合 · 配对样本',{exact:true}).click();
+  await page.getByRole('button',{name:'双通道联合',exact:true}).click();
+  await expect(page.locator('.training-model')).toHaveCount(0);
+  await expect(page.locator('.joint-card tbody tr')).toHaveCount(3);
   await expect(page.getByRole('img',{name:'融合权重扫描曲线'})).toBeVisible();
-  await expect(page.locator('.joint-card')).toContainText('4698 对测试细胞');
-  await expect(page.locator('.case-pair img')).toHaveCount(2);
-  await expect(page.locator('.case-card')).toContainText('G2');
-  await expect(page.locator('.case-card')).toContainText('实时联合 · Telophase');
+  await expect(page.locator('.joint-card')).toContainText('4,698 对测试细胞');
+  await expect(page.locator('.case-pair img')).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
   await page.locator('.joint-card').screenshot({path:'data/p0-joint-mobile.png'});
@@ -30,12 +34,9 @@ test('P0 real model diagnostics, paired correction and mobile layout',async({pag
 
 test('P0 cycle trajectory, QC, effect sizes, reproducible Methods and report',async({page,context})=>{
   await context.grantPermissions(['clipboard-read','clipboard-write']);
-  const fixture=JSON.parse(readFileSync('frontend/src/assets/BBBC048.cellcycle.json','utf8'));
-  delete fixture.settings.starter;
-  fixture.samples=fixture.samples.filter((s:any)=>s.modality==='brightfield').slice(0,12);
+  const fixture=await importedProject(page, reviewedIds);
   // Only test grouping assignments; real image, predictions and measured features remain intact.
   for(const [i,s] of fixture.samples.entries()){
-    delete s.exampleId;delete s.referenceAdopted;delete s.pairId;
     s.group=i<6?'control':'treated';s.replicate='R'+Math.floor((i%6)/2);
     s.reviewed=s.checked=true;s.manualStage=i<5?'G1':i<9?'G2':'Telophase';
   }
@@ -93,11 +94,8 @@ test('P0 cycle trajectory, QC, effect sizes, reproducible Methods and report',as
 });
 
 test('P0 fluorescence trajectory and sparse independent group comparison',async({page})=>{
-  const fixture=JSON.parse(readFileSync('frontend/src/assets/BBBC048.cellcycle.json','utf8'));
-  delete fixture.settings.starter;
-  fixture.samples=fixture.samples.filter((s:any)=>s.modality==='fluorescence').slice(0,6);
+  const fixture=await importedProject(page, reviewedIds.slice(0,6), 'fluorescence');
   for(const [i,s] of fixture.samples.entries()){
-    delete s.exampleId;delete s.referenceAdopted;delete s.pairId;delete s.replicate;
     s.group=i<3?'A':'B';s.reviewed=s.checked=true;s.manualStage=i<2?'G1':'G2';
   }
   await page.goto('/#/analysis');

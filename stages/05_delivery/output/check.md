@@ -1,4 +1,19 @@
 pass
+# 2026-12-21 · 外部精选图像与科研工具改造验收
+
+- 外部图像：2 张视野 + 16 对（32 张）BBBC048 JPEG。两张视野 SHA-256 匹配原始来源；32 张逐一与官方 CellCycle.zip 对照 SHA-256 完全一致，16 个 ID 同时属于两模型留出测试集。G1/S/G2 各 3 对，M 7 对（前期 2、中期 1、后期 2、末期 2）。新增 G2 #13686 取代 #19328，两通道实时均为 G2。examples/ 共 35 个未忽略文件，待外层统一 Git 收录。
+- 最终生产构建 `npm --prefix frontend run build` 成功，2257 个模块，dist 仅 HTML、JS、CSS，无原始图像或预计算项目。已有大分块提示。
+- Vite 5173 代理原有本机 8011 模型服务，`node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2` 全量 **37 passed / 0 failed（3.2 分钟）**。三种视口 1366×768、1920×1080、390×844 的关键面板无横向溢出。最终 dist 由原有 8011 服务提供，imports.spec.ts、titanium.spec.ts 定向 **5 passed / 0 failed（54.7 秒）**。实际目视检查六张文档截图并更新文件。
+- Notebook 在 Python 3.14 标准库环境中共享命名空间逐格 compile/exec，**4/4** 通过，保存全部真实输出及序号。调用正在运行的 8011 模型服务，核对模型 SHA-256 后，对 32 张图像实时预测及 16 对联合预测；#32898 明场 G2、荧光 Telophase、联合 Telophase 95.09%。两通道特征环向对照配对 n=16，圆相关 -0.61575、-0.50305。
+- 已实测现有服务的 /api/health、/、/api/model-catalog、/api/image-size、/api/field、/api/predict、/api/fluorescence/predict、/api/joint。明场 68 px 得 22 候选、21 非边界；荧光 512×512 自动检测 311 候选、279 非边界。
+- `python scripts/windows_bundle.py` 成功，data/CellCycleLab-0.5-Windows.zip 共 5,008,165 字节，CRC 正常，35 个 examples/ 文件与源码字节一致，无旧图库资源。Python `compileall -q backend training scripts` 通过；静态 AST 确认移除三个样本路由、荧光资料接口仅 report。git diff --check 通过。
+- 模型保护：artifacts/ 全部 55 文件及 docs/artifact-integrity.json（56 个）逐文件 SHA-256 比对 0 变更，清单 6 项全部匹配；清单自身 SHA-256 8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74。
+- **后端全量与隔离部署（外层 `.venv` Python 3.11.9 实测通过）**：`.\.venv\Scripts\python.exe -m pytest backend` **42 passed / 0 failed（12.84s）**；`.\.venv\Scripts\python.exe scripts\check_deployment.py` **通过**（`Isolated deployment OK: 2 fields, 32 single-channel predictions, joint #32898`，验证了删除三个旧样本路由后的独立部署与完整推理）。
+
+本轮实际日志位于本地 data/external-examples-*.log。
+
+## 历史检查记录（原版本验收）
+
 # 只读训练页面与来源核查交付 — 本轮检查
 
 通过范围：来源核查及不伪造训练结果的边界、构建、10项后端检查、原有8个与新增2个浏览器流程、桌面与手机实际视觉检查。复核结论ship仅适用于只读资料页，原生选择框与真实百分数的机械误报有单独记录。
@@ -42,7 +57,7 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 ## 2026-12-12 · 批量导入、复核、实验统计
 
 - npm --prefix frontend run build 通过。Vite 仍提示 Three.js 和图表分块较大。
-- 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 playwright test --config frontend/playwright.config.ts。原有 workflow.spec.ts 的 16 项通过。新增 experiments.spec.ts 检出重传图片自匹配、快捷键提交时引用缺失，修复后定向重跑 2 项均通过。覆盖配对缺图、预测分歧、审核后分母、未知及排除状态、示例开关、刷新恢复和导出转义。
+- 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 playwright test --config frontend/playwright.config.ts。原有 workflow.spec.ts 的 16 项通过。新增 experiments.spec.ts 检出重传图片自匹配、快捷键提交时引用缺失，修复后定向重跑 2 项均通过。覆盖配对缺图、预测分歧、审核后分母、未知及排除状态、刷新恢复和导出转义。
 - 目视核对 1366 × 768 的批量列表、荧光双图、真实案例对照和分组统计（本地 data/new-*.png）。python -I _tools/links.py --skip test-results 检查无断链。
 - 本关口只验收桌面软件流程，不代表模型精度变化或外部验证。
 
@@ -66,20 +81,20 @@ pass: 现有源码已推送至用户指定的公开仓库 [Xey1H/Cell-Lab](https
 
 - `npm --prefix frontend run build` 通过，Vite 仍提示 Three.js 和图表包较大。
 - `python -m pytest backend -q` 22 项通过，包含 TIFF 尺寸探测、四阶段合并、重复样本和七阶段回归。
-- 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 `frontend/node_modules/.bin/playwright.cmd test --config frontend/playwright.config.ts --workers=2`，Chromium 24 项通过。覆盖真实示例、保留预览、拖动补框、跨页导流、策略采用和撤销、训练排除、四阶段拟合与恢复、图表配色、窄屏及测验。查看了 1366 × 768 与 390 × 844 的页面截图。
-- `python scripts/check_deployment.py` 独立部署检查通过，两张教学视野均能从编译产物读取并检测。`python scripts/windows_bundle.py` 已重新打包，压缩包完整性、示例原始字节与排除本地项目均已检查。未在新电脑安装或执行 Docker 构建。
+- 使用 CELLCYCLE_TEST_URL=http://127.0.0.1:5174 运行 `frontend/node_modules/.bin/playwright.cmd test --config frontend/playwright.config.ts --workers=2`，Chromium 24 项通过。覆盖真实示例、保留预览、拖动补框、跨页导流、策略采用和撤销、训练排除、四阶段拟合与恢复、图表配色、窄屏。查看了 1366 × 768 与 390 × 844 的页面截图。
+- `python scripts/check_deployment.py` 独立部署检查通过，两张来源视野均通过检测。`python scripts/windows_bundle.py` 已重新打包，压缩包完整性、示例原始字节与排除本地项目均已检查。未在新电脑安装或执行 Docker 构建。
 - 此轮验证功能和流程。没有重新训练基线或完成外部准确率验证。
 
-## 2026-12-13 · 完整教学项目验证
+## 2026-12-13 · 配对图像与模型验证
 
-- node scripts/build_starter.mjs 8012 生成 20 对真实图像和两个版本基线的预测。40 张图与 CellCycle.zip 原始 JPEG 字节一致，参考标签逐类匹配。
+- 当时核对 40 张 JPEG 与 CellCycle.zip 原始字节一致，参考标签逐类匹配。
 - npm --prefix frontend run build 通过。python scripts/check_deployment.py 在无 data 目录的独立环境中通过。检查七阶段覆盖、配对关系、图像指纹、40 次重新推理的阶段与每类概率。
 - Chromium 在 5174 端口运行全部 26 项 Playwright 用例通过。新增无样本目录与 API 离线场景，检查练习审核、CSV、统计、重置、训练排除和原项目隔离。已查看首页及双通道桌面截图。
 - python scripts/windows_bundle.py 构建启动包，核对压缩包完整性及示例内容。未在新电脑或 Docker 内运行。
 
 ## 2026-12-13 · 中英文项目首页
 
-- Chromium 在本机 5174 端口加载完整示例和荧光视野，逐一查看 5 张 1536 × 880 实际截图。核对后期标注、分割与信号剖面、视野选框、G1 和中期预览。检查两种语言的命令、链接目标和 5 个 PNG 文件一致且可读取。
+- Chromium 在本机 5174 端口加载配对图像和荧光视野，逐一查看 5 张 1536 × 880 实际截图。核对后期标注、分割与信号剖面、视野选框、G1 和中期预览。检查两种语言的命令、链接目标和 5 个 PNG 文件一致且可读取。
 - PowerShell 解析 scripts/start.ps1，Git Bash 执行 bash -n scripts/start.sh 并检查 README 的 shell 代码块。python -m pip check 通过。python scripts/check_deployment.py 在隔离目录成功加载两套权重并核对 40 次预测。
 - python -I _tools/links.py --skip test-results 检查相对链接通过。GitHub 返回更新后的双语仓库简介。macOS、Linux 和 Docker 未实机验证。
 
@@ -102,7 +117,7 @@ npm --prefix frontend run build 通过，Three.js、ECharts 仍有分包大小�
 
 ## 2026-12-15 · v0.5.0 本地交付
 
-检查压缩包 CRC 与当前 dist、预训练包及使用说明一致。隔离部署无外部数据集，三份模型相关文件通过 SHA-256 自检，20 对内置示例的 40 张预测与打包模型一致。本机 Chromium 目视检查明场与荧光框选、配对原图、后期标注图及 PCA 胶片。前端仍有大分块提示，后端依赖有弃用警告。
+检查压缩包 CRC 与当前 dist、预训练包及使用说明一致。隔离部署无外部数据集，三份模型相关文件通过 SHA-256 自检，历史 20 对图像的 40 张预测与打包模型一致。本机 Chromium 目视检查明场与荧光框选、配对原图、后期标注图及 PCA 胶片。前端仍有大分块提示，后端依赖有弃用警告。
 
 本轮在 Windows 本地运行。
 
@@ -116,7 +131,7 @@ npm --prefix frontend run build 通过，Three.js、ECharts 仍有分包大小�
 
 - `npm --prefix frontend run build` 最终构建退出码 0，TypeScript 和 Vite 通过。Three.js 与 ECharts 仍有超过 500 kB 的分块提示。
 - 首次以 `CELLCYCLE_TEST_URL=http://127.0.0.1:8011` 执行全套 Playwright，33 项通过、1 项失败。几何测试直接导入 Vite 源码路径，静态服务不提供该路径。改用 Vite 开发服务（5173，代理到 8011）执行 `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2`，34 项全部通过（1.8 分钟）。
-- 最终增加 320 px 项目菜单紧凑布局并重新构建。以 8011 的实际 dist 运行 `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2 navigation.spec.ts starter.spec.ts titanium.spec.ts`，10 项全部通过（37.7 秒）。
+- 最终增加 320 px 项目菜单紧凑布局并重新构建。以 8011 的实际 dist 运行 `npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2 的三份定向 spec`，10 项全部通过（37.7 秒）。
 - Chromium 实际查看首页、工作台空态、批量、模型及窄屏项目菜单；1366、390、320 px 首页无横向溢出。320 px 项目按钮不折行，菜单完整显示。
 - 隔离部署脚本 `.venv/Scripts/python.exe scripts/check_deployment.py` 因沙盒无法访问 Python 3.11 启动失败，提权请求未成功；通过正在运行的 8011 服务重新校验构建内 20 对 / 40 张样本的 SHA-256、阶段、概率与双通道视野资产，全部通过，模型完整性返回 ok。独立解包环境未复验。
 - `python -I _tools/links.py --skip test-results` 检查 64 个文件、240 项链接与输入，0 断链。`git diff --check` 通过。
@@ -136,7 +151,7 @@ npm --prefix frontend run build 通过，Three.js、ECharts 仍有分包大小�
 ## 2026-12-21 · CHO 视野与全站紧凑配色交付
 
 - 明场教学图更换为 BBBC030v1 `images/cho40.png` 原图（CHO 分散细胞，1376×1032，CC BY 3.0），SHA-256 与提供值一致。预设直径 68 px；接口实测 22 框，1 边界框默认未选。对全部 22 框调用 /api/predict，2 可分析、15 建议复核、3 超范围、2 图像不合格；17/22（77.3%）通过适用性门控。浏览器默认 21 张批量实际质控漏斗为 21 → 16 → 0 → 0（未人工审核）；该数据用于框选裁剪练习。
-- 中性色阶、50px 桌面顶栏 / 86px 移动双排、实色主按钮、视野工具条、工作台人工审核顺序、1320px 统计、1280px 模型及 1140px 入门阅读宽度统一。Chromium 在 1366×768、1920×1080、390×844 检查首页、已载入的两种视野、工作台、统计和周期轨迹、模型诊断及入门页，外层与关键布局无横向溢出。实际截图保存在本地 data/cho-visual.png、data/studio-visual.png、data/summary-visual.png、data/training-visual.png、data/guide-mobile-visual.png。
+- 中性色阶、50px 桌面顶栏 / 86px 移动双排、实色主按钮、视野工具条、工作台人工审核顺序、1320px 统计、1280px 模型统一。Chromium 在 1366×768、1920×1080、390×844 检查首页、已载入的两种视野、工作台、统计和周期轨迹、模型诊断，外层与关键布局无横向溢出。实际截图保存在本地 data/cho-visual.png、data/studio-visual.png、data/summary-visual.png、data/training-visual.png。
 - `npm --prefix frontend run build` 通过（vue-tsc / Vite）；既有 Three.js / ECharts 大分块提示仍在。
 - 最终 `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2`（Vite 5173 代理 8011）37 项全部通过（1.5 分钟），含三尺寸新增断言、纯色按钮、图表导出和源代码几何检查。
 - 完整后端 pytest 36 项通过，6 条环境 / 依赖提示。原 .venv 的 Python 3.11 路径不可访问，沿用上轮记录的 Anaconda Python 3.13 与现有 site-packages（sys.path.append 后 pytest.main(["backend","-q"])）完成复验。
@@ -149,6 +164,16 @@ npm --prefix frontend run build 通过，Three.js、ECharts 仍有分包大小�
 - 前端 `npm --prefix frontend run build` **通过**（vue-tsc 与 Vite，退出码 0）；既有 Three.js / ECharts 分块超过 500 kB 的提示仍存在。
 - 后端完整 pytest 集合 **40 passed，0 failed**（6 条依赖及环境提示）。原 .venv 的 Python 3.11 基础解释器不可访问，使用 D:/Anacondaenv/python.exe（Python 3.13.5），将 .venv/Lib/site-packages 追加至 sys.path 后执行 pytest.main(["backend"])。测试含 CLI 明场递归目录、荧光单图、CSV/JSON、错误图、PCA 环向与概率独立性、恒定及少量样本退化边界。
 - 独立 API 8017、Vite 5177：`npm --prefix frontend exec -- playwright test --config frontend/playwright.config.ts --workers=2`（CELLCYCLE_TEST_URL=http://127.0.0.1:5177）最终全量 **37 passed，0 failed**（1.6 min）。三尺寸 1366×768、1920×1080、390×844 均通过关键容器横向溢出断言、主柱冰川蓝及折叠标题中性/悬停色验证。包含三分段、两种环向排序、报告跨分段完整导出、模型双 Tab、视野导出和下一步审核入口、工作台去重控件。实际检查桌面及移动端 QC、轨迹与联合诊断截图。
-- Notebook `notebooks/benchmark_and_error_analysis.ipynb` 使用 Anaconda Python 逐格 compile/exec，**4/4 code cells 通过**，根目录和 notebooks/ 目录均验证，真实 stdout 与执行序号已保存。4 个输入 SHA-256、40 张内置图像指纹核验通过。20 对示例的原始 PCA 特征环向与概率相位圆相关：明场 0.6508、荧光 −0.3311（PCA 朝向任意，仅描述性对照）。
+- Notebook `notebooks/benchmark_and_error_analysis.ipynb` 使用 Anaconda Python 逐格 compile/exec，**4/4 code cells 通过**，根目录和 notebooks/ 目录均验证，真实 stdout 与执行序号已保存。4 个输入 SHA-256、当时 40 张图像指纹核验通过。20 对示例的原始 PCA 特征环向与概率相位圆相关：明场 0.6508、荧光 −0.3311（PCA 朝向任意，仅描述性对照）。
 - 附加隔离部署 `scripts/check_deployment.py` 通过，20 对 / 40 张样本真实预测与内置结果吻合，模型状态及两套视野检测正常。CLI 模块帮助退出 0，文档链接检查 66 文件 / 248 链接与输入、0 断链。
-- SHA-256 修改前后逐文件直接比对：artifacts/ 全部 55 个文件及内置 BBBC048.cellcycle.json（共 56 个）加 docs/artifact-integrity.json 合计 57 个，**0 个变化**。清单已有 6 项哈希全部匹配，清单自身 SHA-256 为 `8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74`。未提交或推送。
+- SHA-256 修改前后逐文件直接比对：artifacts/ 全部 55 个文件、当时的一项数据资产及 docs/artifact-integrity.json 合计 57 个，**0 个变化**。清单已有 6 项哈希全部匹配，清单自身 SHA-256 为 `8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74`。未提交或推送。
+
+## 2026-12-21 · 五项功能入口精简与统一优化
+
+- 前端 `npm --prefix frontend run build` 最终构建退出码 0，vue-tsc 与 Vite 均通过。Three.js / ECharts 仍有既有的大分块提示。
+- 使用 Vite 5177 代理本机 8011，设置 CELLCYCLE_TEST_URL=http://127.0.0.1:5177，执行 `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2`，最终全量 **37 passed，0 failed**（1.9 分钟）。实际目录含 8 份 spec，均检查并同步受影响断言。覆盖项目菜单状态与旧版 JSON、.celllab 往返、ZIP、状态圆点与异常文字及刷新、四种视野图层、明场与荧光统一成像视图、两种模型诊断与联合纠偏。
+- 三种视口 1366×768、1920×1080、390×844 均通过关键布局无横向溢出断言。实际 dist（8011）浏览器复查项目菜单、视野、工作台和联合视图，三个视口切换明场 / 荧光时成像视图按钮组的 x、y、宽度、高度变化均为 0 px。真实截图保存在本地 frontend/test-results/entry-*.png。
+- 后端完整集合 **40 passed，0 failed**（6 条既有依赖与环境提示）。原 .venv 的 Python 3.11 解释器路径不可用（退出 103），使用 D:/Anacondaenv/python.exe，将 .venv/Lib/site-packages 追加至 sys.path，执行 pytest.main(["backend","-q"])。
+- `scripts/check_deployment.py` 隔离部署通过。首次 PYTHONPATH 前置依赖导致 Python 3.11 的 pydantic_core 与 3.13 不兼容，重试通过临时 sitecustomize 将依赖追加到 sys.path，使用相同脚本与全部原始断言。20 对 / 40 张预计算样本与打包模型逐概率核对一致，双视野检测及联合模型就绪。
+- SHA-256 修改前后比对 artifacts/ 内全部 55 个文件、当时的一项数据资产及 docs/artifact-integrity.json，合计 57 个文件，**0 个变化**。清单 6 条记录全部匹配，清单自身 SHA-256 为 `8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74`。
+- 本轮日志位于本地 data/entry-build.log、data/entry-playwright.log、data/entry-backend.log、data/entry-deployment.log。文档链接及补丁格式检查通过。未提交或推送。

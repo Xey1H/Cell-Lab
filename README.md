@@ -12,7 +12,7 @@ CellCycleLab 在本机分析明场和荧光显微图像。你可以从整张视�
 
 ## 快速开始
 
-仓库已包含两个通道的预训练模型和示例项目，无需下载训练集。可直接[下载 ZIP](https://github.com/Xey1H/Cell-Lab/archive/refs/heads/main.zip) 并解压，或用 Git 获取源码。
+仓库已包含两个通道的预训练模型和外部展示图像，无需下载训练集。可直接[下载 ZIP](https://github.com/Xey1H/Cell-Lab/archive/refs/heads/main.zip) 并解压，或用 Git 获取源码。
 
 ```sh
 git clone https://github.com/Xey1H/Cell-Lab.git
@@ -75,11 +75,11 @@ sh scripts/start.sh
 
 ## 用同一个细胞对照两种预测
 
-右上角点击 **项目 → 打开完整示例**。新标签页会载入 20 个细胞的 40 张配对图，覆盖七个周期阶段。
+下载仓库的 [examples/](examples/README.md)，其中有两张整视野原图和 16 对单细胞图，覆盖七个周期阶段。
 
-1. 看 **Cell 32898**。明场模型预测为 G2，切换到「荧光」后，模型预测为末期。对照两个亮区和下方的灰度曲线。
-2. 点「练习审核」，核对两张原图，分别记录判断。其余 19 对样本已按数据集参考标签计入统计。
-3. 点「查看统计」，按通道查看阶段分布，导出 CSV 明细、SVG 图表或 HTML 报告。刷新会重置示例，需要保留时先点「项目 → 保存项目文件」。
+1. 打开「批量与统计」，选择「双通道配对」，全选导入 `examples/paired_cells/` 的 32 张 JPEG。
+2. 打开 **Cell 32898** 的明场或荧光结果，查看 G2 与 Telophase 分歧，点击「双通道联合」计算联合候选。核对原图和分割后人工确认或改判。
+3. 进入「实验统计」，按通道查看阶段分布，导出 CSV、SVG 或 HTML 报告。通过「项目 → 保存项目 (.celllab)」保存工作。
 
 在 Cell 32898 的荧光图里，A 和 B 标出了两个亮区的形心，相距约 18.8 px。灰度曲线沿两点连线取样。把鼠标移到曲线上，原图会标出对应像素。调亮画面或切换伪彩只影响显示，导出的灰度值和模型预测保持不变。
 
@@ -101,11 +101,11 @@ sh scripts/start.sh
 - 在审核队列按「高价值优先审核」找出不确定且形态不同的细胞。若只显示「分裂期 M」，请查看候选并自行判断子期。七阶段预测统计把这些样本单列为 M，超出分布的样本不自动定级。
 - 在实验统计切换至「交互图表与轨迹」，拖框筛选并定位回原视野。填写重复编号后可查看各重复占比、均值和标准差。拼版可导出 SVG 和 300 DPI PNG，附中英文图注。
 
-![20 张荧光样本的 PCA 投影和分阶段代表图](docs/screenshots/quickstart/projection.png)
+![16 张待审核荧光样本的 PCA 投影和当前候选阶段代表图](docs/screenshots/quickstart/projection.png)
 
 ### 从整张视野图裁剪细胞
 
-选择成像方式，再拖入图像。多页 TIFF 先选页码，彩色图选择要分析的通道。可以先用「荧光示例」试一遍。
+选择成像方式，再拖入图像。多页 TIFF 先选页码，彩色图选择要分析的通道。可拖入 `examples/fields/` 中的原始视野图。CHO 明场图推荐预计直径 68 px。
 
 1. 先看自动选框。需要时展开「高级检测参数」调节「预计直径」，让金色参考圆接近图中细胞的大小。漏检较多时，把灵敏度向右调，再点「更新选框」。
 2. 仔细检查靠近图像边缘和互相接触的细胞。漏掉的可用「补框」拖出方框，同一细胞被拆成两块时可手动合框。重新检测会替换手工修改，建议先调参数再修框。
@@ -129,14 +129,14 @@ sh scripts/start.sh
 
 普通项目自动保存到当前浏览器。「项目 → 本机项目管理」可搜索、改名和复制快照。换电脑请导出 `.celllab`，它按文件指纹保存原始视野、裁剪、掩膜、审核记录和结果表。旧版 JSON 仍可打开。
 
-在「模型与微调 → 本地适配微调」按通道导出标注 ZIP，内含图像、`labels.csv` 和 `measurements.csv`。每类至少有 3 张不同的人工确认图像后，可用明场 222 维或荧光 50 维特征与对数概率拟合四阶段或七阶段适配层。旧记录缺少特征时仅用概率。内置示例和批量策略采用的结果不参与训练。适配结果保存在项目内，默认模型保持不变。
+在「模型与微调 → 本地适配微调」按通道导出标注 ZIP，内含图像、`labels.csv` 和 `measurements.csv`。每类至少有 3 张不同的人工确认图像后，可用明场 222 维或荧光 50 维特征与对数概率拟合四阶段或七阶段适配层。旧记录缺少特征时仅用概率。批量策略采用的结果不参与训练。适配结果保存在项目内，默认模型保持不变。
 
 ## 命令行批处理（CLI）
 
 安装项目依赖后，在根目录使用虚拟环境的 Python。若只有预训练压缩包，先运行 `python scripts/weights.py` 解包。无需启动网页服务。
 
 ```powershell
-python -m backend.cli predict ./data/examples --modality brightfield --out results.csv --json results.json
+python -m backend.cli predict examples/paired_cells --modality brightfield --out results.csv --json results.json
 python -m backend.cli predict ./cell.png --modality fluorescence --out fluorescence.csv
 python -m backend.cli --help
 ```
@@ -145,7 +145,7 @@ python -m backend.cli --help
 
 ## 可复现分析 Notebook
 
-打开 [benchmark_and_error_analysis.ipynb](notebooks/benchmark_and_error_analysis.ipynb)，逐格运行四节分析即可核验内置产物、复现 4,698 对测试细胞的基准、分析混淆矩阵与特征分组，以及比较 20 对示例的环向排序。特征空间环向基于标准化实测向量的 PCA 原始极角，其与有监督概率相位排序的相关性仅是静态对照。无需下载数据集或安装绘图库。
+打开 [benchmark_and_error_analysis.ipynb](notebooks/benchmark_and_error_analysis.ipynb)，逐格运行四节分析即可核验内置产物、复现 4,698 对测试细胞的基准、分析混淆矩阵与特征分组，以及比较 16 对现场预测的配对图的环向排序。特征空间环向基于标准化实测向量的 PCA 原始极角，其与有监督概率相位排序的相关性仅是静态对照。先启动本机模型服务（可设置 CELLCYCLE_API_URL），无需下载训练集或安装绘图库。
 
 ## 如何看待预测结果
 
@@ -160,8 +160,8 @@ python -m backend.cli --help
 | [明场 Ch3](artifacts/eval_report.json) | 9,851 | 4,707 | 75.08% | 0.511 |
 | [荧光 Ch4](artifacts/fluorescence/eval_report.json) | 22,310 | 4,772 | 80.93% | 0.757 |
 
-明场测试集仅有 9 张中期图，该阶段 F1 为 0。荧光测试集只有 2 张后期图和 4 张末期图。即使单张图的预测概率很高，遇到这些阶段或更换细胞系、显微镜时，仍应结合原图人工复核。内置示例按阶段挑选，不能用来估算原始群体的比例。
+明场测试集仅有 9 张中期图，该阶段 F1 为 0。荧光测试集只有 2 张后期图和 4 张末期图。即使单张图的预测概率很高，遇到这些阶段或更换细胞系、显微镜时，仍应结合原图人工复核。仓库展示图像按阶段挑选，不能用来估算原始群体的比例。
 
 [模型训练与评估](docs/models.md) · [数据来源](docs/data-provenance.md) · [第三方许可](docs/third-party.md)
 
-代码采用 [MIT](LICENSE) 许可。Andrew Filby 的 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 图像、示例项目及含这些图像的截图遵循 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。明场视野示例为 BBBC030v1 CHO 分散细胞原图（Peter Horvath 与 Krisztián Koós，CC BY 3.0，预设直径 68 px）。荧光视野示例由 David Root 提供（CC0）。
+代码采用 [MIT](LICENSE) 许可。Andrew Filby 的 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 图像及含这些图像的截图遵循 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。明场视野示例为 BBBC030v1 CHO 分散细胞原图（Peter Horvath 与 Krisztián Koós，CC BY 3.0，推荐直径 68 px）。荧光视野示例由 David Root 提供（CC0）。

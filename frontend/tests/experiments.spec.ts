@@ -1,8 +1,9 @@
 import {test,expect,type Download} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {cell,importSingle} from './images';
 const image=(id:number,ch:number)=>({
   name:id+'_Ch'+ch+'.ome.jpg',mimeType:'image/jpeg',
-  buffer:readFileSync('data/'+(ch===4?'fluorescence-examples':'examples')+'/'+id+'_Ch'+ch+'.ome.jpg'),
+  buffer:readFileSync(cell(id,ch)),
 });
 async function read(download:Download){
   return readFileSync((await download.path())!,'utf8');
@@ -32,11 +33,8 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
   await button('明场对照').click();
   await expect(page.locator('.signal-frame img')).toHaveAttribute('src',/^data:image/);
   await page.screenshot({path:'data/new-review.png'});
-  await button('相似真实案例').click();
-  await expect(page.locator('.match-list button')).toHaveCount(5);
-  await expect(page.locator('.match-list')).not.toContainText('32898');
-  await page.screenshot({path:'data/new-match.png'});
-  await button('关闭对照').click();
+  await expect(page.getByRole('button',{name:'相似真实案例'})).toHaveCount(0);
+  await button('关闭明场对照').click();
   await page.locator('.review-form select').selectOption('G2');
   await page.locator('.review-form textarea').fill('<img src=x>核对');
   await page.locator('.review-form input[type=checkbox]').check();
@@ -68,15 +66,14 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
   const content=await read(await csv);
   expect(content).toContain('"已改判","G2"');
   expect(content).toContain('"已排除",""');
-  await expect(page.locator('.save-state')).toContainText('已保存到此浏览器');
+  await expect(page.locator('.project-menu-title .save-state')).toContainText('已保存到此浏览器');
   await page.reload();
   await button('荧光 · 2').click();
   await expect(page.locator('.report-overview')).toContainText(/已采用\s*1/);
   expect(errors).toEqual([]);
 });
-test('manual pairing, unresolved decisions and example inclusion',async({page})=>{
-  await page.goto('/?sample=34551');
-  await expect(page.locator('.prob-value')).toBeVisible();
+test('manual pairing, unresolved decisions and project sample inclusion',async({page})=>{
+  await importSingle(page,34551);
   await page.locator('.topbar nav').getByRole('link',{name:/批量与统计/}).click();
   const input=page.locator('.analysis-page input[type=file]');
   await input.setInputFiles(image(32898,3));
@@ -85,17 +82,17 @@ test('manual pairing, unresolved decisions and example inclusion',async({page})=
   await input.setInputFiles(image(32898,4));
   await expect(page.locator('.batch-toolbar')).toContainText('2 / 2');
   await page.locator('.batch-cell').last().click();
-  await page.getByLabel('关联同一细胞').selectOption({index:1});
+  await page.getByLabel('关联同一细胞').selectOption({label:'32898_Ch3.ome.jpg · 未分组'});
   await expect(page.locator('.channel-link')).toContainText('预测分歧');
   await page.locator('.channel-link button').click();
   await expect(page.locator('.channel-link')).toContainText('Telophase');
   await page.getByRole('button',{name:'无法判断'}).click();
-  await page.getByRole('link',{name:'查看实验统计 →'}).click();
+  await page.locator('.topbar nav').getByRole('link',{name:'批量与统计'}).click();
+  await page.getByRole('button',{name:'实验统计',exact:true}).click();
+  await page.getByRole('button',{name:'明场 · 2',exact:true}).click();
   await expect(page.locator('.report-overview')).toContainText('无法判断 1');
   await expect(page.locator('.report-overview')).toContainText(/已采用\s*0/);
-  await expect(page.locator('.report-overview')).toContainText(/总样本\s*1/);
-  await page.getByLabel(/纳入内置示例/).check();
-  await expect(page.locator('.report-overview')).toContainText(/总样本\s*2/);
+    await expect(page.locator('.report-overview')).toContainText(/总样本\s*2/);
   await page.getByRole('button',{name:'四阶段',exact:true}).click();
   await expect(page.locator('.lab-report section:visible').filter({hasText:'已采用阶段'})).toContainText('M 合并');
 });

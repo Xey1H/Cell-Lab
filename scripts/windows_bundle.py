@@ -1,5 +1,4 @@
 """Build a local distribution from a strict list, never include user projects."""
-import json
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -10,16 +9,8 @@ paths = ['Start-CellCycleLab.cmd','requirements.txt','scripts/weights.py','artif
          'artifacts/eval_report.json','artifacts/feature_schema.json','artifacts/fluorescence/eval_report.json',
          'LICENSE','docs/third-party.md','docs/data-provenance.md','docs/quickstart.md','frontend/dist/index.html']
 paths.extend(str(p.relative_to(root)) for p in (root/'backend').glob('*.py') if not p.name.startswith('test'))
-paths.extend(str(p.relative_to(root)) for p in (root/'frontend/dist/assets').glob('*') if p.suffix in {'.css','.js','.png','.tif'} or p.match('BBBC048.cellcycle-*.json'))
-for directory,index,ch in [('examples','examples.json',3),('fluorescence-examples','fluorescence-examples/index.json',4)]:
-    manifest=root/'data'/index
-    if manifest.exists():
-        paths.append('data/'+index)
-        for row in json.loads(manifest.read_text()):
-            name=row['file']
-            if not row['id'].isdigit() or name!=row['id']+f'_Ch{ch}.ome.jpg':
-                raise ValueError(name)
-            paths.append(f'data/{directory}/{name}')
+paths.extend(str(p.relative_to(root)) for p in (root/'frontend/dist/assets').glob('*') if p.is_file())
+paths.extend(str(p.relative_to(root)) for p in (root/'examples').rglob('*') if p.is_file())
 with ZipFile(out,'w',ZIP_DEFLATED) as archive:
     for path in paths:
         archive.write(root/path,Path('CellCycleLab')/path)

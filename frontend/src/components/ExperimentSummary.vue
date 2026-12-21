@@ -8,15 +8,10 @@ import { imaging } from '../imaging';
 import {notify} from '../feedback';
 import {summarize} from '../replicates';
 
-import { starterMode, predictedLabel, exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
+import { predictedLabel, exportCsv, finalStage, outcome, pairStatus, projectBusy, recordModality, session, type CellRecord } from '../session';
 import { api, textFile } from '../services';
 
-const starterOnly=computed(()=>session.settings.starter==='BBBC048'&&session.samples.every(s=>!!s.exampleId));
-const includeExamples = ref(starterOnly.value);
-watch(()=>session.samples,()=>{includeExamples.value=starterOnly.value});
-watch(starterOnly,enabled=>{includeExamples.value=enabled});
-const exampleCount=computed(()=>session.samples.filter(x=>!!x.exampleId).length);
-const pool=computed(()=>session.samples.filter(x=>includeExamples.value || !x.exampleId));
+const pool=computed(()=>session.samples);
 const props=defineProps<{initialChannel?:string}>();
 const channel = ref<Modality>(props.initialChannel==='brightfield'||props.initialChannel==='fluorescence'
   ?props.initialChannel:(pool.value.at(-1)??session.samples.at(-1))?.modality??'brightfield');
@@ -55,9 +50,8 @@ const groups=computed(()=>groupRows(rows.value));
 const stats = computed(()=>['待审核','无法判断','已排除','处理失败','等待处理'].map(name=>({name,n:rows.value.filter(x=>outcome(x)===name).length})));
 const pending=computed(()=>rows.value.filter(s=>outcome(s)==='待审核'));
 const preliminary=computed(()=>groupRows(pending.value).map(g=>({...g,final:g.model})));
-const referenceCount=computed(()=>acceptedRows.value.filter(s=>outcome(s)==='示例参考').length);
 const adopted=computed(()=>acceptedRows.value.filter(s=>outcome(s)==='策略采用').length);
-const manualCount=computed(()=>acceptedRows.value.length-referenceCount.value-adopted.value);
+const manualCount=computed(()=>acceptedRows.value.length-adopted.value);
 const health=ref<any>(null),healthError=ref(false);
 onMounted(async()=>{try{health.value=await api('health')}catch{healthError.value=true}});
 const compareMethod=ref(''),repeatMethod=ref('');
@@ -102,8 +96,8 @@ const methods=computed(()=>{
   const hashes= models.some(v=>v!==liveVersion)?'历史模型校验值未核实 / Historical model checksums unavailable.':'';
   const counts=funnel.value.map(f=>f.n).join(' → ');
   const baseText=named.value.length>1?' · Log2FC control '+baseline.value:'';
-  return protocol+'\n中文：质控（总数 → 通过 → 采用 → 统计） '+counts+'；剔除失败、超范围及不合格图像，排除或无法判断及待审样本不计入采用统计。人工审核 '+manualCount.value+'，策略采用 '+adopted.value+'，示例参考 '+referenceCount.value+'。实验组与重复编号：'+groupText+baseText+'。统计方法：阶段比例、MI、G2/G1；Log2FC 使用每阶段 0.5 伪计数；双零显示 —。'+(methodText||'未执行组间推断检验。')+' '+hashes+' 可选拟时序对照：标准化实测特征 PCA 前两轴原始极角，未对齐阶段，配对圆形相关系数；原始概率相位经局部特征微调。'+
-    '\nEnglish: QC (total → passed → adopted → analyzed) '+counts+'. Failed, out-of-domain and rejected images were screened out; excluded, unresolved and pending records were omitted. Manual review '+manualCount.value+', policy adoption '+adopted.value+', example references '+referenceCount.value+'. Groups and replicate IDs: '+groupText+baseText+'. Phase proportions, mitotic index and G2/G1; log2 fold change uses 0.5 pseudocount per phase; double-zero values are omitted. '+(methodText||'No inferential group test performed.')+' '+hashes+' Optional trajectory comparison: raw PC1/PC2 polar angles of standardized measured features, no phase alignment; paired circular correlation with locally refined probability phases. Cross-sectional ordering has no absolute time unit.';
+  return protocol+'\n中文：质控（总数 → 通过 → 采用 → 统计） '+counts+'；剔除失败、超范围及不合格图像，排除或无法判断及待审样本不计入采用统计。人工审核 '+manualCount.value+'，策略采用 '+adopted.value+'。实验组与重复编号：'+groupText+baseText+'。统计方法：阶段比例、MI、G2/G1；Log2FC 使用每阶段 0.5 伪计数；双零显示 —。'+(methodText||'未执行组间推断检验。')+' '+hashes+' 可选拟时序对照：标准化实测特征 PCA 前两轴原始极角，未对齐阶段，配对圆形相关系数；原始概率相位经局部特征微调。'+
+    '\nEnglish: QC (total → passed → adopted → analyzed) '+counts+'. Failed, out-of-domain and rejected images were screened out; excluded, unresolved and pending records were omitted. Manual review '+manualCount.value+', policy adoption '+adopted.value+'. Groups and replicate IDs: '+groupText+baseText+'. Phase proportions, mitotic index and G2/G1; log2 fold change uses 0.5 pseudocount per phase; double-zero values are omitted. '+(methodText||'No inferential group test performed.')+' '+hashes+' Optional trajectory comparison: raw PC1/PC2 polar angles of standardized measured features, no phase alignment; paired circular correlation with locally refined probability phases. Cross-sectional ordering has no absolute time unit.';
 });
 async function copyMethods(){try{await navigator.clipboard.writeText(methods.value);notify('Methods 已复制')}catch{notify('无法访问剪贴板，请展开 Methods 并手动复制','error')}}
 async function report(){
@@ -134,11 +128,10 @@ async function report(){
   <div class="batch-toolbar summary-toolbar">
     <div class="segmented"><button v-for="(p,key) in imaging" :key="key" :class="{active:channel===key}" @click="channel=key">{{p.label}} · {{pool.filter(s=>recordModality(s)===key).length}}</button></div>
     <div v-if="rows.length" class="segmented"><button :class="{active:!four}" @click="four=false">七阶段</button><button :class="{active:four}" @click="four=true">四阶段</button></div>
-    <label v-if="exampleCount&&!starterMode" class="checkbox-label"><input type="checkbox" v-model="includeExamples"/>纳入内置示例（{{exampleCount}}）</label>
     <button v-if="rows.length" class="secondary" :disabled="projectBusy" @click="exportCsv(rows)">导出明细 CSV</button>
     <button v-if="rows.length" class="primary" :disabled="projectBusy" @click="report"><Download :size="15"/>下载 HTML 报告</button>
   </div>
-  <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2><span v-if="exampleCount&&!includeExamples">示例默认排除 · 勾选上方「纳入内置示例」</span><RouterLink v-else to="/analysis">先批量导入样本 →</RouterLink></div>
+  <div v-if="!rows.length" class="batch-empty"><h2>暂无{{imaging[channel].label}}样本</h2><RouterLink to="/analysis">先批量导入样本 →</RouterLink></div>
   <div v-if="rows.length" class="segmented view-tabs" aria-label="实验统计视图">
     <button :class="{active:view==='overview'}" :aria-pressed="view==='overview'" @click="view='overview'">概览与统计</button>
     <button :class="{active:view==='charts'}" :aria-pressed="view==='charts'" @click="view='charts'">交互图表与轨迹</button>
@@ -152,8 +145,7 @@ async function report(){
       <small class="report-meta">{{new Date(session.updated).toLocaleString("zh-CN",{hour12:false})}} · 按图像计数</small>
       <div class="qc-funnel" aria-label="质控漏斗"><div v-for="(step,i) in funnel" :key="step.label"><small>{{step.label}}</small><b>{{step.n}}</b><small v-if="i">−{{funnel[i-1].n-step.n}}</small></div></div>
       <small>质控剔除 {{rows.length-qcRows.length}} 张（失败、超范围、不合格或未处理）；采用前损耗 {{qcRows.length-acceptedRows.length}} 张（排除、无法判断及待审）。</small>
-      <small v-if="includeExamples&&exampleCount">BBBC048 / Andrew Filby · CC BY-NC-SA 3.0 · 示例占比不代表原始群体。</small>
-      <div class="qc-status" aria-label="采用与审核状态"><span>人工审核 <b>{{manualCount}}</b></span><span>示例参考 <b>{{referenceCount}}</b></span><span>策略采用 <b>{{adopted}}</b></span><span v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></span></div>
+      <div class="qc-status" aria-label="采用与审核状态"><span>人工审核 <b>{{manualCount}}</b></span><span>策略采用 <b>{{adopted}}</b></span><span v-for="s in stats" :key="s.name">{{s.name}} <b>{{s.n}}</b></span></div>
       <div class="review-links" data-controls v-if="pending.length">
     <RouterLink :to="{path:'/analysis',query:{review:'1',channel}}">{{groups[0].final.total?'去审核队列':'还有 '+pending.length+' 张待审核，审核后生成统计'}} →</RouterLink>
     <label class="checkbox-label"><input v-model="preview" type="checkbox"/>预览未复核的模型分布</label>
@@ -164,7 +156,7 @@ async function report(){
     <section :class="{'model-totals':kind==='model'}" v-for="kind in (['final','model'] as const)" :key="kind" v-show="view===(kind==='final'?'overview':'details')" data-report-view>
       <details open>
       <summary>{{kind==='final'?'已采用阶段':'模型原始预测'}}</summary>
-      <small>{{kind==='final'?referenceCount?'BBBC048 示例参考':'人工审核 / 策略采用（未人工确认）':'模型候选 · 排除超范围和不合格'}} · 占比按纳入数计{{four?' · M 合并四个分裂子期':kind==='model'&&modelLabels.length>7?' · M 子阶段待复核':''}}</small>
+      <small>{{kind==='final'?'人工审核 / 策略采用（未人工确认）':'模型候选 · 排除超范围和不合格'}} · 占比按纳入数计{{four?' · M 合并四个分裂子期':kind==='model'&&modelLabels.length>7?' · M 子阶段待复核':''}}</small>
       <table><thead><tr><th>实验组</th><th>纳入 / 总数</th><th v-for="label in (kind==='model'?modelLabels:labels)"  :key="label">{{label}}</th></tr></thead>
         <tbody><tr v-for="(g,i) in groups" :key="i"><th>{{g.name}}</th><td data-column="纳入 / 总数">{{g[kind].total}} / {{g.n}}</td>
           <td v-for="(n,j) in g[kind].counts" :key="j" :data-column="(kind==='model'?modelLabels:labels)[j]" >{{n}} <small>{{g[kind].total?(100*n/g[kind].total).toFixed(1)+'%':'—'}}</small><i :style="{width:100*n/(g[kind].total||1)+'%'}"/></td>
@@ -184,7 +176,7 @@ async function report(){
     <section v-show="view==='details'" data-report-view><details open><summary>逐图记录 · {{rows.length}} 张</summary><small>内部评价 · 仅筛查{{channel==='fluorescence'?' · 分类基于自动分割':''}}</small>
       <table><thead><tr><th>样本 / 实验组</th><th>模型 / 版本</th><th>测量 · px²</th><th>预测 / 参考</th><th>质量 / 分割</th><th>复核 / 采用</th><th>配对 / 备注</th></tr></thead>
         <tbody><tr v-for="s in rows" :key="s.id">
-          <td data-column="样本 / 实验组">{{s.name}}<small>{{s.group||'未分组'}} {{s.exampleId?'· 示例':''}}</small></td>
+          <td data-column="样本 / 实验组">{{s.name}}<small>{{s.group||'未分组'}}</small></td>
           <td data-column="模型 / 版本">{{s.result?.model_info?.name||'—'}}<small>{{s.result?.model_info?.version}}</small></td>
           <td data-column="测量 · px²">{{channel==='fluorescence'?'荧光前景':'细胞面积'}}<small>{{(s.result?.features.foreground_px2??s.result?.features.area_px2)?.toFixed(1)??'—'}}</small></td>
           <td data-column="预测 / 参考">{{predictedLabel(s,four)||'—'}}<small>参考 {{s.reference||'—'}}</small></td>

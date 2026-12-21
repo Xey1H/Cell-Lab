@@ -94,11 +94,10 @@ async function compare(){
   </svg>
   <p v-else>暂无{{histogram?'积分灰度':'阶段'}}数据。</p>
   <small v-if="preview">待审核预测 · 仅预览，不入报告</small>
-  <small v-else-if="histogram">8 位积分灰度 · 跨图需同采集与处理条件 · DNA 未校准</small>
+  <small v-if="histogram">8 位积分灰度 · 跨图需同采集与处理条件 · DNA 未校准</small>
   <small v-else title="采用 Wilson 方法计算 95% 置信区间">置信区间 · 假设图像独立</small>
   <template v-if="!preview&&!histogram&&eligible.length>1">
-    <p v-if="rows.some(r=>r.exampleId)">教学示例 · 暂停组间检验</p>
-    <p v-else-if="rows.some(r=>r.policyAdopted)">策略采用样本需人工复核后检验</p>
+    <p v-if="rows.some(r=>r.policyAdopted)">策略采用样本需人工复核后检验</p>
     <p v-else-if="duplicated||rows.some(r=>!r.group&&finalStage(r))">待核对重复来源、同视野细胞或未分组记录</p>
     <div v-else class="batch-toolbar" data-controls>
       <label class="checkbox-label"><input type="checkbox" v-model="independent"/>已确认各组观测相互独立</label>

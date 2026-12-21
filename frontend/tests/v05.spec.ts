@@ -1,8 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {cell, importedProject, reviewedIds} from './images';
 import {unzipSync,strFromU8} from 'fflate';
 const btn=(p:Page,name:string)=>p.getByRole('button',{name,exact:true});
-const sample=(id:number,ch=3)=>'data/'+(ch===3?'examples':'fluorescence-examples')+'/'+id+'_Ch'+ch+'.ome.jpg';
+const sample=cell;
 async function save(page:Page,name:string){
   const event=page.waitForEvent('download');
   await btn(page,name).click();
@@ -23,7 +24,7 @@ test('channel registration, joint, TreeSHAP and contour optics',async({page})=>{
   await page.locator('.channel-link button').click();
   await page.locator('.tree-shap summary').click();
   await expect(page.locator('.tree-shap i').first()).toBeVisible();
-  await btn(page,'3D 细胞示意').click();
+  await btn(page,'3D 示意').click();
   await expect(page.locator('[data-loft="true"]')).toBeVisible();
   await btn(page,'图层').click();
   await page.getByLabel('显微原图底座').check();
@@ -37,7 +38,7 @@ test('bounded concurrency, pause and reload, priority deduplication',async({page
     calls++;await new Promise(resolve=>setTimeout(resolve,600));await r.continue().catch(()=>{});
   });
   await page.goto('/#/analysis');
-  const ids=[34551,32898,36482,45114];
+  const ids=[34551,32898,35816,45114];
   await page.locator('.analysis-page input[type=file]').setInputFiles(Array.from({length:12},(_,i)=>sample(ids[i%4])));
   await expect.poll(()=>calls).toBeGreaterThan(0);
   await btn(page,'暂停').click();await expect(btn(page,'继续')).toBeVisible();
@@ -53,16 +54,17 @@ test('field polygons, mask, archive round trip, gating, montage and paper panels
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/#/field');
   await btn(page,'荧光').click();
-  const png=await page.evaluate(async()=>{
+  const mosaic=[34551,32898,45400,45114,41039,24520,9233,1816,44601,35816].map(id=>readFileSync(cell(id,4)).toString('base64'));
+  const png=await page.evaluate(async images=>{
     const c=document.createElement('canvas');c.width=330;c.height=132;
     const g=c.getContext('2d')!;
     g.fillStyle='black';g.fillRect(0,0,c.width,c.height);
-    for(const [i,id] of [34551,32898,36482,45114,41039,24520,9233,1816,19328,35816].entries()){
-      const im=new Image();im.src='/api/fluorescence/samples/'+id+'_Ch4.ome.jpg';await im.decode();
+    for(const [i,raw] of images.entries()){
+      const im=new Image();im.src='data:image/jpeg;base64,'+raw;await im.decode();
       g.drawImage(im,i%5*66,Math.floor(i/5)*66);
     }
     return c.toDataURL().split(',')[1];
-  });
+  },mosaic);
   await page.locator('.field-page input[type=file]').setInputFiles({name:'field.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await expect(page.locator('.field-canvas polygon').first()).toBeVisible();
   await expect(page.locator('.field-toolbar').getByRole('button',{name:'坐标 CSV'})).toHaveCount(0);
@@ -74,8 +76,8 @@ test('field polygons, mask, archive round trip, gating, montage and paper panels
   await btn(page,'全选').click();
   await page.getByRole('button',{name:/批量分析 .*目标/}).click();
   await expect(page.locator('.batch-cell').first()).toBeVisible({timeout:20000});
-  await page.locator('.project-menu summary').click();
-  const file=await save(page,'完整归档 .celllab');
+  await page.locator('.project-menu > summary').click();
+  const file=await save(page,'保存项目 (.celllab)');
   const bundle=unzipSync(file);
   for(const dir of ['originals','masks','crops','reports'])expect(Object.keys(bundle).some(k=>k.startsWith(dir+'/'))).toBeTruthy();
   expect(JSON.parse(strFromU8(bundle['project.json'])).fields.length).toBe(1);
@@ -100,9 +102,13 @@ test('field polygons, mask, archive round trip, gating, montage and paper panels
   expect(svg).toContain('>A</text>');expect(svg).toContain('polygon');expect(svg).toContain('circle');
   expect((await save(page,'300 DPI PNG')).toString('ascii',37,41)).toBe('pHYs');
   await btn(page,'定位视野').click();
-  await expect(page.getByLabel('视野图层')).toHaveValue('周期空间分布');
+  const layers=page.getByRole('group',{name:'视野图层'});
+  await expect(layers.getByRole('button',{name:'周期空间分布'})).toHaveAttribute('aria-pressed','true');
+  await layers.getByRole('button',{name:'适用性与质量'}).click();
+  await expect(layers.getByRole('button',{name:'适用性与质量'})).toHaveAttribute('aria-pressed','true');
+  await layers.getByRole('button',{name:'周期空间分布'}).click();
   await page.locator('.field-page header button').filter({hasText:/%/}).first().click();
-  await expect(page.locator('.field-page header button[aria-pressed=true]')).toHaveCount(1);
+  await expect(page.locator('.field-page header > button[aria-pressed=true]')).toHaveCount(1);
   await page.getByRole('link',{name:'去审核队列 →'}).click();
   await expect(page).toHaveURL(/review=1/);
   expect(errors).toEqual([]);
@@ -110,12 +116,9 @@ test('field polygons, mask, archive round trip, gating, montage and paper panels
 
 
 test('reviewed biological replicates, grouped statistics and PCA',async({page})=>{
-  const project=JSON.parse(readFileSync('frontend/src/assets/BBBC048.cellcycle.json','utf8'));
-  // Local synthetic assignments are only used to exercise grouping and validation guards.
-  delete project.settings.starter;
-  project.samples=project.samples.filter((s:any)=>s.modality==='brightfield').slice(0,12);
+  const project=await importedProject(page, reviewedIds);
+  // Local synthetic assignments only exercise grouping and validation guards.
   for(const [i,s] of project.samples.entries()){
-    delete s.exampleId;delete s.referenceAdopted;delete s.pairId;
     s.group=i<6?'A':'B';s.replicate='R'+Math.floor((i%6)/2);
     s.reviewed=s.checked=true;s.manualStage=i<5?'G1':'S';
   }
@@ -135,14 +138,7 @@ test('reviewed biological replicates, grouped statistics and PCA',async({page})=
 });
 
 test('mitotic fallback is separate from exact stages and out-of-domain records',async({page})=>{
-  const project=JSON.parse(readFileSync('frontend/src/assets/BBBC048.cellcycle.json','utf8'));
-  delete project.settings.starter;
-  project.samples=project.samples.filter((s:any)=>['41039_Ch3.ome.jpg','35816_Ch3.ome.jpg'].includes(s.name));
-  for(const row of project.samples){
-    delete row.exampleId;
-    delete row.referenceAdopted;
-    delete row.pairId;
-  }
+  const project=await importedProject(page,[35816,41039]);
   project.samples[0].result.applicability.status='out_of_domain';
   project.batchIds=project.samples.map((s:any)=>s.id);
   await page.goto('/#/analysis');

@@ -13,13 +13,6 @@ export interface Layer {id:string;name:string;en:string;color:string;visible:boo
 export interface Loft {contour:number[][];width:number;height:number;image:string;pixel?:number|null;regions?:{x:number;y:number;area_px2:number}[]}
 export interface RenderOptions {loft?:Loft;base?:boolean;cut?:number;stage:Stage;fluorescent:boolean;layers:Layer[];membrane:number;nucleus:number;rotate:boolean;motion:boolean;labels:boolean;scale:number;aspect:number;orientation:number;highlight:string;replication?:boolean}
 
-export interface SampleExample {
-  src?: string;
-  id: string;
-  file: string;
-  reference_stage: Stage;
-}
-
 export interface FluorescenceResult extends Evidence {
   sample_id: string;
   image_sha256: string;

@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import re
 from fastapi import FastAPI, UploadFile, File, Request, Form
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.concurrency import run_in_threadpool
 from .inference import Predictor, ROOT
@@ -19,7 +19,6 @@ app.include_router(projects_router)
 app.include_router(experiment_router)
 predictor = Predictor()
 fluorescence = FluorescencePredictor(ROOT / 'artifacts/fluorescence')
-FLUORESCENCE_EXAMPLES = ROOT / 'data/fluorescence-examples'
 LIMIT = 10*1024*1024
 def error(code,message,status=400):
     return JSONResponse({'error':{'code':code,'message':message}},status_code=status)
@@ -55,16 +54,8 @@ async def predict_fluorescence(
 
 @app.get('/api/fluorescence/info')
 def fluorescence_info():
-    index = FLUORESCENCE_EXAMPLES / 'index.json'
-    examples = json.loads(index.read_text(encoding='utf-8')) if index.is_file() else []
-    return {'report': fluorescence.report(), 'examples': examples}
+    return {'report': fluorescence.report()}
 
-@app.get('/api/fluorescence/samples/{name}')
-def fluorescence_sample(name: str):
-    path = FLUORESCENCE_EXAMPLES / name
-    if not re.fullmatch(r'[0-9]+_Ch4\.ome\.jpg', name) or not path.is_file():
-        return error('NOT_FOUND', '荧光样本不存在', 404)
-    return FileResponse(path, media_type='image/jpeg')
 @app.post('/api/predict',response_model=Result)
 async def predict(file:UploadFile=File(...),threshold:float|None=Form(None),polarity:str=Form('auto'),contour:str|None=Form(None)):
     if polarity not in ['auto','bright','dark']:return error('INVALID_POLARITY','前景极性无效')
@@ -84,21 +75,11 @@ async def batch(files:list[UploadFile]=File(...)):
 def metrics():
     p=ROOT/'artifacts/eval_report.json'
     return json.loads(p.read_text()) if p.exists() else error('MODEL_NOT_READY','尚无实际训练评价报告',503)
-@app.get('/api/samples')
-def samples():
-    p=ROOT/'data/examples.json'
-    return json.loads(p.read_text()) if p.exists() else []
 @app.get('/api/model-catalog')
 def model_catalog():
     try:return {'joint':{**joint.report,'enabled':joint.ready},**catalog(ROOT,predictor.bundle['metadata'] if predictor.bundle else None,
                        fluorescence.report(), fluorescence.bundle['version'] if fluorescence.bundle else None)}
     except FileNotFoundError:return error('MODEL_NOT_READY','尚无真实模型资料',503)
-@app.get('/api/samples/{name}')
-def sample(name:str):
-    p=ROOT/'data/examples'/Path(name).name
-    if not p.is_file(): return error('NOT_FOUND','样本不存在',404)
-    return FileResponse(p)
-
 from typing import Literal
 from .field import detect, register, decode_plane
 

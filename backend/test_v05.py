@@ -77,10 +77,9 @@ def test_joint_contract():
     for k in ('four','seven'):
         assert report['selection'][str(report['weight'])][k]>max(report['selection'][s][k] for s in ('0.0','1.0'))
     files={}
-    for folder,n,key,path,size in [('examples',3,'bright','predict',222),('fluorescence-examples',4,'signal','fluorescence/predict',50)]:
+    for n,key,path,size in [(3,'bright','predict',222),(4,'signal','fluorescence/predict',50)]:
         name=f'32898_Ch{n}.ome.jpg'
-        file=ROOT/'data'/folder/name
-        if not file.exists(): pytest.skip('Starter images not installed')
+        file=ROOT/'examples/paired_cells'/name
         files[key]=(name,file.read_bytes())
         data=client.post('/api/'+path,files={'file':files[key]}).json()
         assert len(data['feature_vector'])==size

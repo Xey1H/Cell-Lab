@@ -31,30 +31,6 @@
   padding: 0 12px 14px;
 }
 
-.library-caption {
-  border-top: 1px solid var(--divider);
-  padding: 13px 12px 10px;
-  display: flex;
-  justify-content: space-between;
-  color: var(--secondary);
-  font-size: 11px;
-}
-
-.library-foot {
-  padding: 12px;
-  color: var(--secondary);
-  font-size: 11px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  gap: 7px;
-  line-height: 1.8;
-}
-
-.library-foot svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-}
-
 .viewport-area {
   min-width: 0;
   min-height: 0;
@@ -608,10 +584,6 @@
     display: none;
   }
 
-  .library-caption span:last-child {
-    display: none;
-  }
-
   .panel-resizer {
     display: none;
   }
@@ -798,8 +770,6 @@
 .studio-empty h2 { font-size: 18px; }
 .studio-empty p { margin-top: 7px; color: var(--secondary); line-height: 1.65; }
 .studio-empty small { display: block; margin-top: 6px; }
-.start-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-.start-actions button { padding: 4px 6px; color: var(--detail); border-color: var(--control-border); }
 .start-upload { margin-top: 9px; }
 .studio-scene-footer { flex: none; padding: 5px 12px 9px; text-align: center; }
 .studio-scene-footer p { margin-top: 3px; font-size: 11px; color: var(--secondary); }
@@ -819,20 +789,11 @@
 .segmentation-actions button, .polygon-tools button { padding-inline: 8px; }
 .draw-controls, .threshold-hint { margin-block: 8px; color: var(--warning); line-height: 1.6; }
 
-.stage-view-switch {
-  display: inline-flex;
+.view-segments {
+  display: flex;
   align-items: center;
   gap: 2px;
-  padding-inline-start: 8px;
-  border-inline-start: 1px solid var(--border);
 }
-.stage-view-switch > span {
-  margin-inline-end: 3px;
-  color: var(--secondary);
-  font-size: 11px;
-  white-space: nowrap;
-}
-.stage-view-switch button { min-width: 34px; justify-content: center; }
 .signal-view-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1028,5 +989,6 @@
   .studio-view-row .inspector-toggle { width: 33px; justify-content: center; padding-inline: 0; }
   .studio-view-row .inspector-toggle span { display: none; }
   .studio-view-row .view-switch button { font-size: 11px; }
-  .stage-view-switch { padding-inline-start: 4px; }
 }
+
+.library .recent-samples { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }

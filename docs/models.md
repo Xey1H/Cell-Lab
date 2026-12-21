@@ -8,7 +8,7 @@
 
 真实数据为 [BBBC048](https://bbbc.broadinstitute.org/BBBC048) 的 32,266 个 Jurkat 单细胞。明场模型仅输入 Ch3 明场图，不使用荧光通道。图像为 66×66 像素。真实类别、通道核验、下载校验和许可见[数据来源](data-provenance.md)。
 
-**荧光模型**单独读取 Ch4。需要重建荧光模型时，在仓库根目录运行 `.\.venv\Scripts\python.exe -m training.fluorescence`。脚本默认读取 `data/CellCycle.zip`，文件缺失时会下载官方归档。已有内层归档可追加 `--source D:/datasets/CellCycle.zip`。脚本会生成模型和 20 张示例图，完成后重启 API。具体参数见[荧光模型重建](fluorescence-development.md#重建)。
+**荧光模型**单独读取 Ch4。需要重建荧光模型时，在仓库根目录运行 `.\.venv\Scripts\python.exe -m training.fluorescence`。脚本默认读取 `data/CellCycle.zip`，文件缺失时会下载官方归档。已有内层归档可追加 `--source D:/datasets/CellCycle.zip`。脚本会生成模型及评价报告，完成后重启 API。具体参数见[荧光模型重建](fluorescence-development.md#重建)。
 
 **明场模型**按下面的顺序重建。前两条数据准备命令任选一条，再从 `training.rebuild_baseline` 开始依次运行。未生成本地样本库时，界面使用内置项目提供两种通道的示例。
 

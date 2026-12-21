@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import {chartTheme} from "../chartTheme";
-import {ref,computed} from 'vue';
+import {ref,computed,watch} from 'vue';
 import {AlertTriangle} from 'lucide-vue-next';
 import Chart from './Chart.vue';
 import {metrics} from '../session';
 import {stages} from '../types';
 import {formatF1,formatPercent} from '../metrics';
 const props={get metrics(){return metrics.value}};
-const four=ref(false),normalized=ref(false),model=ref('');
+const {initialModel=''}=defineProps<{initialModel?:string}>();
+const four=ref(false),normalized=ref(false),model=ref(initialModel);
+watch(()=>initialModel,value=>model.value=value);
 const chosen=computed(()=>model.value||props.metrics?.selected_model);const evaluation=computed(()=>props.metrics?.models[chosen.value]?.test[four.value?'four':'seven']);
 const {base, palette} = chartTheme();
 const confusion = computed(() => {

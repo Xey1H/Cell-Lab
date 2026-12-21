@@ -8,7 +8,7 @@ import {biology} from '../renderer/stages';
 const props=defineProps<{sample:CellRecord}>();
 const router=useRouter();
 const s=computed(()=>props.sample);
-const options=computed(()=>session.samples.filter(x=>!x.exampleId&&!x.pairId&&x.result&&!x.error&&recordModality(x)!==recordModality(s.value)));
+const options=computed(()=>session.samples.filter(x=>!x.pairId&&x.result&&!x.error&&recordModality(x)!==recordModality(s.value)));
 function connect(event:Event){
   const target=event.target as HTMLSelectElement;
   const other=options.value.find(x=>x.id===target.value);
@@ -31,10 +31,9 @@ const next=computed(()=>{
   const rows=session.samples;
   const index=rows.findIndex(x=>x.id===s.value.id);
   return [...rows.slice(index+1),...rows.slice(0,index)].find(x=>
-    !!x.exampleId===!!s.value.exampleId&&recordModality(x)===recordModality(s.value)&&outcome(x)==='待审核');
+    recordModality(x)===recordModality(s.value)&&outcome(x)==='待审核');
 });
 function reopen(){
-  delete s.value.referenceAdopted;
   delete s.value.policyAdopted;
   s.value.reviewed=false;
   delete s.value.disposition;
@@ -50,7 +49,6 @@ function commit(disposition?:CellRecord['disposition']){
     row.manualStage=stage;
   }else row.manualStage='';
   row.disposition=disposition;
-  delete row.referenceAdopted;
   delete row.policyAdopted;
   row.reviewed=true;
   (row.audit??=[]).push({time:new Date().toISOString(),action:disposition||'确认',stage:row.manualStage,notes:row.notes});
@@ -78,11 +76,10 @@ function groupChange(){
 }
 </script>
 <template>
-  <p v-if="s.referenceAdopted" class="muted">示例参考标签 · 可重新审核</p>
   <label class="select-label">人工阶段标签<select v-model="s.manualStage" @change="reopen"><option value="">尚未指定</option><option v-for="stage in stages" :key="stage" :value="stage">{{biology[stage].zh}} · {{stage}}</option></select></label>
   <label class="checkbox-label"><input v-model="s.checked" @change="reopen" type="checkbox"/>已检查原图与分割</label>
   <div v-if="s.result&&!s.error" class="decision-grid">
-    <template v-if="!s.reviewed&&!s.policyAdopted&&!s.referenceAdopted">
+    <template v-if="!s.reviewed&&!s.policyAdopted">
       <button class="primary" :disabled="projectBusy||!s.checked||(!s.manualStage&&(explicit||!s.result.prediction))" @click="commit()">{{s.manualStage && s.manualStage!==s.result.prediction?.stage?'采用 '+s.manualStage:'确认预测'}}</button>
       <button class="secondary" :disabled="projectBusy" @click="advance" v-if="next">稍后复核</button>
       <button :disabled="projectBusy" @click="commit('unknown')">无法判断</button>
@@ -99,7 +96,7 @@ function groupChange(){
   <label class="group-name">实验组<input v-model.trim="s.group" maxlength="40" placeholder="未分组" @change="groupChange"/></label>
   <label class="group-name">生物学重复<input v-model.trim="s.replicate" maxlength="40" placeholder="如 Rep 1" @change="groupChange"/></label>
   <button v-if="s.pairId" class="quiet" :disabled="projectBusy" @click="detach">解除双通道配对</button>
-  <label v-else-if="!s.exampleId&&s.result&&!s.error&&options.length" class="group-name">
+  <label v-else-if="s.result&&!s.error&&options.length" class="group-name">
     通道配对
     <select aria-label="关联同一细胞" :disabled="projectBusy" @change="connect">
       <option value="">选择同一细胞的{{recordModality(s)==='fluorescence'?'明场':'荧光'}}图</option>

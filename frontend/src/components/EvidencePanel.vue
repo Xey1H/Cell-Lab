@@ -9,7 +9,7 @@ import { measureFluorescenceContours, resultContours } from '../imaging';
 
 import SignalProfile from './SignalProfile.vue';
 
-const props = defineProps<{record?: CellRecord; large?: boolean; startDrawing?: boolean; comparison?: {id:string;file:string;src?:string}}>();
+const props = defineProps<{record?: CellRecord; large?: boolean; startDrawing?: boolean; comparison?: {id:string;file:string;src:string}}>();
 const emit = defineEmits<{updated: []; edit: []}>();
 const active = computed(() => props.record);
 const isFluorescence = computed(() => !!active.value && recordModality(active.value) === 'fluorescence');
@@ -67,7 +67,7 @@ async function align(){
   const row=active.value,c=props.comparison;if(!row||!c)return;
   try{
     const body=new FormData();
-    body.append('bright',await (await fetch(c.src||'/api/samples/'+encodeURIComponent(c.file))).blob());
+    body.append('bright',await (await fetch(c.src)).blob());
     body.append('signal',await (await fetch(row.image)).blob());
     row.alignment=await api('register',{method:'POST',body});
   }catch(e){notify((e as Error).message,'error')}
@@ -334,7 +334,7 @@ function exportOverlay() {
                  :class="{pixelated:sharpPixels}" :filter="isFluorescence&&enhanced?`url(#${lutId})`:undefined"
                  :style="isFluorescence?undefined:{filter:`contrast(${contrast})`}" />
           <image v-if="fused&&comparison" class="brightfield-overlay" :transform="'translate('+(-shift.dx)+' '+(-shift.dy)+')'" :class="{pixelated:sharpPixels}"
-                 :href="comparison.src||'/api/samples/'+encodeURIComponent(comparison.file)" :width="size.width" :height="size.height"
+                 :href="comparison.src" :width="size.width" :height="size.height"
                  :opacity="blend" style="mix-blend-mode:screen" @error="pairUnavailable=true"/>
           <image v-if="manualThreshold&&thresholdOverlay&&!drawing" :href="thresholdOverlay" :width="size.width" :height="size.height" class="pixelated" />
           <g v-else-if="showMask&&active.result" class="measured-contours" fill="var(--accent)" fill-opacity=".10" stroke="var(--accent)" :transform="isFluorescence?'translate(.5 .5)':undefined">
@@ -366,7 +366,7 @@ function exportOverlay() {
       </div>
       <div v-if="pairOpen&&comparison&&!fused" class="signal-frame">
         <div class="evidence-image signal-pair-image">
-          <img v-if="!pairUnavailable" :src="comparison.src||'/api/samples/'+encodeURIComponent(comparison.file)" :alt="'Cell '+comparison.id+' 的明场原图'"
+          <img v-if="!pairUnavailable" :src="comparison.src" :alt="'Cell '+comparison.id+' 的明场原图'"
                :class="{pixelated:sharpPixels}" :style="pairedImageStyle" @error="pairUnavailable=true"/>
           <p v-else class="inline-empty" role="status">明场图加载失败</p>
         </div>
@@ -390,7 +390,7 @@ function exportOverlay() {
       </details>
       <div class="evidence-meta"><strong>{{active.name}}</strong><span v-if="active.result">{{size.width}} × {{size.height}} px</span></div>
       <p v-if="pairOpen&&comparison" class="muted">{{comparison.src?'已配对':'配对案例 · Cell'}} {{comparison.id}}</p>
-      <p v-if="active.reference" class="reference-label">官方参考标签 <b>{{active.reference}}</b></p>
+      <p v-if="active.reference" class="reference-label">历史参考标签 <b>{{active.reference}}</b></p>
       </div>
       <div class="evidence-settings">
       <div v-if="fluorescenceDetail&&active.result" class="signal-readout">

@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -18,12 +19,17 @@ COLUMNS = ["file", "modality", "status", "applicability", "predicted_stage",
 LIMIT = 10 * 1024 * 1024
 
 
-def image_paths(source):
+def image_paths(source, modality=None):
     if source.is_file() and source.suffix.lower() in EXTENSIONS:
         return [source]
     if source.is_dir():
-        return sorted(p for p in source.rglob("*")
-                      if p.is_file() and p.suffix.lower() in EXTENSIONS)
+        paths = sorted(p for p in source.rglob("*")
+                       if p.is_file() and p.suffix.lower() in EXTENSIONS)
+        opposite = "4" if modality == "brightfield" else "3" if modality == "fluorescence" else None
+        if opposite:
+            # Explicit Ch3/Ch4 paired filenames identify their acquisition channel.
+            paths = [p for p in paths if not re.search(rf"[_.-]ch{opposite}(?:\.ome)?\.[^.]+$", p.name, re.I)]
+        return paths
     return []
 
 
@@ -67,7 +73,7 @@ def main(argv=None):
     predict.add_argument("--json", type=Path, help="Optional full JSON report")
     parser.epilog = "Exit codes: 0 all predicted; 1 at least one image lacks a prediction; 2 input/output error."
     args = parser.parse_args(argv)
-    paths = image_paths(args.source)
+    paths = image_paths(args.source, args.modality)
     if not paths:
         parser.error("No supported images found")
     outputs = [p.resolve() for p in (args.out, args.json) if p is not None]

@@ -3,7 +3,7 @@ defineProps<{matrix?:{labels:string[];counts:number[][];normalized:(number|null)
 const short=['G1','S','G2','Pro','Meta','Ana','Telo'];
 </script>
 <template>
-  <details v-if="matrix||groups?.length" class="training-section model-diagnostics">
+  <details v-if="matrix||groups?.length" class="training-section model-diagnostics" open>
     <summary>模型诊断 · 混淆矩阵 / 特征贡献</summary>
     <div class="diagnostic-grid">
       <div v-if="matrix">

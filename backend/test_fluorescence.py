@@ -1,7 +1,6 @@
 import hashlib
 import io
 import json
-from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
@@ -26,12 +25,7 @@ def test_fluorescence_rejects_incompatible_images(mode, size, code):
 
 
 def test_missing_fluorescence_model_still_returns_actual_measurements(monkeypatch, tmp_path):
-    archive_path = main.ROOT / "data/CellCycle.zip"
-    if not archive_path.is_file():
-        pytest.skip("BBBC048 archive not prepared")
-    with ZipFile(archive_path) as archive:
-        name = next(name for name in archive.namelist() if "/G1/" in name and name.endswith("_Ch4.ome.jpg"))
-        raw = archive.read(name)
+    raw = (main.ROOT / "examples/paired_cells/24520_Ch4.ome.jpg").read_bytes()
     monkeypatch.setattr(main, "fluorescence", FluorescencePredictor(tmp_path))
     client = TestClient(main.app)
     assert client.get("/api/health").json()["fluorescence_ready"] is False
@@ -50,15 +44,14 @@ def test_held_out_fluorescence_examples_and_real_predictions():
     info = client.get("/api/fluorescence/info").json()
     splits = json.loads((main.ROOT / "artifacts/fluorescence/split_manifest.json").read_text())["splits"]
     assert sum(map(len, splits.values())) == len(set().union(*map(set, splits.values())))
-    examples = info["examples"]
-    assert len({example["id"] for example in examples}) == len(examples) == 20
-    assert set(example["reference_stage"] for example in examples) == set(STAGES)
+    assert set(info) == {"report"}
+    examples = sorted((main.ROOT / "examples/paired_cells").glob("*_Ch4.ome.jpg"))
+    assert len(examples) == 16
     assert info["report"]["split_counts"] == {name: len(ids) for name, ids in splits.items()}
     for example in examples:
-        assert example["id"] in splits["test"]
-        raw = client.get("/api/fluorescence/samples/" + example["file"])
-        assert raw.status_code == 200
-        response = client.post("/api/fluorescence/predict", files={"file": (example["file"], raw.content)})
+        assert example.name.split("_")[0] in splits["test"]
+        raw = example.read_bytes()
+        response = client.post("/api/fluorescence/predict", files={"file": (example.name, raw)})
         assert response.status_code == 200
         result = response.json()
         prediction = result["prediction"]
@@ -70,10 +63,8 @@ def test_held_out_fluorescence_examples_and_real_predictions():
 
 def test_manual_fluorescence_measurement_does_not_change_automatic_prediction():
     client = TestClient(main.app)
-    raw = client.get("/api/fluorescence/samples/32898_Ch4.ome.jpg")
-    if raw.status_code != 200:
-        pytest.skip("Fluorescence case library not prepared")
-    files = {"file": ("32898_Ch4.ome.jpg", raw.content)}
+    raw = (main.ROOT / "examples/paired_cells/32898_Ch4.ome.jpg").read_bytes()
+    files = {"file": ("32898_Ch4.ome.jpg", raw)}
     original = client.post("/api/fluorescence/predict", files=files).json()
     outlines = [[[18, 14], [42, 14], [42, 25], [18, 25]],
                 [[18, 40], [42, 40], [42, 53], [18, 53]]]

@@ -12,7 +12,7 @@ The workspace covers G1, S, G2 and the four stages of mitosis (prophase, metapha
 
 ## Quick start
 
-Both pretrained models and a sample project are included. No training dataset is required. [Download and extract the ZIP](https://github.com/Xey1H/Cell-Lab/archive/refs/heads/main.zip) or clone the repository with Git.
+Both pretrained models and external sample images are included. No training dataset is required. [Download and extract the ZIP](https://github.com/Xey1H/Cell-Lab/archive/refs/heads/main.zip) or clone the repository with Git.
 
 ```sh
 git clone https://github.com/Xey1H/Cell-Lab.git
@@ -75,11 +75,11 @@ The native setup has been tested on Windows. The macOS, Linux and Docker instruc
 
 ## Compare two predictions for the same cell
 
-The workspace is in Chinese. Select **入门 → English** for the English tour. In the top-right **项目** (Project) menu, select **打开完整示例** (Open sample project). A new tab opens with 40 paired images of 20 cells across seven stages.
+The workspace is in Chinese. Download the [example images](examples/README.md): two fields of view and 16 matched cell pairs spanning all seven stages.
 
-1. Start with **Cell 32898**. The brightfield model predicts G2. Switch to **荧光** (Fluorescence) to see the telophase prediction. Compare the two bright regions with the intensity profile.
-2. Select **练习审核** (Practice review). Check each image and record your decisions. The other 19 pairs already count toward the distribution using the dataset’s reference labels.
-3. Open **查看统计** (Statistics) to compare channels and export a CSV, an SVG chart or an HTML report. Refreshing resets the sample. Save your work first with **项目 → 保存项目文件** (Project → Save project file).
+1. Open **批量与统计** (Batch and statistics), select **双通道配对** (Paired channels), and import all 32 JPEGs in `examples/paired_cells/`.
+2. Open **Cell 32898** in either channel. Compare the G2 and Telophase calls, calculate the joint prediction with **双通道联合**, and review both images.
+3. Open **实验统计** (Statistics) to compare the reviewed distribution and export results. Save the project through **项目 → 保存项目 (.celllab)**.
 
 In the fluorescence image of Cell 32898, A and B mark the centers of two bright regions about 18.8 px apart. The profile samples pixel values along the line through these points. Hover over the curve to locate a pixel in the image. Brightness and pseudocolor controls affect only the display. Exported intensities and predictions stay the same.
 
@@ -101,11 +101,11 @@ In the fluorescence image of Cell 32898, A and B mark the centers of two bright 
 - Pause or resume the batch and prioritize uncertain, diverse cells for review. A broad M call leaves the finer mitotic stage for review. The seven-stage model summary counts unresolved M calls separately. Out-of-domain images are excluded from automatic grading.
 - In **实验统计**, open **交互设门** to brush points and locate cells in their source field. Compare repeat-level proportions, inspect the montage and export an editable SVG or 300 DPI PNG with a bilingual caption.
 
-![PCA projection of 20 fluorescence samples and representative images by stage](docs/screenshots/quickstart/projection.png)
+![PCA projection of 16 unreviewed fluorescence images with representatives of the current candidate phases](docs/screenshots/quickstart/projection.png)
 
 ### Crop cells from a field of view
 
-Choose the imaging mode and drop a file into the workspace. Select a page for a multipage TIFF or a channel for a color image. Try **荧光示例** (Fluorescence example) if you have no images handy.
+Choose the imaging mode and drop a file into the workspace. Select a page for a multipage TIFF or a channel for a color image. The two original field images in `examples/fields/` can be imported directly. Set the expected CHO diameter to 68 px.
 
 1. Adjust **预计直径** (Estimated diameter) until the gold circle matches a typical cell. If the detector misses cells, move the sensitivity slider to the right and select **更新选框** (Update boxes).
 2. Inspect touching cells and cells near the edges. Use **补框** to draw missing boxes or merge regions that belong to one cell. Redetection replaces manual edits.
@@ -129,14 +129,14 @@ In **实验统计 → 概览与统计** (Statistics → Overview), select a chan
 
 Regular projects autosave in the browser. Use **项目 → 本机项目管理** to search, rename or duplicate local snapshots. For transfer, export a `.celllab` archive containing original fields, crops, masks, review records and a results table. Legacy JSON projects still open.
 
-Under **模型与微调 → 本地适配微调** (Models → Local adaptation), export a ZIP for each channel with images, `labels.csv` and `measurements.csv`. With at least three distinct, manually confirmed images per class, you can fit a four- or seven-stage classifier using image features (222 brightfield or 50 fluorescence) and log probabilities. Older projects without vectors use probabilities alone. Training excludes built-in examples and bulk-accepted labels. The fitted classifier stays in your project and leaves the default model unchanged.
+Under **模型与微调 → 本地适配微调** (Models → Local adaptation), export a ZIP for each channel with images, `labels.csv` and `measurements.csv`. With at least three distinct, manually confirmed images per class, you can fit a four- or seven-stage classifier using image features (222 brightfield or 50 fluorescence) and log probabilities. Older projects without vectors use probabilities alone. Training excludes bulk-accepted labels. The fitted classifier stays in your project and leaves the default model unchanged.
 
 ## Command-line batch inference (CLI)
 
 After installing dependencies, run the virtual environment's Python from the repository root. If only the pretrained archive is present, unpack it with `python scripts/weights.py`. The web service is optional.
 
 ```sh
-python -m backend.cli predict ./data/examples --modality brightfield --out results.csv --json results.json
+python -m backend.cli predict examples/paired_cells --modality brightfield --out results.csv --json results.json
 python -m backend.cli predict ./cell.png --modality fluorescence --out fluorescence.csv
 python -m backend.cli --help
 ```
@@ -145,7 +145,7 @@ Accepts cropped single-cell PNG, JPEG and TIFF files or directories scanned recu
 
 ## Reproducible analysis notebook
 
-Open [benchmark_and_error_analysis.ipynb](notebooks/benchmark_and_error_analysis.ipynb) and run its four sections to verify artifact hashes, reproduce the 4,698-pair benchmark, inspect confusion matrices and feature groups, and compare circular orderings on 20 paired examples. The feature-only ordering uses raw PCA angles of standardized measurements. Its correlation with probability phases is a cross-sectional comparison. No dataset download or plotting package is required.
+Open [benchmark_and_error_analysis.ipynb](notebooks/benchmark_and_error_analysis.ipynb) and run its four sections to verify artifact hashes, reproduce the 4,698-pair benchmark, inspect confusion matrices and feature groups, and compare circular orderings on 16 pairs using live prediction. The feature-only ordering uses raw PCA angles of standardized measurements. Its correlation with probability phases is a cross-sectional comparison. Start the local model API first (override its URL with CELLCYCLE_API_URL). No dataset download or plotting package is required.
 
 ## Interpreting predictions
 
@@ -158,8 +158,8 @@ Both models have only been evaluated internally on Jurkat cells from BBBC048. Th
 | [Brightfield Ch3](artifacts/eval_report.json) | 9,851 | 4,707 | 75.08% | 0.511 |
 | [Fluorescence Ch4](artifacts/fluorescence/eval_report.json) | 22,310 | 4,772 | 80.93% | 0.757 |
 
-The brightfield test set had just nine metaphase images, with an F1 of zero for that stage. The fluorescence test set had only two anaphase and four telophase images. Check the original images for these stages and whenever you switch cell lines or microscopes, even if the predicted probability is high. The sample project was curated by stage and cannot estimate population frequencies.
+The brightfield test set had just nine metaphase images, with an F1 of zero for that stage. The fluorescence test set had only two anaphase and four telophase images. Check the original images for these stages and whenever you switch cell lines or microscopes, even if the predicted probability is high. The repository sample images were curated by stage and cannot estimate population frequencies.
 
 [Training and evaluation (Chinese)](docs/models.md) · [Data sources](docs/data-provenance.md) · [Third-party licenses](docs/third-party.md)
 
-The code is licensed under [MIT](LICENSE). Andrew Filby’s [BBBC048](https://bbbc.broadinstitute.org/BBBC048) images, the sample project and screenshots containing those images are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The brightfield example is an unmodified BBBC030v1 field of dispersed CHO cells (Peter Horvath and Krisztián Koós, CC BY 3.0, preset diameter 68 px). The fluorescence field image is by David Root (CC0).
+The code is licensed under [MIT](LICENSE). Andrew Filby’s [BBBC048](https://bbbc.broadinstitute.org/BBBC048) images and screenshots containing those images are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The brightfield example is an unmodified BBBC030v1 field of dispersed CHO cells (Peter Horvath and Krisztián Koós, CC BY 3.0, recommended diameter 68 px). The fluorescence field image is by David Root (CC0).

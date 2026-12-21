@@ -7,20 +7,18 @@ export const imaging = {
     library: '样本库',
     upload: '导入单细胞图像',
     predictionEndpoint: 'predict',
-    samplesEndpoint: 'samples',
     hint: '仅适用于单细胞明场裁剪图。',
   },
   fluorescence: {
     title: '荧光识别',
     label: '荧光',
-    library: '荧光示范案例',
+    library: '荧光样本库',
     upload: '导入单细胞荧光图像',
     predictionEndpoint: 'fluorescence/predict',
-    samplesEndpoint: 'fluorescence/samples',
     hint: '暗背景单细胞荧光裁剪图。',
   },
 } satisfies Record<Modality, {
-  title: string; label: string; library: string; upload: string; predictionEndpoint: string; samplesEndpoint: string; hint: string;
+  title: string; label: string; library: string; upload: string; predictionEndpoint: string; hint: string;
 }>;
 
 export function fluorescenceResult(raw: FluorescenceResult): Result {

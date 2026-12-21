@@ -263,64 +263,6 @@ b, .small-mono {
   font-size: 12px;
 }
 
-.samples {
-  flex: 1;
-  padding: 0 8px;
-  min-height: 100px;
-}
-
-.sample {
-  width: 100%;
-  text-align: left;
-  justify-content: flex-start;
-  padding: 9px 7px;
-  gap: 10px;
-  margin-bottom: 3px;
-  border-radius: 4px;
-}
-
-.sample img {
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
-  border: 1px solid var(--control-border);
-  background: var(--app);
-  border-radius: 3px;
-}
-
-.sample div {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.sample strong {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.sample span {
-  font-size: 11px;
-  color: var(--secondary);
-}
-
-.sample>svg {
-  color: var(--secondary);
-  flex-shrink: 0;
-}
-
-.sample.selected {
-  background: var(--selected);
-  border-color: var(--accent-border);
-  border-left-color: var(--accent);
-  box-shadow: inset 2px 0 var(--accent);
-}
-
-.sample.selected strong {
-  color: var(--accent-text);
-}
 
 .empty-library {
   padding: 28px 14px;
@@ -384,8 +326,7 @@ b, .small-mono {
 }
 
 /* Transparent surfaces are confined to controls, never the image plane. */
-.studio-dock, .studio-view-actions, .view-switch, .project-menu-panel,
-.app-dialog, .project-library, .match-dialog, .toast {
+.studio-dock, .studio-view-actions, .view-switch, .project-menu-panel, .app-dialog, .project-library, .toast {
   background: var(--glass);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);

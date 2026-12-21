@@ -10,7 +10,7 @@ const phases=ref<4|7>(4);
 const classes=computed(()=>phases.value===4?['G1','S','G2','M']:[...stages]);
 const history=computed(()=>(session.settings['curve_'+mode.value+phases.value]||[]) as string[]);
 const head=computed(()=>localHead(mode.value));
-const labels=computed(()=>session.samples.filter(s=>!s.exampleId&&s.reviewed&&!s.policyAdopted&&recordModality(s)===mode.value&&finalStage(s)));
+const labels=computed(()=>session.samples.filter(s=>s.reviewed&&!s.policyAdopted&&recordModality(s)===mode.value&&finalStage(s)));
 const version=computed(()=>mode.value==='brightfield'?health.value?.model_version:health.value?.fluorescence_version);
 const rows=computed(()=>labels.value.filter(s=>s.result?.prediction&&s.result.image_sha256&&s.result.model_info?.version===version.value));
 const readiness=computed(()=>{
@@ -75,7 +75,7 @@ async function exportLabels(){
     <button class="primary" :disabled="busy||projectBusy||!!blocked" @click="fit">{{busy?'处理中…':head?'重新训练':'训练本地适配层'}}</button>
     <button v-if="head" :disabled="busy" class="secondary" @click="delete session.settings['head_'+mode]">停用并移除适配层</button>
   </div>
-  <p>每阶段 ≥ 3 张人工审核的不同图像 · 排除示例与策略采用{{phases===4?' · M 含全部分裂期':''}}</p>
+  <p>每阶段 ≥ 3 张人工审核的不同图像 · 排除策略采用{{phases===4?' · M 含全部分裂期':''}}</p>
   <div class="label-counts"><span v-for="c in readiness.total?readiness.counts:[]" :key="c.label" :class="{scarce:c.n<3}">{{c.label}} <b>{{c.n}}</b>{{c.n<3?' · 缺 '+(3-c.n):''}}</span><strong role="status">{{blocked||'样本已齐，可以训练'}}</strong></div>
   <details><summary>训练方法与限制</summary><p>当前模型 {{version||'未加载'}} · {{readiness.total}} 张标注。冻结模型 · L2 逻辑回归（特征与概率，旧记录可仅用概率） · 按来源三折验证与折外校准。标注受预测影响时分数可能偏高。同版本新来源候选 · 改标需重训。</p></details>
   <p v-if="error" role="alert" class="quality-warning">{{error}}</p>

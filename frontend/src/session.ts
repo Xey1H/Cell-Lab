@@ -1,30 +1,26 @@
 import {shallowRef,markRaw,reactive,ref,computed,watch} from 'vue';
-import starterAsset from './assets/BBBC048.cellcycle.json?url';
 import {unpack} from './archive';
 import {api,textFile} from './services';
-import {stages,type Stage,type Result,type RenderOptions,type Modality,type SampleExample} from './types';
+import {stages,type Stage,type Result,type RenderOptions,type Modality} from './types';
 import {zipSync,strToU8} from 'fflate';
 import { confirmAction, notify } from './feedback';
 import { fluorescenceResult, imaging } from './imaging';
 
-export const starterMode = new URLSearchParams(location.search).get('starter')==='1';
-export const starterLink = '?starter=1#/studio';
 export const incomingField=shallowRef<{file:File;mode:Modality}>();
 export type Instance={instance?:number;polygon?:number[][];crop?:string;area?:number;equivalent_diameter?:number;aux_mean?:number;aux_integral?:number;x:number;y:number;size:number;edge:boolean;selected:boolean;merged?:boolean};
 export type FieldData=Pick<FieldCrop,'sha256'|'plane'|'channel'|'dtype'|'gray_range'|'pixel'> & {
   width:number;height:number;pages:number;preview:string;corrected?:string;boxes:Instance[];label_tiff:string;estimated_diameter:number;diameter:number;
 };
-export type ArchiveField={key:string;original:string;name:string;demo?:Modality;params:string;data:FieldData;boxes:Instance[]};
+export type ArchiveField={key:string;original:string;name:string;params:string;data:FieldData;boxes:Instance[]};
 export const gateIds=ref<string[]>([]);
 export const activeField=ref('');
 export const batchPaused=ref(false),speed=ref('');
 export interface FieldCrop {
   key?:string;replicate?:string;instance?:number;aux_mean?:number;aux_integral?:number;
-  demo?:boolean;
   source:string;sha256:string;plane:number;channel:string;dtype:string;gray_range:number[];
   x:number;y:number;size:number;edge:boolean;pixel:number|null;index:number
 }
-export interface CellRecord {audit?:{time:string;action:string;stage:string;notes:string}[];replicate?:string;alignment?:{dx:number;dy:number};joint?:{stage:Stage;max_probability:number;decision?:import("./types").Decision;disagreement:boolean};referenceAdopted?:boolean;policyAdopted?:boolean;field?:FieldCrop;group?:string;pairId?:string;checked?:boolean;disposition?:'unknown'|'excluded';id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;exampleId?:string;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string;manualStage?:Stage|'';reviewed?:boolean;disposition?:'unknown'|'excluded';notes?:string}[]}
+export interface CellRecord {audit?:{time:string;action:string;stage:string;notes:string}[];replicate?:string;alignment?:{dx:number;dy:number};joint?:{stage:Stage;max_probability:number;decision?:import("./types").Decision;disagreement:boolean};policyAdopted?:boolean;field?:FieldCrop;group?:string;pairId?:string;checked?:boolean;disposition?:'unknown'|'excluded';id:string;name:string;image:string;result:Result|null;error:string|null;reference?:Stage;modality?:Modality;reviewed:boolean;manualStage:Stage|'';notes:string;pixelSize:number|null;created:string;history?:{result:Result;recorded:string;manualStage?:Stage|'';reviewed?:boolean;disposition?:'unknown'|'excluded';notes?:string}[]}
 export const session=reactive({version:2,fields:[] as ArchiveField[],name:'未命名项目',samples:[] as CellRecord[],activeId:'',fluorescenceActiveId:'',batchIds:[] as string[],settings:{} as Record<string,unknown>,updated:''});
 export const recordModality = (sample: CellRecord): Modality => sample.modality === 'fluorescence' ? 'fluorescence' : 'brightfield';
 function activeKey(modality: Modality) { return modality === 'fluorescence' ? 'fluorescenceActiveId' : 'activeId'; }
@@ -38,68 +34,38 @@ const processing = reactive(new Set<string>());
 export const preparingField=ref(false);
 export const projectBusy = computed(() => preparingField.value || batchBusy.value || pendingReads.value > 0 || processing.size > 0);
 export const health=ref<{model_ready:boolean;model_version:string|null;fluorescence_ready?:boolean;fluorescence_version?:string|null}|null>(null),metrics=ref<any>(null);
-export const examples = reactive<Record<Modality,SampleExample[]>>({brightfield:[],fluorescence:[]});
 const fluorescenceReport = ref<any>(null);
 let ready=false,saveTimer:ReturnType<typeof setTimeout>,controller:AbortController|null=null;
 function database(){return new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open('cellcyclelab',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function storage(write=false){const db=await database();return new Promise<any>((resolve,reject)=>{const tx=db.transaction('projects',write?'readwrite':'readonly');let result:any;const req=write?tx.objectStore('projects').put(JSON.parse(JSON.stringify(session)),'current'):tx.objectStore('projects').get('current');req.onsuccess=()=>result=req.result;tx.oncomplete=()=>{db.close();resolve(result);};tx.onerror=()=>{db.close();reject(tx.error);};});}
 export function validProject(data:any){return data?.version===2&&(!data.fields||(Array.isArray(data.fields)&&data.fields.every((f:ArchiveField)=>typeof f?.original==='string'&&f.original.startsWith('data:')&&typeof f.params==='string'&&Array.isArray(f.boxes)&&f.data?.preview?.startsWith('data:image/png;')&&f.data.width>0&&f.data.height>0)))&&Array.isArray(data.samples)&&Array.isArray(data.batchIds)&&typeof data.settings==='object'&&data.samples.every((s:any)=>typeof s.id==='string'&&(!s.group||typeof s.group==='string')&&(!s.pairId||typeof s.pairId==='string')&&(!s.disposition||['unknown','excluded'].includes(s.disposition))&&typeof s.name==='string'&&typeof s.image==='string'&&/^data:image\//.test(s.image)&&(!s.reference||stages.includes(s.reference))&&(!s.manualStage||stages.includes(s.manualStage))&&(!s.result||(s.result.image_size?.width>0&&Array.isArray(s.result.contour)&&s.result.features&&s.result.render_params&&(!s.result.prediction||stages.includes(s.result.prediction.stage)))));}
-export function assignProject(data:any){session.version=2;session.fields=data.fields||[];activeField.value="";gateIds.value=[];session.name=String(data.name||'未命名项目').slice(0,120);session.samples=data.samples;for(const row of data.samples) if(row.result)markRaw(row.result);for(const s of session.samples){s.checked ??= s.reviewed;if(!s.manualStage && !s.disposition) s.reviewed=false;}for(const sample of session.samples)if(!sample.result&&!sample.error)sample.error='上次处理已中断，可重试';session.activeId=typeof data.activeId==='string'?data.activeId:'';session.fluorescenceActiveId=typeof data.fluorescenceActiveId==='string'?data.fluorescenceActiveId:'';session.batchIds=data.batchIds.filter((id:unknown)=>typeof id==='string');session.settings=data.settings||{};session.updated=String(data.updated||'');batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;}
-// The teaching tab never reads or writes the user's current project.
-async function loadStarter(){
-  const response=await fetch(starterAsset);
-  if(!response.ok)throw Error('无法读取内置项目，请检查安装文件。');
-  const data=await response.json();
-  if(!validProject(data)||data.settings.starter!=='BBBC048')throw Error('示例项目格式不正确。');
-  return data;
-}
-function loadGallery(rows:CellRecord[],channel:Modality){
-  examples[channel]=rows.filter(s=>recordModality(s)===channel&&s.exampleId&&s.reference)
-    .map(s=>({id:s.exampleId!,file:s.name,reference_stage:s.reference!,src:s.image}));
-}
+export function assignProject(data:any){session.version=2;session.fields=(data.fields||[]).map(({demo, ...field}:any)=>field);activeField.value="";gateIds.value=[];session.name=String(data.name||'未命名项目').slice(0,120);session.samples=data.samples.map(({exampleId, referenceAdopted, ...row}:any)=>{if(row.field){const {demo,...field}=row.field;row.field=field;}if(row.result)markRaw(row.result);return row;});for(const s of session.samples){s.checked ??= s.reviewed;if(!s.manualStage && !s.disposition) s.reviewed=false;}for(const sample of session.samples)if(!sample.result&&!sample.error)sample.error='上次处理已中断，可重试';session.activeId=typeof data.activeId==='string'?data.activeId:'';session.fluorescenceActiveId=typeof data.fluorescenceActiveId==='string'?data.fluorescenceActiveId:'';session.batchIds=data.batchIds.filter((id:unknown)=>typeof id==='string');session.settings=Object.fromEntries(Object.entries(data.settings||{}).filter(([key])=>key!=='starter'));session.updated=String(data.updated||'');batchProgress.value=session.samples.filter(s=>session.batchIds.includes(s.id)&&(s.result||s.error)).length;}
 export async function initializeSession(){
-  if(starterMode){
-    saveStatus.value='示例副本 · 刷新重置';
-    const data=await loadStarter();
-    assignProject(data);
-    loadGallery(data.samples,'brightfield');
-    loadGallery(data.samples,'fluorescence');
-    return;
-  }
   try{const saved=await storage();if(saved&&validProject(saved))assignProject(saved);saveStatus.value=saved?'已恢复本地项目':'自动保存在此浏览器';}catch{saveStatus.value='自动保存不可用';storageError.value='浏览器未允许本地存储，请导出项目文件保存工作。';}ready=true;}
-export async function saveProject(){if(starterMode)return;try{await storage(true);saveStatus.value='已保存到此浏览器';storageError.value='';}catch{saveStatus.value='保存失败';storageError.value='本地空间不足或存储被禁用，请导出项目文件。';}}
+export async function saveProject(){try{await storage(true);saveStatus.value='已保存到此浏览器';storageError.value='';}catch{saveStatus.value='保存失败';storageError.value='本地空间不足或存储被禁用，请导出项目文件。';}}
 // Do not walk all contours on each upload. Save on completion, with periodic checkpoints.
 watch(()=>batchBusy.value ? null : [session.fields,session.name,session.samples,session.activeId,session.fluorescenceActiveId,session.batchIds,session.settings],()=>{
-  if(starterMode){if(!batchBusy.value)session.updated=new Date().toISOString();return;}
   if(!ready)return;
   if(batchBusy.value){clearTimeout(saveTimer);saveStatus.value='批量处理中…';return;}
   session.updated=new Date().toISOString();saveStatus.value='正在保存…';clearTimeout(saveTimer);saveTimer=setTimeout(saveProject,600);},{deep:true});
 export function projectFile(){textFile(JSON.stringify(session,null,2),`${session.name||'CellCycleLab'}.cellcycle.json`,'application/json');}
 export async function importProject(file:File){if(file.size>250*1024*1024)throw new Error('项目文件超过 250 MB');const data=file.name.toLowerCase().endsWith('.celllab')?await unpack(file):JSON.parse(await file.text());if(!validProject(data))throw new Error('不是有效的 CellCycleLab v2 项目文件');if(projectBusy.value)throw new Error('请等待分析完成后再打开项目');assignProject(data);await saveProject();}
 export async function refreshServices(){
-  const [status, brightfield, fluorescent] = await Promise.allSettled([api('health'), api('samples'), api('fluorescence/info')]);
+  const [status, fluorescent, evaluation] = await Promise.allSettled([
+    api('health'), api('fluorescence/info'), api('model-metrics')
+  ]);
   health.value = status.status === 'fulfilled' ? status.value : null;
-  if (!starterMode && brightfield.status === 'fulfilled') examples.brightfield = brightfield.value;
-  if (fluorescent.status === 'fulfilled') {
-    if(!starterMode)examples.fluorescence = fluorescent.value.examples;
-    fluorescenceReport.value = fluorescent.value.report;
-  }
-  if(!examples.brightfield.length||!examples.fluorescence.length){
-    try{
-      const data=await loadStarter();
-      for(const mode of ['brightfield','fluorescence'] as const)if(!examples[mode].length)loadGallery(data.samples,mode);
-    }catch{notify('未能加载内置样本，仍可分析自己的图像。','warning')}
-  }
-  if (health.value?.model_ready) try { metrics.value = await api('model-metrics'); } catch { metrics.value = null; }
+  fluorescenceReport.value = fluorescent.status === 'fulfilled' ? fluorescent.value.report : null;
+  metrics.value = evaluation.status === 'fulfilled' ? evaluation.value : null;
 }
 export const dataUrl=(file:Blob)=>new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file);});
-export async function addFile(file: File, reference?: Stage, exampleId?: string, modality: Modality = 'brightfield') {
+export async function addFile(file: File, modality: Modality = 'brightfield') {
   if (file.size > 10 * 1024 * 1024) throw new Error('每张图像最大 10 MB');
   pendingReads.value++;
   try {
     const item: CellRecord = {
       id: crypto.randomUUID(), name: file.name, image: await dataUrl(file), result: null, error: null,
-      reference, exampleId, modality, reviewed: false, manualStage: '', notes: '', pixelSize: null, created: new Date().toISOString(),
+      modality, reviewed: false, manualStage: '', notes: '', pixelSize: null, created: new Date().toISOString(),
     };
     session.samples.push(item);
     return session.samples[session.samples.length - 1];
@@ -161,7 +127,6 @@ export async function analyzeRecord(item: CellRecord, settings?: {threshold?: nu
 export function restoreMeasurement(item:CellRecord,index:number){const previous=item.history?.[index];if(!previous)return;const result=JSON.parse(JSON.stringify(previous.result));if(item.result)item.history!.push({result:JSON.parse(JSON.stringify(item.result)),recorded:new Date().toISOString()});item.result=result;resetReview(item);item.error=null;}
 
 function resetReview(item: CellRecord) {
-  delete item.referenceAdopted;
   delete item.policyAdopted;
   item.reviewed = false;
   item.checked = false;
@@ -177,7 +142,6 @@ export function predictedLabel(item: CellRecord, four=false) {
   return p.decision?.fallback?'M':p.stage;
 }
 export function finalStage(item: CellRecord) {
-  if(item.referenceAdopted && item.exampleId && item.reference && item.result && !item.reviewed && !item.error && !item.disposition)return item.reference;
   if(item.policyAdopted && !item.reviewed && !item.error && !item.disposition && policyAllows(item)) return item.result?.prediction?.stage || '';
   return item.reviewed && !!item.result && !item.error && !item.disposition && item.manualStage || '';
 }
@@ -187,7 +151,6 @@ export function outcome(item: CellRecord) {
   if (item.reviewed && item.disposition) return item.disposition === 'excluded' ? '已排除' : '无法判断';
   const stage = finalStage(item);
   if (!stage) return '待审核';
-  if (item.referenceAdopted && !item.reviewed) return '示例参考';
   if (item.policyAdopted && !item.reviewed) return '策略采用';
   return item.result.prediction ? (stage === item.result.prediction.stage ? '已确认' : '已改判') : '人工标注';
 }
@@ -225,7 +188,7 @@ export function canAdopt(s:CellRecord){
 function policyAllows(s:CellRecord){
   const r=s.result, p=r?.prediction;
   return !!((!r?.applicability||r.applicability.status==='analyzable') && !p?.decision?.fallback && p?.accepted && !p.uncertain && !p.review_reasons?.length &&
-    r?.quality?.status==='ok' && !r.quality.warnings?.length && !s.exampleId && !s.field && !s.error &&
+    r?.quality?.status==='ok' && !r.quality.warnings?.length && !s.field && !s.error &&
     !conflict(s) && (!s.pairId || pairStatus(s)==='预测一致') && ['G1','S','G2'].includes(p.stage));
 }
 
@@ -282,10 +245,9 @@ export async function runBatch(files:File[], mode:ImportMode='brightfield', grou
   try {
     if(files.length>5000) throw new Error('一次最多导入 5000 张，请分批导入');
     for(const {file,modality,pairId} of planBatch(files,mode)){
-      const item=await addFile(file,undefined,undefined,modality);
+      const item=await addFile(file,modality);
       item.group=group.trim();
       item.field=crops[queue.length];item.replicate=item.field?.replicate||replicate;
-      if(item.field?.demo)item.exampleId="field-"+item.id;
       if(item.field?.pixel) item.pixelSize=item.field.pixel*item.field.size/66;
       item.pairId=pairId;
       session.batchIds.push(item.id);

@@ -39,7 +39,7 @@ test('field, reviewed intensity plot, project snapshots and label export',async(
   await expect(page.locator('.qc-funnel b')).toHaveText(['1','0','0','0']);
   await button('批量列表').click();
   await button('荧光').click();
-  await page.locator('.analysis-page input[type=file]').setInputFiles('data/fluorescence-examples/34551_Ch4.ome.jpg');
+  await page.locator('.analysis-page input[type=file]').setInputFiles('examples/paired_cells/34551_Ch4.ome.jpg');
   await expect(page.locator('.batch-toolbar')).toContainText('2 / 2');
   await page.locator('.batch-cell').filter({hasText:'34551_Ch4'}).click();
   await page.getByLabel(/人工阶段标签/).selectOption('G1');
@@ -63,7 +63,7 @@ test('field, reviewed intensity plot, project snapshots and label export',async(
   expect(strFromU8(files['labels.csv'])).toContain('fluorescence/G1/1.png');
   await expect(button('训练本地适配层')).toBeDisabled();
   await expect(page.locator('section.local-tools')).toContainText('还缺 10 张');
-  await page.locator('.project-menu summary').click();
+  await page.locator('.project-menu > summary').click();
   await button(/本机项目管理/).click();
   const response=page.waitForResponse(r=>r.url().endsWith('/api/projects')&&r.request().method()==='POST');
   await button(/保存当前快照/).click();

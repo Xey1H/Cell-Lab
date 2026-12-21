@@ -83,22 +83,27 @@
   background: var(--accent);
 }
 
-.service {
-  color: var(--secondary);
+.project-actions .service {
+  width: auto;
+  min-width: 26px;
+  padding: 4px 6px;
+  justify-content: center;
+  gap: 5px;
+  color: var(--warning-text);
   font-size: 11px;
   white-space: nowrap;
 }
 
 .service i {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   background: var(--warning);
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .service i.ready {
-  background: var(--secondary);
+  background: var(--accent);
 }
 
 .project-actions {
@@ -136,13 +141,7 @@
 }
 
 .save-state {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 11px;
-  white-space: nowrap;
   color: var(--secondary);
-  margin-right: 8px;
 }
 
 .boot-state {
@@ -221,9 +220,18 @@
   font-size: 12px;
 }
 
-.project-menu-panel button small {
-  margin-left: auto;
+.legacy-export {
+  border-top: 1px solid var(--divider);
+  margin-top: 4px;
+  padding: 4px 0;
 }
+.legacy-export summary {
+  padding: 7px 10px;
+  font-size: 11px;
+  color: var(--detail);
+  cursor: pointer;
+}
+.legacy-export summary:hover { color: var(--text); }
 
 .project-actions>button:first-of-type {
   display: inline-flex;
@@ -239,10 +247,6 @@
   font-size: 11px;
 }
 
-.guide-link {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--secondary);padding:7px 5px}
-.guide-link:hover {color:var(--text)}
-.guide-link.router-link-active {color:var(--accent)}
-
 .topbar nav a:hover { color: var(--accent-text); }
 .topbar nav { min-width: 0; }
 .project-actions { flex-shrink: 0; gap: 6px; }
@@ -252,12 +256,11 @@
 @media (max-width: 1280px) {
   .topbar { gap: 10px; padding-inline: 12px; }
   .topbar nav a { padding-inline: 8px; }
-  .topbar nav a span, .save-state { display: none; }
+  .topbar nav a span { display: none; }
   .repo-link { margin-right: 2px; }
 }
 
 @media (max-width: 1050px) {
-  .topbar .service { display: none; }
   .topbar nav a svg, .version { display: none; }
 }
 
@@ -287,13 +290,15 @@
   }
   .topbar nav a.active:after { inset-inline: 5px; }
   .repo-link { margin-right: 0; }
-  .project-menu-panel { right: -35px; }
-  .guide-link { padding-inline: 4px; }
+  .project-menu-panel { position: fixed; top: 42px; right: 9px; width: min(248px, calc(100vw - 18px)); }
+  .project-actions .service:not(.ready) { max-width: 76px; white-space: normal; line-height: 1.2; }
+  .topbar:has(.service:not(.ready)) .brand > svg { display: none; }
 }
 
 @media (max-width: 360px) {
   .brand strong { font-size: 14px; }
   .brand > svg { width: 18px; }
   .project-menu > summary { gap: 4px; padding-inline: 5px; }
-  .guide-link { gap: 3px; font-size: 12px; }
+  .topbar:has(.service:not(.ready)) .brand strong { font-size: 12px; }
+  .project-actions .service:not(.ready) { max-width: 56px; padding-inline: 3px; }
 }

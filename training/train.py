@@ -113,14 +113,6 @@ def run(per_class=3200, output='artifacts/candidate-spatial-v03'):
     (out/'feature_schema.json').write_text(json.dumps({'features':MODEL_FEATURES,'classes':STAGES,'measurement_features':FEATURES,'normalization':'20 measured features; per-image percentile-normalized 8x8 patch, 128 HOG, 10 LBP descriptors'},indent=2))
     shutil.copy2(data/'dataset_manifest.json',out/'dataset_manifest.json')
     joblib.dump({'model':model,'features':MODEL_FEATURES,'metadata':metadata,'temperature':temperature,'policy':policy,'reference_area':float(np.median(X['train'][:,0]))},out/'model.joblib')
-    # Examples come only from the held-out test and retain official reference labels.
-    ex=data/'examples';ex.mkdir(exist_ok=True);examples=[]
-    for k,s in enumerate(STAGES):
-        choices=[i for i in accepted['test'] if labels[i]==k][:3]
-        for i in choices:
-            row=rows[i];p=data/'brightfield'/row['path'];shutil.copy2(p,ex/p.name)
-            examples.append({'id':row['cell_id'],'file':p.name,'reference_stage':s,'source':'BBBC048 held-out test; Ch3 brightfield'})
-    (data/'examples.json').write_text(json.dumps(examples,indent=2))
     print('selected',best,'test',comparisons[best]['test']['seven'],flush=True)
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--per-class',type=int,default=3200);parser.add_argument('--output',default='artifacts/candidate-spatial-v03');args=parser.parse_args();run(args.per_class,args.output)

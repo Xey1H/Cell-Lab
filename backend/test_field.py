@@ -86,3 +86,23 @@ def test_four_phase_head_pools_mitosis_before_fitting():
     rows[-1] = dict(rows[-2], stage='Telophase')
     assert client.post('/api/experiments/fit', json=payload).status_code == 422
     assert client.post('/api/image-size', files={'file': ('bad.tif', b'invalid')}).status_code == 422
+
+
+def test_real_field_images():
+    from .main import ROOT
+    for name, mode, diameter, width, height in [
+        ("brightfield_cho_cells.png", "brightfield", 68, 1376, 1032),
+        ("fluorescence_human_mitosis.tif", "fluorescence", None, 512, 512),
+    ]:
+        raw = (ROOT / "examples/fields" / name).read_bytes()
+        files = {"file": (name, raw)}
+        assert client.post("/api/image-size", files=files).json() == {"width": width, "height": height}
+        data = {"mode": mode}
+        if diameter is not None:
+            data["diameter"] = diameter
+        response = client.post("/api/field", files=files, data=data)
+        assert response.status_code == 200
+        detection = response.json()
+        assert any(not box["edge"] for box in detection["boxes"])
+        if mode == "brightfield":
+            assert detection["diameter"] == 68 and len(detection["boxes"]) == 22
