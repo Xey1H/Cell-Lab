@@ -17,16 +17,39 @@ class ImageFailure(ValueError):
         super().__init__(message)
         self.code = code
 
-def extract(raw: bytes, *, gate=False, threshold_override=None, polarity='auto', manual_contour=None):
+HIGH_DEPTH_WARNING = '高位深图像已线性归一化至 8 位量程'
+
+
+def normalize_gray(image, dtype=np.float64):
+    a = np.asarray(image, dtype=np.float64)
+    if a.ndim != 2 or not np.isfinite(a).all():
+        raise ImageFailure('INVALID_IMAGE', '请选择数值有限的单平面灰度图像')
+    low, high = np.percentile(a, [.1, 99.9])
+    if high <= low:
+        low, high = float(a.min()), float(a.max())
+    if high <= low:
+        return np.zeros_like(a, dtype=dtype)
+    return np.clip((a - low) / (high - low), 0, 1).astype(dtype)
+
+
+def decode_gray(raw):
     try:
         with Image.open(io.BytesIO(raw)) as im:
-            if im.mode.startswith(('I','F')) or getattr(im,'n_frames',1)>1:
-                raise ImageFailure('FIELD_REQUIRED','高位深或多页图请从「视野分析」导入并选择平面。')
+            if getattr(im, 'n_frames', 1) > 1:
+                raise ImageFailure('FIELD_REQUIRED', '多页图请从「视野分析」导入并选择平面。')
             if im.width * im.height > 16_000_000:
                 raise ImageFailure('IMAGE_TOO_LARGE', '图像超过 1600 万像素')
-            a = np.asarray(ImageOps.exif_transpose(im).convert('L'), dtype=np.float64) / 255
+            image = ImageOps.exif_transpose(im)
+            high_depth = image.mode.startswith(('I', 'F'))
+            if high_depth:
+                return normalize_gray(image), [HIGH_DEPTH_WARNING]
+            return np.asarray(image.convert('L'), dtype=np.float64) / 255, []
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
         raise ImageFailure('INVALID_IMAGE', '无法解码图像，请上传单细胞 PNG、JPEG 或 TIFF') from e
+
+
+def extract(raw: bytes, *, gate=False, threshold_override=None, polarity='auto', manual_contour=None):
+    a, warnings = decode_gray(raw)
     h, w = a.shape
     if min(h, w) < 16 or max(h, w) > 4096:
         raise ImageFailure('INVALID_IMAGE_SIZE', '单细胞裁剪图边长需在 16–4096 px 范围')
@@ -80,7 +103,6 @@ def extract(raw: bytes, *, gate=False, threshold_override=None, polarity='auto',
     values += [graycoprops(glcm, p).mean() for p in ['contrast','homogeneity','energy','correlation']]
     contour = max(measure.find_contours(np.pad(mask,1),.5), key=len) - 1
     contour = contour[::max(1,len(contour)//240)]
-    warnings = []
     if reg.bbox[0] == 0 or reg.bbox[1] == 0 or reg.bbox[2] == h or reg.bbox[3] == w:
         warnings.append('细胞接触图像边缘，形态测量可能受裁剪影响')
     if vals.std() < .035: warnings.append('前景灰度对比较低')

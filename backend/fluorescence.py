@@ -15,7 +15,7 @@ from skimage.measure import find_contours, label, regionprops
 
 from .joint import applicability, decision, explain, integrity, ROOT
 from .calibration import temperature_probabilities
-from .preprocessing import ImageFailure
+from .preprocessing import ImageFailure, normalize_gray, HIGH_DEPTH_WARNING
 from .schemas import STAGES, ZH
 
 SIZE = (66, 66)
@@ -30,25 +30,49 @@ FEATURES = [
 ] + [f"level_{level}_{name}" for level in LEVELS for name in LEVEL_FEATURES]
 
 
-def decode(raw: bytes) -> np.ndarray:
+def _decode(raw: bytes):
+    warnings = []
     try:
         with Image.open(io.BytesIO(raw)) as original:
-            if original.format not in {"PNG", "JPEG", "TIFF"} or getattr(original, "n_frames", 1) != 1:
+            if original.format not in {"PNG", "JPEG", "TIFF"}:
                 raise ImageFailure("FL_FORMAT", "请上传单帧 PNG、JPEG 或 TIFF 荧光裁剪图")
-            if original.size != SIZE:
-                raise ImageFailure("FL_SIZE", "请从「视野分析」导入并核对裁剪框，单图模型需 66 × 66 px")
+            if getattr(original, "n_frames", 1) != 1:
+                raise ImageFailure("FL_FORMAT", "多页图请从「视野分析」导入并选择平面")
+            if min(original.size) < 16 or max(original.size) > 512:
+                raise ImageFailure("FL_SIZE", "单细胞裁剪图边长需在 16–512 px 范围，大图请前往「视野分析」")
             im = ImageOps.exif_transpose(original)
+            original_size = im.size
             if im.mode in {"RGB", "RGBA"}:
                 bands = np.asarray(im)[..., :3]
                 if not (np.array_equal(bands[..., 0], bands[..., 1]) and
                         np.array_equal(bands[..., 0], bands[..., 2])):
                     raise ImageFailure("FL_CHANNELS", "请在「视野分析」选择 R、G 或 B 信号通道，避免使用伪彩合成图")
-                return bands[..., 0].astype(np.float32) / 255
-            if im.mode != "L":
-                raise ImageFailure("FL_BIT_DEPTH", "请从「视野分析」选择 TIFF 平面，转换为 8 位灰度裁剪图")
-            return np.asarray(im, dtype=np.float32) / 255
+                image = bands[..., 0].astype(np.float32) / 255
+            elif im.mode == "L":
+                image = np.asarray(im, dtype=np.float32) / 255
+            elif im.mode.startswith(("I", "F")):
+                image = normalize_gray(im, dtype=np.float32)
+                warnings.append(HIGH_DEPTH_WARNING)
+            else:
+                raise ImageFailure("FL_BIT_DEPTH", "请选择单通道灰度图，彩色合成图请前往「视野分析」")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ImageFailure("INVALID_IMAGE", "无法读取荧光图像，请检查文件格式") from exc
+
+    if original_size != SIZE:
+        h, w = image.shape
+        edge = np.concatenate((image[0], image[-1], image[1:-1, 0], image[1:-1, -1]))
+        side = max(h, w)
+        dy, dx = side-h, side-w
+        image = np.pad(image, ((dy//2, dy-dy//2), (dx//2, dx-dx//2)),
+                       constant_values=np.median(edge))
+        image = np.asarray(Image.fromarray(image).resize(SIZE, Image.Resampling.LANCZOS))
+        image = np.clip(image, 0, 1)
+        warnings.append(f"图像已从 {w}×{h} 缩放至 66×66（模型按原生 66×66 8 位图训练，请结合原图复核）")
+    return image, original_size, warnings
+
+
+def decode(raw: bytes) -> np.ndarray:
+    return _decode(raw)[0]
 
 
 def foreground(smooth: np.ndarray, cutoff: float):
@@ -84,29 +108,13 @@ def manual_mask(contours):
         if any(not isinstance(point, list) or len(point) != 2 or
                not all(type(coord) in {int, float} and 0 <= coord < limit
                        for coord, limit in zip(point, SIZE)) for point in polygon):
-            raise ImageFailure("INVALID_CONTOUR", "轮廓顶点必须在原图范围内")
+            raise ImageFailure("INVALID_CONTOUR", "轮廓顶点必须在 66×66 分析图范围内")
         draw.polygon([tuple(point) for point in polygon], fill=255)
     return np.asarray(canvas) > 0
 
 
-def extract(raw: bytes, *, preview: bool = False) -> dict:
-    image = decode(raw)
-    smooth = gaussian_filter(image, .9)
-    edge = np.concatenate((smooth[:4].ravel(), smooth[-4:].ravel(),
-                           smooth[4:-4, :4].ravel(), smooth[4:-4, -4:].ravel()))
-    background = float(np.median(edge))
-    background_p90 = float(np.percentile(edge, 90))
+def build_features(image, smooth, mask, retained, background, background_p90, peak):
     signal = np.maximum(image - background, 0)
-    peak = float(smooth.max() - background)
-    if peak < .12 or background_p90 > .3 or background_p90 - background > peak * .35:
-        raise ImageFailure("FL_SIGNAL", "背景过亮、信号太弱或通道不符，请检查是否为暗背景单通道荧光图")
-
-    cutoff = max(float(threshold_otsu(smooth)) * .65, background + peak * .19)
-    # Retain separate lobes of a dividing cell and ignore isolated small speckles.
-    mask, retained, significant = foreground(smooth, cutoff)
-    if not 20 <= mask.sum() <= 1600:
-        raise ImageFailure("FL_SEGMENTATION", "荧光前景大小超出可分析范围")
-
     shape = regionprops(mask.astype(np.uint8))[0]
     values = signal[mask]
     dy, dx = np.gradient(smooth)
@@ -133,12 +141,48 @@ def extract(raw: bytes, *, preview: bool = False) -> dict:
                        combined[0].axis_major_length if combined else 0,
                        combined[0].axis_minor_length if combined else 0])
 
-    warnings = []
+    return np.array(vector, dtype=np.float32)
+
+
+def extract(raw: bytes, *, preview: bool = False, threshold_override=None, manual_contours=None) -> dict:
+    image, original_size, warnings = _decode(raw)
+    smooth = gaussian_filter(image, .9)
+    edge = np.concatenate((smooth[:4].ravel(), smooth[-4:].ravel(),
+                           smooth[4:-4, :4].ravel(), smooth[4:-4, -4:].ravel()))
+    background = float(np.median(edge))
+    background_p90 = float(np.percentile(edge, 90))
+    peak = float(smooth.max() - background)
+    if peak < .12 or background_p90 > .3 or background_p90 - background > peak * .35:
+        raise ImageFailure("FL_SIGNAL", "背景过亮、信号太弱或通道不符，请检查是否为暗背景单通道荧光图")
+
+    cutoff = max(float(threshold_otsu(smooth)) * .65, background + peak * .19)
+    if threshold_override is not None and not 0 < threshold_override < 1:
+        raise ImageFailure("INVALID_THRESHOLD", "阈值必须在 0 与 1 之间")
+    modified = manual_contours is not None or threshold_override is not None
+    method = "荧光自动分割"
+    if threshold_override is not None:
+        cutoff = float(threshold_override)
+    if manual_contours is not None:
+        mask = manual_mask(manual_contours)
+        retained = significant = sorted(regionprops(label(mask)), key=lambda r: r.area, reverse=True)
+        method = "manual polygon"
+    else:
+        # Retain separate lobes of a dividing cell and ignore isolated small speckles.
+        mask, retained, significant = foreground(smooth, cutoff)
+        if modified:
+            method = "manual threshold"
+    if not 20 <= mask.sum() <= 1600:
+        raise ImageFailure("FL_SEGMENTATION", "荧光前景大小超出可分析范围")
+    if modified:
+        peak = float(smooth[mask].max() - background)
+        warnings.append("分割已人工修正，测量与预测均已按新轮廓重算（模型基于自动分割训练，请结合原图复核）")
+    vector = build_features(image, smooth, mask, retained, background, background_p90, peak)
+
     if mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any():
         warnings.append("荧光前景接触边缘，请检查裁剪")
     if len(significant) > 2 and significant[2].area >= significant[0].area * .2:
         warnings.append("发现多个荧光区域，请核对是否只有一个细胞")
-    result = {"vector": np.array(vector, dtype=np.float32), "warnings": warnings}
+    result = {"vector": vector, "warnings": warnings}
     if preview:
         stream = io.BytesIO()
         Image.fromarray(np.rint(image * 255).astype(np.uint8)).save(stream, format="PNG")
@@ -146,9 +190,13 @@ def extract(raw: bytes, *, preview: bool = False) -> dict:
             applicability=applicability(image,mask,result["vector"],"fluorescence",
                 significant[1].area/significant[0].area if len(significant)>1 else 0),
             preview_png="data:image/png;base64," + base64.b64encode(stream.getvalue()).decode(),
-            segmentation={"threshold": float(cutoff), "polarity": "bright", "method": "荧光自动分割", "modified": False},
+            segmentation={"threshold": float(cutoff), "polarity": "bright", "method": method, "modified": modified},
             **contour_evidence(image, mask, len(retained)),
         )
+        if manual_contours is not None:
+            result["segmentation"]["input_contours"] = manual_contours
+        if original_size != SIZE:
+            result["original_image_size"] = dict(zip(("width", "height"), original_size))
     return result
 
 
@@ -170,30 +218,8 @@ class FluorescencePredictor:
         return json.loads(self.report_path.read_text(encoding="utf-8")) if self.report_path.is_file() else None
 
     def predict(self, raw: bytes, name: str, threshold_override=None, manual_contours=None) -> dict:
-        measured = extract(raw, preview=True)
+        measured = extract(raw, preview=True, threshold_override=threshold_override, manual_contours=manual_contours)
         vector = measured.pop("vector")
-        if threshold_override is not None and not 0 < threshold_override < 1:
-            raise ImageFailure("INVALID_THRESHOLD", "阈值必须在 0 与 1 之间")
-        if manual_contours is not None or threshold_override is not None:
-            # Corrections change measurements only. The classifier was trained on automatic masks.
-            image = decode(raw)
-            if manual_contours is not None:
-                mask = manual_mask(manual_contours)
-                region_count = int(label(mask).max())
-                method = "manual polygon"
-            else:
-                mask, retained, _ = foreground(gaussian_filter(image, .9), threshold_override)
-                region_count = len(retained)
-                method = "manual threshold"
-            if not 20 <= mask.sum() <= 1600:
-                raise ImageFailure("FL_SEGMENTATION", "修正后的荧光前景大小超出可分析范围")
-            measured.update(contour_evidence(image, mask, region_count))
-            measured["segmentation"].update(method=method, modified=True)
-            if threshold_override is not None:
-                measured["segmentation"]["threshold"] = threshold_override
-            if manual_contours is not None:
-                measured["segmentation"]["input_contours"] = manual_contours
-            measured["warnings"].append("轮廓和测量已人工修正，预测仍基于自动分割。")
         prediction = None
         measured["feature_vector"]=vector.tolist()
         if self.bundle and measured["applicability"]["status"]!="rejected":

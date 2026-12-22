@@ -1,4 +1,16 @@
 pass
+# 2026-12-22 · 三项单细胞与视野实操修复验收
+
+- CHO DIC/明场：默认 diameter=None 由 21 px / 61 框（60 非边界）改善为 **58 px / 24 框（23 非边界）**；显式 68 px 仍为 22 框（21 非边界）。采用初始局部对比度估算与低实心度时的自适应梯度包络闭合、孔洞填充及紧凑连通域等效直径中位数。单独估算三次 486、538、551 ms；目视核对 data/hard-fixes-cho-overlay.png，分散细胞得到完整裁剪范围，少量相邻/接触细胞仍需核对合框或拆分。半径 16 px 合成图仍为单框、直径 28–36 px；荧光真实视野默认维持 10 px / 311 框（279 非边界）。
+- 单细胞：荧光单平面边长 16–512 px，非训练尺寸采用背景中位数补方及平滑缩放，16 位 PNG/TIFF 和浮点 TIFF 线性归一化；明场测量与空间描述子共用高位深解码。多页、越界、伪彩输入拒绝测试通过。#32898 荧光自动、手绘、阈值 0.60 的面积分别为 505、650、139 px²，末期概率分别为 99.6840%、97.6416%、96.4184%；人工掩膜的特征、适用性、TreeSHAP 与概率均重算，源 SHA-256 相同，并提示复核。
+- 冻结回归：修改前后分别实时请求 32 张原始单通道及 16 对联合预测（含荧光解码像素哈希、概率、特征、测量、解释等完整响应）。按键排序序列化的 48 项 JSON 完全相同，SHA-256 均为 0f748d95ddc524417b187e6f250d22d3e3a082f3255e7afbc6720b227574dfc1。#32898 联合 Telophase 95.08515827939604%。artifacts/ 55 文件与 docs/artifact-integrity.json 共 **56 个逐文件 SHA-256 零变更**。
+- 前端：`npm --prefix frontend run build` 成功（2257 模块，既有大分块提示）。隔离 API + Vite 对同一源码执行 `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2 --output=data/hard-fixes-playwright-vite`，**37 passed（1.8m）**，包含默认 CHO 导入、人工阈值重算、超 160 px 引导及既有三视口检查。首次静态 dist 运行 36/37，源码级几何测试直接 import /src 与 /node_modules，在静态部署不可用；在 Vite 全量复测通过。
+- 后端：`pytest backend -q` **54 passed（8.48s，6 条既有环境/依赖提示）**；`scripts/check_deployment.py` 隔离部署通过（2 真实视野、32 单通道预测、#32898 联合）。本次沙盒 .venv 基础 Python 3.11.9 路径不可访问（退出 103），实际使用 D:/Anacondaenv/python.exe 3.13.5，将 .venv/Lib/site-packages 追加至 sys.path；隔离部署子进程用本地临时 sitecustomize 追加相同目录。未重装依赖。
+- requirements.txt 从 41 项固定版本改为 16 项直接依赖兼容区间；逐项校验 .venv 已安装版本均满足。使用 Python 3.13 的 -S 模式仅载入 .venv/Lib/site-packages 后调用 pip check，输出 No broken requirements found。跨平台依赖区间已整理，macOS/Linux/Docker 全新安装尚未实机验证。
+- 文档链接检查 `python -I _tools/links.py --skip test-results` 76 文件 / 261 链接、0 断链。详细日志为本地 data/hard-fixes-*.log，预测对照为 data/hard-fixes-before.json 与 data/hard-fixes-after.json。交接见 [handoff.md](handoff.md)。本次由外层统一复测、提交与推送。临时 API 已关闭，Vite 子进程因 Windows 拒绝访问可能残留端口 59091。
+
+## 历史检查记录
+
 # 2026-12-21 · 外部精选图像与科研工具改造验收
 
 - 外部图像：2 张视野 + 16 对（32 张）BBBC048 JPEG。两张视野 SHA-256 匹配原始来源；32 张逐一与官方 CellCycle.zip 对照 SHA-256 完全一致，16 个 ID 同时属于两模型留出测试集。G1/S/G2 各 3 对，M 7 对（前期 2、中期 1、后期 2、末期 2）。新增 G2 #13686 取代 #19328，两通道实时均为 G2。examples/ 共 35 个未忽略文件，待外层统一 Git 收录。

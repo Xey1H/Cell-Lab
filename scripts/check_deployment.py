@@ -38,15 +38,19 @@ for name, mode, width, height in [
     files = {'file': (file.name, file.read_bytes())}
     assert client.post('/api/image-size', files=files).json() == {'width': width, 'height': height}
     params = {'mode': mode}
-    if mode == 'brightfield':
-        params['diameter'] = 68
     response = client.post('/api/field', files=files, data=params)
     assert response.status_code == 200, response.text[:200]
     field = response.json()
     if mode == 'brightfield':
-        assert field['diameter'] == 68 and len(field['boxes']) == 22
+        assert field['diameter'] == field['estimated_diameter']
+        assert 56 <= field['diameter'] <= 78 and 18 <= len(field['boxes']) <= 26
+        explicit = client.post('/api/field', files=files, data={**params, 'diameter': 68})
+        assert explicit.status_code == 200
+        assert explicit.json()['diameter'] == 68 and len(explicit.json()['boxes']) == 22
+    else:
+        assert field['diameter'] == 10 and len(field['boxes']) == 311
     assert any(not box['edge'] for box in field['boxes'])
-    print(name, len(field['boxes']), 'candidates')
+    print(name, field['diameter'], 'px', len(field['boxes']), 'candidates')
 
 paired = examples / 'paired_cells'
 bright = sorted(paired.glob('*_Ch3.ome.jpg'))

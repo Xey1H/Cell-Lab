@@ -337,7 +337,12 @@ test('fluorescence uses the shared views, preserves paired contours and keeps ch
   await workspace.getByRole('button',{name:'重新分割',exact:true}).click();
   const updated=await (await adjusted).json();
   expect(updated.segmentation.modified).toBe(true);
-  expect(updated.prediction.probabilities).toEqual(result.prediction.probabilities);
+  expect(updated.feature_vector).not.toEqual(result.feature_vector);
+  expect(updated.feature_vector[0]).toBe(updated.measurements.foreground_px2);
+  expect(updated.prediction.probabilities).not.toEqual(result.prediction.probabilities);
+  expect(updated.explanation).not.toEqual(result.explanation);
+  expect(updated.image_sha256).toBe(result.image_sha256);
+  expect(updated.prediction.review_reasons.join(' ')).toContain('测量与预测均已按新轮廓重算');
   await expect(workspace.locator('.signal-readout')).toContainText('已人工修正');
   await workspace.getByRole('button',{name:'去审核',exact:true}).click();
   await workspace.locator('.review-form select').selectOption('Telophase');

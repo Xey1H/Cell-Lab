@@ -2,7 +2,7 @@
 
 | 本地文件 | 使用方式 |
 | --- | --- |
-| `fields/` | 拖入「视野分析」，先选明场或荧光。CHO 明场图推荐在高级参数中将预计直径设为 **68 px** 并更新选框。 |
+| `fields/` | 拖入「视野分析」，先选明场或荧光。CHO 明场图 `brightfield_cho_cells.png` 直接拖入即可默认估算直径并框出约 18–26 个整胞候选；高级参数仍可手动设置 68 px。 |
 | `paired_cells/` | 单张拖入「单细胞工作台」，或全选拖入「批量与统计」并选「双通道配对」。打开 #32898、#44601、#47789 查看分歧和实时联合预测。 |
 
 命令行（仓库根目录）：`python -m backend.cli predict examples/paired_cells --modality brightfield --out results.csv`

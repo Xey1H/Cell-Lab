@@ -432,7 +432,7 @@ function exportOverlay() {
       </details>
       <details :open="correctionsOpen" @toggle="correctionsOpen=($event.target as HTMLDetailsElement).open">
         <summary>修正分割</summary>
-        <p v-if="isFluorescence" class="muted">修正仅更新测量 · 分类用自动分割</p>
+        <p v-if="isFluorescence" class="muted">修正后重算测量与预测 · 模型基于自动分割训练，请复核</p>
         <label class="checkbox-label"><input v-model="manualThreshold" type="checkbox" :disabled="drawing||!active.result||projectBusy"/>手动阈值</label>
         <template v-if="manualThreshold">
           <label class="compact-slider">阈值 <b>{{threshold.toFixed(2)}}</b><input v-model.number="threshold" type="range" min=".05" max=".95" step=".01" aria-label="分割阈值"/></label>

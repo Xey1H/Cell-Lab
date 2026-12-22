@@ -9,7 +9,7 @@ import numpy as np
 import tifffile
 from PIL import Image, ImageOps
 from scipy import ndimage as ndi
-from skimage.measure import find_contours, approximate_polygon
+from skimage.measure import find_contours, approximate_polygon, regionprops
 from skimage.feature import peak_local_max
 from skimage.filters import threshold_otsu
 from skimage.segmentation import watershed
@@ -101,7 +101,23 @@ def estimate(a, mode):
         return 32
     distance=ndi.distance_transform_edt(mask)
     widths=ndi.maximum(distance,lab,np.flatnonzero(valid)+1)*2
-    return int(np.clip(round(np.median(np.sqrt(4*areas[valid]/np.pi)*.45+widths*.55)),6,512))
+    diameter = np.median(np.sqrt(4*areas[valid]/np.pi)*.45+widths*.55)
+    if mode == 'brightfield':
+        regions = [r for r in regionprops(lab) if valid[r.label-1]]
+        # A solid local-contrast component already gives a good estimate for small cells.
+        # DIC halos often produce crescent-shaped components; close their gradient envelope.
+        if np.median([r.solidity for r in regions]) < .8:
+            sigma = np.clip(diameter / 12, 1., 3.)
+            gradient = ndi.gaussian_gradient_magnitude(a, sigma)
+            envelope = ndi.binary_fill_holes(ndi.binary_closing(
+                gradient > max(.6, float(threshold_otsu(gradient)) * .65),
+                iterations=max(2, min(12, round(diameter / 8)))))
+            objects, _ = ndi.label(envelope)
+            compact = [r.equivalent_diameter_area for r in regionprops(objects)
+                       if 40 <= r.area < min(a.size*.3, 206000)
+                       and r.solidity >= .75 and r.axis_minor_length >= .5*r.axis_major_length]
+            diameter = np.median(compact) if compact else 32
+    return int(np.clip(round(diameter),6,512))
 
 
 def erase_neighbors(a, labels, current):

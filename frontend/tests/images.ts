@@ -8,12 +8,20 @@ export const field = (channel: 'brightfield' | 'fluorescence') => examples + 'fi
   (channel === 'brightfield' ? 'brightfield_cho_cells.png' : 'fluorescence_human_mitosis.tif');
 export const reviewedIds = [34551,24520,18783,9233,1816,44659,45400,35816,33990,45114,44601,41039];
 
-export async function importField(page: Page, channel: 'brightfield' | 'fluorescence') {
+export async function importField(page: Page, channel: 'brightfield' | 'fluorescence', useDefault = false) {
   const pane = page.locator('.field-page');
   await pane.getByRole('button', {name: channel === 'brightfield' ? '明场' : '荧光', exact:true}).click();
   await pane.locator('input[type=file]').setInputFiles(field(channel));
   await expect(pane.locator('.field-canvas img')).toBeVisible({timeout:30000});
-  if (channel === 'brightfield') {
+  if (channel === 'brightfield' && useDefault) {
+    const estimate = await pane.getByText(/自动估计直径 \d+ px/).textContent();
+    const diameter = Number(estimate?.match(/\d+/)?.[0]);
+    expect(diameter).toBeGreaterThanOrEqual(56);
+    expect(diameter).toBeLessThanOrEqual(78);
+    const count = await pane.locator('.field-canvas g rect').count();
+    expect(count).toBeGreaterThanOrEqual(18);
+    expect(count).toBeLessThanOrEqual(26);
+  } else if (channel === 'brightfield') {
     if(!await pane.locator('.field-advanced').first().evaluate((el:HTMLDetailsElement)=>el.open)) await pane.getByText('高级检测参数', {exact:true}).click();
     await pane.getByRole('slider', {name:'预计直径'}).fill('68');
     await pane.getByRole('button', {name:/更新选框|重新检测/}).click();

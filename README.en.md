@@ -27,7 +27,7 @@ Run `docker compose up --build`. Once the server starts, open [http://127.0.0.1:
 
 **Native installation**
 
-Install Python 3.11 and Node.js 24. The initial setup needs internet access. Expand the instructions for your system, run the commands, then open [http://127.0.0.1:5173](http://127.0.0.1:5173/).
+Install Python 3.11–3.13 and Node.js 24 (the commands below use 3.11). The initial setup needs internet access. Expand the instructions for your system, run the commands, then open [http://127.0.0.1:5173](http://127.0.0.1:5173/).
 
 <details>
 <summary>Windows · PowerShell</summary>
@@ -92,7 +92,7 @@ In the fluorescence image of Cell 32898, A and B mark the centers of two bright 
 | Input | Where to start | What to check |
 | --- | --- | --- |
 | A field of view with multiple cells | 视野分析 (Field analysis) | PNG, JPEG or TIFF up to 64 MB and 16 megapixels per plane. Supports 16-bit and multipage TIFFs. |
-| One cropped cell | 单细胞工作台 (Single-cell workspace) | Up to 10 MB. The brightfield model was trained on centered 66 × 66 px crops. Fluorescence crops require 66 × 66 px, 8-bit grayscale. |
+| One cropped cell | 单细胞工作台 (Single-cell workspace) | Up to 10 MB. Single-frame PNG, JPEG and TIFF (8-bit, 16-bit or floating-point grayscale). Fluorescence crops allow 16–512 px per side and are centered, padded and resized to 66 × 66 px. The brightfield model was trained on centered 66 × 66 px crops. |
 | A batch of crops | 批量与统计 → 批量列表 (Batch list) | Choose the channel and enter the experimental group. Import up to 5,000 images or 2,500 brightfield and fluorescence pairs per batch. |
 
 ### Working with version 0.5
@@ -105,7 +105,7 @@ In the fluorescence image of Cell 32898, A and B mark the centers of two bright 
 
 ### Crop cells from a field of view
 
-Choose the imaging mode and drop a file into the workspace. Select a page for a multipage TIFF or a channel for a color image. The two original field images in `examples/fields/` can be imported directly. Set the expected CHO diameter to 68 px.
+Choose the imaging mode and drop a file into the workspace. Select a page for a multipage TIFF or a channel for a color image. The two original field images in `examples/fields/` can be imported directly. Drop the CHO field directly to estimate the cell diameter and detect whole-cell candidates automatically.
 
 1. Adjust **预计直径** (Estimated diameter) until the gold circle matches a typical cell. If the detector misses cells, move the sensitivity slider to the right and select **更新选框** (Update boxes).
 2. Inspect touching cells and cells near the edges. Use **补框** to draw missing boxes or merge regions that belong to one cell. Redetection replaces manual edits.
@@ -117,7 +117,7 @@ Select **双通道配对** (Pair channels) in the batch list. Give each pair a s
 
 ## Review and analyze results
 
-Open a cell in **批量与统计 → 审核队列** (Review queue) and inspect **原图与轮廓** (Image and outline). If the mask includes a neighboring cell, adjust the threshold or draw an outline and rerun the analysis. Check **已检查原图与分割** to confirm you inspected the image and mask. Accept or change the stage, then press `Ctrl + Enter` to save and advance within the same channel. Choose **无法判断** (Uncertain) if the evidence is inconclusive.
+Open a cell in **批量与统计 → 审核队列** (Review queue) and inspect **原图与轮廓** (Image and outline). If the mask includes a neighboring cell, adjust the threshold or draw an outline and rerun the analysis. High-bit-depth fluorescence images are linearly normalized per image. Manual segmentation edits recompute measurements, features, predictions and explanations; review them against the original because the model was trained on automatic segmentation. Check **已检查原图与分割** to confirm you inspected the image and mask. Accept or change the stage, then press `Ctrl + Enter` to save and advance within the same channel. Choose **无法判断** (Uncertain) if the evidence is inconclusive.
 
 **Why does the report still show zero cells?** The batch list shows predictions. Statistics count only accepted stages by default. You can preview pending predictions separately. Eligible interphase predictions can be accepted in bulk and undone. Field crops, mitotic predictions and conflicting results require individual review.
 
@@ -162,4 +162,4 @@ The brightfield test set had just nine metaphase images, with an F1 of zero for 
 
 [Training and evaluation (Chinese)](docs/models.md) · [Data sources](docs/data-provenance.md) · [Third-party licenses](docs/third-party.md)
 
-The code is licensed under [MIT](LICENSE). Andrew Filby’s [BBBC048](https://bbbc.broadinstitute.org/BBBC048) images and screenshots containing those images are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The brightfield example is an unmodified BBBC030v1 field of dispersed CHO cells (Peter Horvath and Krisztián Koós, CC BY 3.0, recommended diameter 68 px). The fluorescence field image is by David Root (CC0).
+The code is licensed under [MIT](LICENSE). Andrew Filby’s [BBBC048](https://bbbc.broadinstitute.org/BBBC048) images and screenshots containing those images are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The brightfield example is an unmodified BBBC030v1 field of dispersed CHO cells (Peter Horvath and Krisztián Koós, CC BY 3.0, automatic diameter supported). The fluorescence field image is by David Root (CC0).

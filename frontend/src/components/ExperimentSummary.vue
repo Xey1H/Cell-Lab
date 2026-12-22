@@ -173,7 +173,7 @@ async function report(){
         <tbody><tr v-for="g in effects" :key="g.name"><th>{{g.name}}</th><td data-column="MI">{{metric(g,'mi')}} <small v-if="miDirection(g)">{{miDirection(g)}}</small></td><td data-column="G2/G1">{{metric(g,'ratio')}}</td><template v-if="named.length>1"><td v-for="(label,i) in labels" :key="label" :data-column="label+' log₂FC'">{{fold(g,i)?.toFixed(2)??'—'}} <small v-if="fold(g,i)!==null">{{label}} {{fold(g,i)!>0?'↑':fold(g,i)!<0?'↓':'='}}</small></td></template></tr></tbody></table>
     </section>
     <section class="methods-summary" v-show="view==='details'" data-report-view><details open><summary>可复现 Methods · 中 / 英</summary><button class="secondary" @click="copyMethods">复制 Methods</button><small v-if="healthError">健康接口不可用，校验值未核实。</small><p class="methods-text">{{methods}}</p></details></section>
-    <section v-show="view==='details'" data-report-view><details open><summary>逐图记录 · {{rows.length}} 张</summary><small>内部评价 · 仅筛查{{channel==='fluorescence'?' · 分类基于自动分割':''}}</small>
+    <section v-show="view==='details'" data-report-view><details open><summary>逐图记录 · {{rows.length}} 张</summary><small>内部评价 · 仅筛查{{channel==='fluorescence'?' · 模型基于自动分割训练，修正后请复核':''}}</small>
       <table><thead><tr><th>样本 / 实验组</th><th>模型 / 版本</th><th>测量 · px²</th><th>预测 / 参考</th><th>质量 / 分割</th><th>复核 / 采用</th><th>配对 / 备注</th></tr></thead>
         <tbody><tr v-for="s in rows" :key="s.id">
           <td data-column="样本 / 实验组">{{s.name}}<small>{{s.group||'未分组'}}</small></td>

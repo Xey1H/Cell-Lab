@@ -353,7 +353,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
             <p>周期识别、测量与2D/3D示意</p>
             <div class="start-drop">
               <button class="primary start-upload" @click="upload?.click()"><Upload :size="16"/>{{profile.upload}}</button>
-              <small><RouterLink to="/field">多细胞视野或 16 位 TIFF？前往视野分析 →</RouterLink></small>
+              <small><RouterLink to="/field">多细胞视野或多页 TIFF？前往视野分析 →</RouterLink></small>
             </div>
           </div>
         </section>
@@ -465,7 +465,7 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
       <section v-if="measured&&result?.segmentation?.modified&&active?.history?.length" class="inspector-group revision">
         <h2>分割修正 <span>上次 → 当前</span></h2>
         <div v-for="key in visibleFeatures" :key="key"><small>{{featureLabels[key]}}</small><b>{{active.history.at(-1)?.result.features[key]?.toFixed(2)}} → {{measured[key]?.toFixed(2)}}</b></div>
-        <small v-if="isFluorescence">测量已更新，分类仍使用自动分割。</small>
+        <small v-if="isFluorescence">测量与预测已按新轮廓重算，请结合原图复核。</small>
       </section>
       <section v-if="measured" class="inspector-group">
         <h2>质量与关键测量 <span>Measured</span></h2>

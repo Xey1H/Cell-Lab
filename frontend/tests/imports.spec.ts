@@ -7,7 +7,7 @@ test('external files use the persistent project and joint analysis', async ({pag
   page.on('request',r=>calls.push(r.url()));
   await page.goto('/');
   await expect(page.locator('.field-idle')).toBeVisible();
-  await importField(page,'brightfield');
+  await importField(page,'brightfield',true);
   await importField(page,'fluorescence');
   await importCells(page,[32898,44601,47789],'paired');
   await expect(page.locator('.batch-cell').filter({hasText:'32898_Ch4'})).toContainText('预测分歧');

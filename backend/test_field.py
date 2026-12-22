@@ -39,6 +39,8 @@ def test_rgb_green_and_brightfield():
     Image.fromarray(a).save(stream,format='PNG')
     files={'file':('field.png',stream.getvalue())}
     response=client.post('/api/field',files=files,data=dict(mode='brightfield',channel='g'))
+    assert response.status_code == 200
+    assert 28 <= response.json()['estimated_diameter'] <= 36
     assert len(response.json()['boxes'])==1
     assert client.post('/api/field',files=files,data=dict(mode='brightfield',channel='r')).status_code==422
 
@@ -91,6 +93,7 @@ def test_four_phase_head_pools_mitosis_before_fitting():
 def test_real_field_images():
     from .main import ROOT
     for name, mode, diameter, width, height in [
+        ("brightfield_cho_cells.png", "brightfield", None, 1376, 1032),
         ("brightfield_cho_cells.png", "brightfield", 68, 1376, 1032),
         ("fluorescence_human_mitosis.tif", "fluorescence", None, 512, 512),
     ]:
@@ -105,4 +108,12 @@ def test_real_field_images():
         detection = response.json()
         assert any(not box["edge"] for box in detection["boxes"])
         if mode == "brightfield":
-            assert detection["diameter"] == 68 and len(detection["boxes"]) == 22
+            assert 56 <= detection["estimated_diameter"] <= 78
+            if diameter is None:
+                assert detection["diameter"] == detection["estimated_diameter"]
+                assert 18 <= len(detection["boxes"]) <= 26
+            else:
+                assert detection["diameter"] == 68 and len(detection["boxes"]) == 22
+        else:
+            assert detection["estimated_diameter"] == 10 and len(detection["boxes"]) == 311
+            assert sum(not box["edge"] for box in detection["boxes"]) == 279

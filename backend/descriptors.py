@@ -1,15 +1,12 @@
 """Spatial image descriptors shared by training and inference (not biological measurements)."""
-import io
 import numpy as np
-from PIL import Image, ImageOps
 from skimage.feature import hog, local_binary_pattern
 from skimage.transform import resize
-from .preprocessing import FEATURES
+from .preprocessing import FEATURES, decode_gray
 SPATIAL_FEATURES = [f'patch_{i:02d}' for i in range(64)] + [f'hog_{i:03d}' for i in range(128)] + [f'lbp_{i:02d}' for i in range(10)]
 MODEL_FEATURES = FEATURES + SPATIAL_FEATURES
 def image_descriptors(raw):
-    with Image.open(io.BytesIO(raw)) as im:
-        a=np.asarray(ImageOps.exif_transpose(im).convert('L'),dtype=float)/255
+    a, _ = decode_gray(raw)
     a=resize(a,(32,32),anti_aliasing=True,preserve_range=True)
     # Contrast normalization is per image and never fitted to held-out images.
     low,high=np.percentile(a,[2,98]);a=np.clip((a-low)/max(high-low,.02),0,1)
