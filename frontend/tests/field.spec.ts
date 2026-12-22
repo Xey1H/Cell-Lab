@@ -32,7 +32,6 @@ test('field, reviewed intensity plot, project snapshots and label export',async(
   await page.locator('.prediction-info').hover();
   await expect(page.getByRole('tooltip')).toContainText('视野 #');
   await page.getByLabel(/人工阶段标签/).selectOption('G1');
-  await page.locator('.review-form input[type=checkbox]').check();
   await button(/采用 G1|确认预测/).click();
   await page.getByRole('link',{name:'查看实验统计 →'}).click();
   // The synthetic optical target is outside the biological model domain.
@@ -43,7 +42,6 @@ test('field, reviewed intensity plot, project snapshots and label export',async(
   await expect(page.locator('.batch-toolbar')).toContainText('2 / 2');
   await page.locator('.batch-cell').filter({hasText:'34551_Ch4'}).click();
   await page.getByLabel(/人工阶段标签/).selectOption('G1');
-  await page.locator('.review-form input[type=checkbox]').check();
   await button(/采用 G1|确认预测/).click();
   await page.getByRole('link',{name:'查看实验统计 →'}).click();
   await expect(page.locator('.qc-funnel b')).toHaveText(['2','1','1','1']);

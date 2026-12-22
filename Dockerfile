@@ -15,7 +15,8 @@ COPY artifacts/ artifacts/
 COPY scripts/weights.py scripts/weights.py
 RUN python scripts/weights.py
 COPY backend/ backend/
+COPY examples/ examples/
 COPY --from=ui /ui/dist frontend/dist
-RUN python -c "from backend.main import health; assert health()['model_ready'] and health()['fluorescence_ready']"
+RUN python -c "from backend.main import health; assert health()['model_ready'] and health()['fluorescence_ready'] and health()['joint_ready']"
 EXPOSE 8011
 CMD ["python","-m","uvicorn","backend.web:app","--host","0.0.0.0","--port","8011"]

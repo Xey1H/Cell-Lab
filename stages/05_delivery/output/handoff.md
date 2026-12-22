@@ -1,4 +1,20 @@
 pass
+
+# 2026-12-22 · 跨平台与双语社区交付交接
+
+- Unix 启动器补齐 .venv 和 npm 检查、单进程生产启动提示；PowerShell 补齐 Python 3.11+、npm、首次日志目录与 Vite 退出码检查；Windows 单进程启动器按 py -3.11、py -3、python 顺序创建并验证 Python 版本。Docker 放行并复制 examples/，构建时验证明场、荧光和联合就绪。.gitattributes 固定运行脚本换行、模型和完整性清单及原图字节。
+- 新增 `.github/workflows/ci.yml`，三系统 Python 3.11 / Node 24 矩阵含 OpenMP、三套权重校验、后端、前端、无数据部署和文档检查，独立 Docker job 实际运行容器里的 CLI。使用 Node 24 运行时兼容的官方 Actions v6；外层统一复测、提交、推送后可读取 GitHub Actions 各任务结果。当前机器无 Docker，尚未在远程 macOS/Linux/Docker 执行。
+- [中文 README](../../../README.md) 和 [English README](../../../README.en.md) 完成相同八个主章节，含徽章、截图、四大工具页、平台安装、实操、CLI 与 REST、Notebook、模型特征及成对/完整留出评估、方法学局限、代码目录及排障、数据许可和学术来源。同步修正快速上手的 Windows 版本要求、模型文档过期的内置示例说明。链接检查现在也验证章节锚点。
+- frontend/package.json 与 backend/main.py 的描述一致。GitHub About 推荐英文：Local microscopy analysis for cell-cycle screening, single-cell measurements, paired-channel inference, and experimental statistics. 双语：本地明场与核荧光显微图像分析、细胞周期筛查、单细胞测量、双通道推理及实验统计。 Local microscopy analysis for cell-cycle screening, single-cell measurements, paired-channel inference, and experimental statistics.
+- 建议 Topics：cell-cycle, single-cell, microscopy, bioimage-analysis, image-analysis, fluorescence-microscopy, cell-segmentation, flow-cytometry, xgboost, scientific-computing, fastapi, docker。
+- 当前 Windows 验收：前端 build、54/54 后端、37/37 Playwright、真实隔离部署、16/16 明场 CLI、链接及锚点 0 断链、diff 检查全部通过；56 个保护文件逐文件 SHA-256 零变化。环境、命令及日志见 [check.md](check.md)。本轮没有提交或推送。
+
+# 2026-12-22 · 单细胞工作台检查器精简交接
+
+- Workspace / ReviewActions / session 及 base、studio、inspection、experiments 样式整理为三个分析板块。预测详情集中，七阶段 / 四阶段开关切换候选概率粒度，模型回退保留 M 及子期复核语义。适用性折叠统一复核原因、质量证据及重分析入口，删除审核区内重复原图入口、复选框、稍后复核及底部科普。
+- 人工阶段默认按预测，判定保留一排确认/采用、排除和无法判断。超范围与 M 回退照旧要求显式阶段才能采用。人工确认自动设置 checked，存储版本、审核记录与策略采用兼容旧项目。分组、重复、配对及备注集中于默认收起的折叠，已审核状态保留重新审核与下一张。修正对比与历史恢复保留在全部实测指标中。
+- 已同步 DESIGN、界面契约、快速上手、双语 README 以及 experiments、field、imports、workflow、titanium 测试。生产构建成功、全量 Playwright 37/37 通过，三种目标视口通过无横向溢出检查。已有 56 个保护文件 SHA-256 变化 0 项。验收命令、视觉证据与日志见 [check.md](check.md)。
+
 # 2026-12-22 · 三项实操硬伤修复交接
 
 - 视野自动直径：保留实心小目标与荧光估算逻辑，明场低实心度候选使用按初估直径调节的梯度包络与闭合。CHO 默认 58 px / 24 框，手动 68 px / 22 框，荧光视野 10 px / 311 框。实际目视图及性能、验收命令见 [check.md](check.md)。

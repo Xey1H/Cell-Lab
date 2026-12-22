@@ -13,10 +13,22 @@ test('external files use the persistent project and joint analysis', async ({pag
   await expect(page.locator('.batch-cell').filter({hasText:'32898_Ch4'})).toContainText('预测分歧');
   await page.locator('.batch-cell').filter({hasText:'32898_Ch4'}).click();
   await page.getByRole('button',{name:'双通道联合',exact:true}).click();
-  await expect(page.locator('.inspector')).toContainText('Telophase');
+  await expect(page.locator('.pair-compact')).toContainText('联合候选');
+  await expect(page.locator('.pair-compact')).toContainText(/联合候选 · 分裂期 M · [\d.]+%/);
+  await expect(page.locator('.candidate-group .candidate').first()).toContainText('Telophase');
+  const granularity=page.getByRole('group',{name:'阶段粒度'});
+  await granularity.getByRole('button',{name:'四阶段',exact:true}).click();
+  await expect(page.locator('.candidate-group .candidate').first().locator('small')).toHaveText('M');
+  await granularity.getByRole('button',{name:'七阶段',exact:true}).click();
   await expect(page.locator('.project-menu-title .save-state')).toContainText('已保存到此浏览器');
   await page.reload();
   await expect(page.locator('.evidence-meta').first()).toContainText('32898_Ch4');
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.signal-mobile-review').getByRole('button',{name:'去审核',exact:true}).click();
+  await expect(page.locator('.inspector')).toBeVisible();
+  await expect(page.locator('.signal-mobile-review')).toHaveCount(0);
+  await expect(page.getByLabel('人工阶段标签')).toBeFocused();
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
   expect(calls.some(url=>/\/api\/(?:fluorescence\/)?samples(?:\/|$)/.test(url))).toBe(false);
 });
 

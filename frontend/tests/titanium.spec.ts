@@ -1,10 +1,11 @@
 import {expect, test, type Page} from '@playwright/test';
-import {importField,importedProject,reviewedIds} from './images';
+import {importField,importedProject,reviewedIds,cell} from './images';
 
 async function checkLayout(page: Page) {
   const panels = page.locator([
     'html', 'body', '.topbar', '.app-shell', '.field-page', '.field-page > section',
     '.workspace', '.studio-view-row', '.studio-imaging', '.analysis-page', '.lab-report',
+    '.inspector:visible', '.inspector-content:visible', '.review-form:visible', '.candidate-group:visible', '.review-more:visible',
     '.training-page', '.chart-panel', '.class-performance', '.split-table',
     '.field-toolbar', '.field-idle', '.diagnostic-grid', '.joint-grid', '.research', '.cycle-grid',
   ].join(','));
@@ -46,6 +47,16 @@ for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
     await expect(page.locator('.webgl-host canvas').first()).toBeVisible();
     await expect(page.locator('.source-illustrative')).toHaveText('Illustrative');
     await checkLayout(page);
+
+    await page.locator('.workspace input[type=file]').setInputFiles(cell(34551));
+    if(width<=760) await page.locator('.inspector-toggle').click();
+    await expect(page.locator('.candidate-group')).toBeVisible();
+    await expect(page.locator('.review-form .pending-decisions button')).toHaveCount(3);
+    await checkLayout(page);
+    await page.locator('.review-more summary').click();
+    await checkLayout(page);
+    await page.locator('.review-more summary').click();
+    if(width<=760) await page.getByRole('button',{name:'关闭参数面板'}).click();
 
     const project=await importedProject(page,reviewedIds.slice(0,6));
     for(const row of project.samples){row.reviewed=row.checked=true;row.manualStage=row.result.prediction.stage;}

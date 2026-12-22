@@ -4,9 +4,9 @@
 
 ## Windows 启动包
 
-Windows 启动包：完整解压到可写目录，安装 64 位 Python 3.11（含 py 启动器），双击 Start-CellCycleLab.cmd。首次运行要联网安装 Python 依赖；不需要 Node、下载数据集或重新训练。服务默认使用 http://127.0.0.1:8011/ ，关闭命令行窗口会结束服务。请在本机使用，项目库没有用户权限隔离。
+Windows 启动包：完整解压到可写目录，安装 64 位 Python 3.11+（py 启动器或 PATH 中的 python），双击 Start-CellCycleLab.cmd。首次运行要联网安装 Python 依赖；不需要 Node、下载数据集或重新训练。服务默认使用 http://127.0.0.1:8011/ ，关闭命令行窗口会结束服务。请在本机使用，项目库没有用户权限隔离。
 
-Windows: Extract the folder, install Python 3.11 with the Python launcher and run Start-CellCycleLab.cmd. Internet is required on first run for dependencies. Keep the terminal open. The research workspace is in Chinese.
+Windows: Extract the folder, install Python 3.11+ with the Python launcher or on PATH and run Start-CellCycleLab.cmd. Internet is required on first run for dependencies. Keep the terminal open. The research workspace is in Chinese.
 
 ## 导入精选图像 / Import sample images
 
@@ -29,9 +29,9 @@ Import your own images or the supplied files from [examples/](../examples/README
 
 单细胞支持单帧 PNG、JPEG、TIFF；16 位及浮点灰度按每张图有效动态范围线性归一化。荧光裁剪边长允许 16–512 px，非 66×66 图像以边缘背景中位数居中补方并平滑缩放到 66×66，轮廓、像素面积和灰度均基于规范化图像；请结合原始文件核对。伪彩 RGB 和多页 TIFF 请先到视野分析选择通道或页码。工作台任一边超过 160 px 时仍会提示进入视野分析，批量列表及 API 可直接分析范围内裁剪图。荧光手调阈值或手绘一至两个轮廓后，50 维特征、适用性、预测和解释均按新分割重算，模型基于自动分割训练，需人工复核。
 
-- **双通道配对**：同一个细胞使用相同编号，例如 `01_Ch3.ome.jpg` 与 `01_Ch4.ome.jpg`。少图或重复通道会阻止本次导入。已分别导入的两个样本可以在人工审核区手动关联。两种模型独立预测，分歧可在批量页筛选。同尺寸的配对图可在荧光工作台并排查看或按像素叠加，可自动估计平移并手动微调。配准不更改模型输入。
+- **双通道配对**：同一个细胞使用相同编号，例如 `01_Ch3.ome.jpg` 与 `01_Ch4.ome.jpg`。少图或重复通道会阻止本次导入。已分别导入的两个样本可以在人工审核区展开「分组、配对与备注」手动关联。两种模型独立预测，分歧可在批量页筛选。同尺寸的配对图可在荧光工作台并排查看或按像素叠加，可自动估计平移并手动微调。配准不更改模型输入。
 - **核对结果**：悬停或聚焦预测概率旁的信息图标，可查看候选阶段在对应版本内部测试集上的样本数与 F1。
-- **记录判断**：先检查原图与分割。勾选后可确认预测，或改选人工阶段再采用。Ctrl + Enter 保存并转到同通道下一张待审图。也可标记无法判断、排除或稍后复核。重新分析或恢复旧测量后需再次确认。
+- **记录判断**：先检查原图与分割，再直接确认预测，或改选人工阶段后采用。Ctrl + Enter 确认并转到同通道下一张待审图。也可标记无法判断或排除样本。重新分析或恢复旧测量后需再次确认。
 - **批量采用** 在当前筛选范围内，仅对通过模型门槛、无警告和冲突的间期预测启用。视野裁剪、分裂期及已有审核草稿的样本须单独核对。策略采用计入阶段分布，单独标记来源，可撤销。它不生成训练标签，存在此类记录时暂停组间检验。
 - **实验统计**：按通道和实验组对照原始预测与已采用的分布。通过质控和审核的样本统一纳入统计。默认「概览与统计」查看质控、阶段占比与周期效应。「交互图表与轨迹」打开分析图表；「明细与 Methods」查看原始预测、逐图记录和双语方法。任意分段导出的 HTML 均保留完整报告。四阶段视图直接合并四种分裂期标签为 M，不对概率重新分类。HTML 报告支持离线阅读和浏览器打印。CSV 保留配对编号、审核状态及最终阶段，未采用的阶段列留空。
 

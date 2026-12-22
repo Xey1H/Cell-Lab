@@ -403,17 +403,6 @@ b, .small-mono {
   }
 }
 
-.biology p {
-  line-height: 1.9;
-  color: var(--detail);
-  font-size: 12px;
-}
-
-.biology small {
-  display: block;
-  margin-top: 8px;
-}
-
 .feature-row {
   display: flex;
   justify-content: space-between;
@@ -442,19 +431,6 @@ b, .small-mono {
   line-height: 1.9;
   font-size: 12px;
   color: var(--secondary);
-}
-
-.review-form .select-label {
-  margin: 8px 0;
-}
-
-.review-form>label {
-  font-size: 12px;
-  color: var(--detail);
-}
-
-.review-form textarea {
-  margin-top: 8px;
 }
 
 .prob-row {

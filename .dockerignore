@@ -9,6 +9,8 @@
 !frontend/vite.config.ts
 !backend/
 !backend/*.py
+!examples/
+!examples/**
 !scripts/
 !scripts/weights.py
 !artifacts/

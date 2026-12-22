@@ -1,5 +1,13 @@
 # Preserve frozen artifacts exactly so published SHA-256 checksums remain valid.
 artifacts/** -text
+docs/artifact-integrity.json -text
 
-# Shell scripts need Unix line endings when cloned on Windows or Linux.
+# Use the native line endings required by each launcher.
 *.sh text eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Preserve original microscopy image bytes.
+examples/**/*.png binary
+examples/**/*.tif binary
+examples/**/*.jpg binary

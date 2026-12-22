@@ -1,4 +1,27 @@
 pass
+
+# 2026-12-22 · 跨平台交付与双语 README 收官验收
+
+- 权重保护：本轮开始及全部测试结束后逐文件计算 artifacts/ 的 55 个文件及 docs/artifact-integrity.json，共 **56 个文件，文件集合一致，SHA-256 0 变更**。清单内 6 项全部匹配，清单自身 SHA-256 为 `8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74`；`python scripts/weights.py` 三套权重/报告全部 SHA-256 OK。
+- 启动器：Git Bash `bash -n scripts/start.sh` 通过；Windows 上直接执行该 Unix 脚本的缺少 .venv/bin/python 分支，退出 1 并打印创建环境、安装依赖的提示。Windows PowerShell AST 语法解析通过；在独立临时目录调用 CMD 原始创建子程序，在无 Python 3.11、仅有 py -3 对应 Python 3.14.7 时实际创建环境成功。未向该临时环境安装科研依赖。Git check-attr 及字节检查确认 sh 为 LF、cmd/ps1 为 CRLF、受保护产物及 PNG/TIF/JPG 不参与文本转换。
+- GitHub Actions：ci.yml YAML 解析通过，main push / pull_request，ubuntu-latest、macos-latest、windows-latest，Python 3.11、Node 24，分别安装 OpenMP、校验权重、pytest、npm ci/build、隔离部署及链接检查。独立 Ubuntu Docker 构建与真实 CLI 烟测已配置。当前 Windows 环境无 Docker 可执行文件，macOS、Linux、Docker 的实际全新安装与 CI 运行结果由外层提交后验证。
+- 前端：`npm --prefix frontend run build` 退出 0（Node 24.21.0，系统 npm-cli.js 11.19.0），vue-tsc 和 Vite 2257 模块通过，已有 Three.js/ECharts 大包提示。
+- 后端：`python -m pytest backend -q` 最终 **54 passed，6 warnings（19.35s）**；`python scripts/check_deployment.py` 退出 0，2 张真实视野（CHO 58 px/24 框；荧光 10 px/311 框）、32 次单通道预测及 #32898 联合预测均通过。与容器命令等价的本机 CLI `python -m backend.cli predict examples/paired_cells --modality brightfield --out data/closeout-cli.csv` **16/16**；实时 #32898 明场 G2 51.2829%、荧光 Telophase 99.6840%、联合 Telophase 95.0852%。
+- 解释器：既有 .venv 指向的 Python 3.11.9 路径不可用（退出 103），故使用 D:/Anacondaenv/python.exe 3.13.5，先使用自身匹配的二进制依赖，再追加 .venv/Lib/site-packages 补充包。隔离部署子进程由本地临时 sitecustomize 追加同目录。初次错误地优先加载 CPython 3.11 NumPy 扩展导致 6 个收集错误，调整路径顺序后完整复测通过，无依赖重装或受保护文件修改。
+- Playwright：以本轮独立 API 18011、Vite 15173 执行 `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2 --output data/closeout-playwright`，**37 passed，0 failed（2.3m）**。README 中 npm exec 命令另以 --list 验证共发现 8 个文件的 37 项测试。两项临时服务均已关闭，相应端口已释放。
+- 文档：中英文 README 各 371 行、章节信息对等、实操及评估数字核对。_tools/links.py 新增 Markdown 标题/显式 ID 锚点检查，故同页导航亦纳入验收；独立坏锚点样本返回退出码 1。最终命令 `python -I _tools/links.py --skip test-results` 通过（76 文件、289 个链接及输入，0 断链），`git diff --check` 退出 0，无空白错误；Git autocrlf 提示仍为现有配置的正常转换提示。
+- 详细本地证据位于 data/closeout-artifact-sha256.json、data/closeout-weights.log、data/closeout-build.log、data/closeout-pytest-retry.log、data/closeout-deployment.log、data/closeout-playwright.log、data/closeout-cli.log、data/closeout-cmd-fallback.log。原有工作区未提交改动保留，由外层统一复测及提交推送。本轮未提交、未推送。
+
+# 2026-12-22 · 单细胞工作台检查器精简验收
+
+- 三段分析面板按预测与概率、人工审核、质量与实测指标排列。候选七阶段 / 四阶段切换按实际概率合并 M，完整七阶段概率、TreeSHAP、双通道配对和适用性集中于预测区。顶部简短复核理由与唯一详情折叠去重；窄屏抽屉关闭时保留审核入口。
+- 一键审核通过确认、采用、排除、无法判断、Ctrl + Enter、同通道待审推进及项目导出/恢复断言。确认与采用自动写入 `checked=true`，既有项目格式保持兼容。分组、配对与备注默认折叠且支持摘要回显。模型重分析从适用性折叠触发，模拟 503 后保留原测量与具体错误理由，重试恢复成功。分割修正和处理历史收进全部实测指标。
+- `npm --prefix frontend run build`（系统 Node 调用 npm-cli.js）退出码 0，vue-tsc 与 Vite 构建通过，既有 Three.js / ECharts 分包超过 500 kB 提示仍存在。
+- 现有 API 8011 及 Vite 5173，执行 `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.ts --workers=2`，最终全量 **37 passed，0 failed（1.9 min）**。同步 experiments、field、imports、workflow、titanium 五份 spec，原有 P0 及其他流程全部通过。三种视口 1366×768、1920×1080、390×844 的检查器及关键容器无横向溢出。
+- 生产 dist 通过 8011 直接复查实际 #32898 明场及配对荧光图。明场默认桌面检查器可滚动内容区域实测 335×479 px，scrollWidth=335、scrollHeight=479；390 px 移动抽屉区域 339×483 px，scrollWidth=339、scrollHeight=483。配对样本三视口在默认及展开分组折叠时均为 0 个横向溢出容器。目视核对默认三段、配对卡及低频表单。截图位于本地 data/inspector-final-desktop.png、data/inspector-final-mobile.png、data/inspector-final-more.png、data/inspector-final-paired-mobile.png。
+- SHA-256 修改前后逐文件比对 artifacts/ 全部 55 个文件及 docs/artifact-integrity.json 共 **56 个文件，0 变更**。既有清单 6 项全部匹配，清单自身 SHA-256 为 `8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74`。
+- 已同步 DESIGN、工作台界面契约、快速上手与双语 README。日志与逐文件哈希证据位于本地 data/inspector-build.log、data/inspector-playwright.log、data/inspector-artifact-sha256.json。
+
 # 2026-12-22 · 三项单细胞与视野实操修复验收
 
 - CHO DIC/明场：默认 diameter=None 由 21 px / 61 框（60 非边界）改善为 **58 px / 24 框（23 非边界）**；显式 68 px 仍为 22 框（21 非边界）。采用初始局部对比度估算与低实心度时的自适应梯度包络闭合、孔洞填充及紧凑连通域等效直径中位数。单独估算三次 486、538、551 ms；目视核对 data/hard-fixes-cho-overlay.png，分散细胞得到完整裁剪范围，少量相邻/接触细胞仍需核对合框或拆分。半径 16 px 合成图仍为单框、直径 28–36 px；荧光真实视野默认维持 10 px / 311 框（279 非边界）。

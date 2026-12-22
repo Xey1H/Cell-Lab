@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-platform-verify:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install OpenMP (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgomp1
+      - name: Install OpenMP (macOS)
+        if: runner.os == 'macOS'
+        run: brew install libomp
+      - run: python -m pip install -r requirements.txt
+      - run: python scripts/weights.py
+      - run: python -m pytest backend -q
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run build
+      - run: python scripts/check_deployment.py
+      - run: python -I _tools/links.py --skip test-results
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t cellcyclelab:ci .
+      - run: docker run --rm cellcyclelab:ci python -m backend.cli predict examples/paired_cells --modality brightfield --out /tmp/out.csv

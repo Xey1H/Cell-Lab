@@ -35,9 +35,11 @@ test('paired import, evidence, decisions and channel-specific reports',async({pa
   await page.screenshot({path:'data/new-review.png'});
   await expect(page.getByRole('button',{name:'相似真实案例'})).toHaveCount(0);
   await button('关闭明场对照').click();
-  await page.locator('.review-form select').selectOption('G2');
-  await page.locator('.review-form textarea').fill('<img src=x>核对');
-  await page.locator('.review-form input[type=checkbox]').check();
+  await page.getByLabel('人工阶段标签').selectOption('G2');
+  await expect(page.locator('.review-more')).not.toHaveAttribute('open','');
+  await page.locator('.review-more summary').click();
+  await page.locator('.review-more textarea').fill('<img src=x>核对');
+  await expect(page.locator('.review-shortcut')).toHaveText('Ctrl + Enter 确认并下一张');
   await page.keyboard.press('Control+Enter');
   await expect(page.locator('.evidence-meta').first()).toContainText('34551');
   await button('排除样本').click();
@@ -82,8 +84,10 @@ test('manual pairing, unresolved decisions and project sample inclusion',async({
   await input.setInputFiles(image(32898,4));
   await expect(page.locator('.batch-toolbar')).toContainText('2 / 2');
   await page.locator('.batch-cell').last().click();
+  await page.locator('.review-more summary').click();
   await page.getByLabel('关联同一细胞').selectOption({label:'32898_Ch3.ome.jpg · 未分组'});
   await expect(page.locator('.channel-link')).toContainText('预测分歧');
+  await expect(page.locator('.review-more summary')).toContainText('已配对');
   await page.locator('.channel-link button').click();
   await expect(page.locator('.channel-link')).toContainText('Telophase');
   await page.getByRole('button',{name:'无法判断'}).click();

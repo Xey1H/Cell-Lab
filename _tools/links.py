@@ -9,7 +9,8 @@ Checks every .md file outside dot-folders, node_modules/, _archive/, _templates/
 folder named with --skip:
   - markdown links [text](path), .md paths in consumes: / produces: frontmatter, and import
     lines such as @AGENTS.md (the one-line pointers CLAUDE.md and GEMINI.md hold).
-    Web links, #anchors, {placeholders} and [[wikilinks]] are not checked.
+    Markdown heading anchors and explicit HTML IDs are checked. Web links,
+    {placeholders} and [[wikilinks]] are not checked.
   - backticked paths in list items under an Inputs heading, relative to the file or to ROOT.
     A reference (every-run) input must exist; any other input passes if its folder exists,
     since this run's output may not be made yet.
@@ -74,6 +75,23 @@ def lines_outside_fences(body):
             yield line
 
 
+def markdown_anchors(text):
+    """Return GitHub-style heading anchors, including duplicate suffixes."""
+    _, body = front_matter(text)
+    anchors = set()
+    for line in lines_outside_fences(body):
+        heading = HEADING.match(line)
+        if heading:
+            slug = re.sub(r"[^\w\- ]", "", heading.group(2).lower()).replace(" ", "-")
+            anchor, number = slug, 1
+            while anchor in anchors:
+                anchor = f"{slug}-{number}"
+                number += 1
+            anchors.add(anchor)
+        anchors.update(re.findall(r'<(?:a|[a-z][a-z0-9]*)\b[^>]*?\b(?:id|name)=["\']([^"\']+)["\']', line, re.I))
+    return anchors
+
+
 def looks_like_path(s):
     if any(c in s for c in "{}<>*?|") or re.match(r"^[a-z]+:", s):
         return False
@@ -95,16 +113,24 @@ def main():
     files = sorted(f for f in root.rglob("*.md")
                    if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
     broken, nodes, edges, checked = [], [], [], 0
+    anchor_cache = {}
 
     def link(f, rel, target):
         nonlocal checked
-        if re.match(r"^[a-z]+:", target) or target.startswith("#") or "{" in target:
-            return  # web link, anchor, or a template's {placeholder}
+        if re.match(r"^[a-z]+:", target) or "{" in target:
+            return  # web link or a template's {placeholder}
         checked += 1
-        path = (f.parent / urllib.parse.unquote(target.split("#")[0])).resolve()
+        location, _, fragment = target.partition("#")
+        path = (f.parent / urllib.parse.unquote(location)).resolve() if location else f.resolve()
         if not path.exists():
             broken.append(f"{rel}: {target}")
-        elif path.suffix == ".md" and path != f.resolve():
+            return
+        if fragment and path.suffix.lower() == ".md":
+            if path not in anchor_cache:
+                anchor_cache[path] = markdown_anchors(path.read_text(encoding="utf-8-sig", errors="replace"))
+            if urllib.parse.unquote(fragment) not in anchor_cache[path]:
+                broken.append(f"{rel}: {target}")
+        if path.suffix == ".md" and path != f.resolve():
             try:
                 edges.append((rel, Path(os.path.relpath(path, root)).as_posix()))
             except ValueError:  # another drive

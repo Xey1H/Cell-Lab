@@ -14,7 +14,8 @@ from .library import router as projects_router
 from .model_catalog import catalog
 
 from . import joint
-app = FastAPI(title='CellCycleLab',version='0.5.0')
+app = FastAPI(title='CellCycleLab', version='0.5.0',
+              description='Local microscopy analysis for cell-cycle screening, single-cell measurements, paired-channel inference, and experimental statistics.')
 app.include_router(projects_router)
 app.include_router(experiment_router)
 predictor = Predictor()

@@ -47,7 +47,6 @@ const visibleDiagram = computed(() => showDiagram.value && view.value !== 'origi
 const layers=ref(defaultLayers()),membrane=ref(.16),nucleus=ref(.13),rotate=ref(false),motion=ref(false),labels=ref(false),fluorescent=ref(params.get('mode')==='fluorescence'),highlight=ref('');
 const sidebar=ref(innerWidth>1000),inspectorOpen=ref(false),busy=ref(false),query=ref(''),evidence=ref(true),panelWidth=ref(336),presentation=ref(false),cameraPreset=ref<'perspective'|'front'|'side'|'top'>('perspective');
 const webglReady = ref(false), drawOnOpen = ref(false), reviewForm = ref<HTMLElement>();
-const originalView = ref<HTMLElement>();
 const idle = computed(() => !active.value && !visibleDiagram.value && !busy.value);
 const layersAvailable = computed(() => visibleDiagram.value && (view.value === '2d' || webglReady.value));
 const compactViewport = ref(matchMedia('(max-width: 760px)').matches);
@@ -59,14 +58,32 @@ const background=ref('transparent'),resolution=ref(1920),playing=ref(false);let 
 const info=computed(()=>biology[stage.value]);const pred=computed(()=>result.value?.prediction);const measured=computed(()=>result.value?.features);
 const conflictWarning=computed(()=>active.value&&conflict(active.value));
 const pendingReview = computed(() => !busy.value && !!active.value && requiresReview(active.value) && !active.value.reviewed);
-const reviewDetails = computed(() => [...new Set([...(pred.value?.review_reasons ?? []), ...(result.value?.quality.warnings ?? [])])]);
-const topCandidates = computed(() => {
-  if(outside.value)return [];
-  const prediction = pred.value;
-  return prediction
-    ? stages.map(stage => ({stage, probability:prediction.probabilities[stage]})).sort((a,b) => b.probability-a.probability).slice(0,2)
-    : [];
+const reviewDetails = computed(() => {
+  const error = active.value?.error;
+  return [...new Set([
+    ...(error && (pred.value || visibleDiagram.value) ? [error] : []),
+    ...(gate.value?.reasons ?? []), ...(pred.value?.review_reasons ?? []), ...(result.value?.quality.warnings ?? []),
+  ])];
 });
+const reviewSummary = computed(() => {
+  if (active.value?.error) return '样本处理失败';
+  if (partner.value && active.value && pairStatus(active.value)==='预测分歧') return '两个通道预测不同，请核对配对原图';
+  if (validation.value?.['f1-score']===0) return '该阶段测试 F1 为零，请独立判读';
+  if (validation.value && validation.value.support<30) return '该阶段测试样本少，请核对原图';
+  return reviewDetails.value[0] || (pred.value?'对照原图与轮廓确认':'尚无模型预测');
+});
+const remainingReviewDetails = computed(() => reviewDetails.value.filter(reason =>
+  !(pendingReview.value && !conflictWarning.value && reason===reviewSummary.value)
+));
+const topCandidates = computed(() => {
+  const prediction = pred.value;
+  if (outside.value || !prediction) return [];
+  const candidates: {stage:Stage|'M';probability:number}[] = (four.value?stages.slice(0,3):stages)
+    .map(stage => ({stage, probability:prediction.probabilities[stage]}));
+  if (four.value) candidates.push({stage:'M',probability:mitoticProbability.value});
+  return candidates.sort((a,b) => b.probability-a.probability).slice(0,2);
+});
+function candidateName(stage:Stage|'M') { return stage==='M'?'分裂期':biology[stage].zh; }
 const pairedBrightfield = computed(() => {
   const other=partner.value;
   if (isFluorescence.value && other && !other.error && other.result && result.value &&
@@ -78,7 +95,11 @@ const base=ref(false),cut=ref(100),four=ref(false),jointBusy=ref(false);
 const gate=computed(()=>result.value?.applicability);
 const outside=computed(()=>gate.value?.status==='out_of_domain'||gate.value?.status==='rejected');
 watch(outside,v=>{if(v)setView('original')});
-const coarse=computed(()=>pred.value?.decision?.fallback||four.value&&pred.value?.decision?.coarse==='M');
+const mitoticProbability=computed(()=>pred.value?.four_phase_summary?.M ??
+  stages.slice(3).reduce((sum,s)=>sum+(pred.value?.probabilities[s]??0),0));
+const coarse=computed(()=>pred.value?.decision?.fallback||four.value&&topCandidates.value[0]?.stage==='M');
+const displayedStage=computed(()=>four.value?topCandidates.value[0]?.stage:pred.value?.stage);
+const displayedProbability=computed(()=>coarse.value?mitoticProbability.value:four.value?topCandidates.value[0]?.probability:pred.value?.max_probability);
 const loft=computed(()=>{
   const row=active.value,r=result.value;if(!row||!r)return;
   const other=partner.value?.result;
@@ -141,12 +162,6 @@ async function goToReview() {
   await nextTick();
   reviewForm.value?.scrollIntoView({ block: 'nearest' });
   reviewForm.value?.querySelector('select')?.focus({ preventScroll: true });
-}
-async function showReviewEvidence() {
-  if (view.value === 'original') return;
-  setView('original');
-  await nextTick();
-  originalView.value?.focus({ preventScroll: true });
 }
 function previewStage(next: Stage) {
   previewOnly.value = true;
@@ -357,16 +372,16 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
             </div>
           </div>
         </section>
-        <div v-if="active&&(view==='original'||!compactViewport)" v-show="view==='original'" ref="originalView"
+        <div v-if="active&&(view==='original'||!compactViewport)" v-show="view==='original'"
              class="original-host" tabindex="-1" role="region" aria-label="原图与轮廓">
-          <section v-if="isFluorescence&&compactViewport&&(topCandidates.length||pendingReview)" class="signal-mobile-review" aria-label="荧光预测与复核">
+          <section v-if="isFluorescence&&compactViewport&&!inspectorOpen&&(topCandidates.length||pendingReview||conflictWarning)" class="signal-mobile-review" aria-label="荧光预测与复核">
             <div v-if="topCandidates.length" class="signal-mobile-candidates">
               <span v-for="candidate in topCandidates" :key="candidate.stage">
-                {{biology[candidate.stage].zh}} <strong>{{(candidate.probability*100).toFixed(1)}}%</strong>
+                {{candidateName(candidate.stage)}} <strong>{{(candidate.probability*100).toFixed(1)}}%</strong>
               </span>
             </div>
             <button v-if="pendingReview||conflictWarning" type="button" class="quiet" @click="goToReview"><AlertTriangle :size="13"/>去审核</button>
-            <p v-if="pendingReview&&reviewDetails.length">{{reviewDetails[0]}}</p>
+            <p v-if="pendingReview">{{reviewSummary}}</p>
           </section>
           <EvidencePanel large :record="active" :comparison="pairedBrightfield" :start-drawing="drawOnOpen" @updated="pred&&(stage=pred.stage)"/>
         </div>
@@ -390,13 +405,13 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
      <div class="summary-source">阶段识别结果</div>
      <button v-if="active?.error" class="secondary" @click="splitField">转视野分析 · 拆分或检查通道</button>
      <h1>{{active?.error||gate?.status==='rejected'?'图像不合格':'暂无阶段预测'}}</h1>
-     <p class="model-caption">{{active?.error || (gate?.status==='rejected'?gate.reasons.join(' · '):result?'已保留测量，当前模型不可用。':'等待分析。')}}</p>
+     <p class="model-caption">{{active?.error || (gate?.status==='rejected'?'请核对图像质量与适用性。':result?'已保留测量，当前模型不可用。':'等待分析。')}}</p>
    </div>
    <div v-else class="prediction-summary">
      <div class="summary-source"><span>{{pred&&active?outcome(active)+' '+finalStage(active):'阶段结构示意'}}</span><span v-if="pred" class="source-predicted">{{active?.reviewed?'原预测':'预测'}} · Predicted</span></div>
      <div class="prediction-title">
-       <div><h1>{{outside?'仅保留实测':coarse?'分裂期 M':pred?biology[pred.stage].zh:info.zh}}</h1><div class="stage-caption"><span class="stage-en">{{outside?'超出模型训练分布，不自动定级':coarse&&pred&&stages.indexOf(pred.stage)<3?pred.decision!.candidates.join(' / '):pred?.stage||stage}}</span><small v-if="coarse&&!outside">子阶段待复核</small></div></div>
-       <div v-if="pred" class="prob-value"><template v-if="!outside">{{((coarse?pred.decision!.m:pred.max_probability)*100).toFixed(1)}}<small>%</small></template>
+       <div><h1>{{outside?'仅保留实测':coarse?'分裂期 M':displayedStage?candidateName(displayedStage):info.zh}}</h1><div class="stage-caption"><span class="stage-en">{{outside?'超出模型训练分布，不自动定级':coarse?'四个分裂子期合并':displayedStage||stage}}</span><small v-if="pred?.decision?.fallback&&!outside">子阶段待复核</small></div></div>
+       <div v-if="pred" class="prob-value"><template v-if="!outside">{{((displayedProbability??0)*100).toFixed(1)}}<small>%</small></template>
          <button class="prediction-info" aria-label="查看模型与测试依据"><Info :size="16"/>
            <span role="tooltip">
              {{result?.model_info?.name}} · {{result?.model_info?.version}} {{modelVersion&&result?.model_info?.version!==modelVersion?'（旧版）':''}}<br/>
@@ -411,21 +426,43 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
    <div v-if="!busy&&(pendingReview||conflictWarning)" class="review-alert" :class="{'reference-conflict':conflictWarning}">
      <AlertTriangle :size="15" aria-hidden="true"/>
      <span v-if="conflictWarning">参考 {{active?.reference}} / 预测 {{pred?.stage}}<small>{{active?.reviewed?'已人工审核':'标签不一致'}}</small></span>
-     <span v-else>建议人工复核<small>{{active?.error?'样本处理失败':partner&&active&&pairStatus(active)==='预测分歧'?'两个通道预测不同，请核对配对原图':validation?.['f1-score']===0?'该阶段测试 F1 为零，请独立判读':validation?.support<30?'该阶段测试样本少，请核对原图':reviewDetails.length?reviewDetails[0]:pred?'对照原图与轮廓确认':'尚无模型预测'}}</small></span>
-     <button type="button" @click="goToReview">去审核</button>
+     <span v-else>建议人工复核<small>{{reviewSummary}}</small></span>
    </div>
    <div class="inspector-tabs"><button :class="{active:tab==='analysis'}" @click="tab='analysis'"><SlidersHorizontal :size="13"/>分析</button><button :class="{active:tab==='layers'}" :disabled="!layersAvailable" @click="tab='layers'"><Layers :size="13"/>图层</button><button :class="{active:tab==='export'}" @click="tab='export'"><Download :size="13"/>导出</button></div>
    <div v-if="!busy" :key="active?.id" class="inspector-content scroll">
     <template v-if="tab==='analysis'">
-      <div v-if="pred?.decision&&!outside" class="batch-toolbar mode-tools">
-        <button @click="four=!four">{{four?'四阶段稳健':'七阶段精细'}}</button>
-      </div>
-      <details v-if="gate" class="inspector-group">
-        <summary>适用性 · {{({analyzable:'可分析',review_recommended:'建议复核',out_of_domain:'超出范围',rejected:'图像不合格'})[gate.status]}}</summary>
-        <p>{{gate.reasons.join(' · ')}}</p>
-        <p>清晰度 {{gate.focus.toFixed(1)}} · 信噪比 {{gate.snr.toFixed(1)}} · 边界 {{(100*gate.border).toFixed(1)}}% · 偏心 {{gate.offset.toFixed(2)}} · 次目标 {{gate.secondary.toFixed(2)}} · 饱和 {{gate.saturation.toFixed(2)}} · 越界特征 {{gate.ood==null?'未知':(gate.ood*100).toFixed(0)+'%'}}</p>
-        <button class="secondary" @click="splitField">转视野拆分</button>
-        <button class="secondary" @click="setView('original')">核对分割与曝光</button>
+      <section v-if="pred&&!outside" class="inspector-group candidate-group">
+        <div class="candidate-heading">
+          <h2>候选阶段</h2>
+          <div class="segmented" role="group" aria-label="阶段粒度">
+            <button type="button" :class="{active:!four}" :aria-pressed="!four" @click="four=false">七阶段</button>
+            <button type="button" :class="{active:four}" :aria-pressed="four" @click="four=true">四阶段</button>
+          </div>
+        </div>
+        <div v-for="candidate in topCandidates" :key="candidate.stage" class="candidate">
+          <strong>{{candidateName(candidate.stage)}} <small>{{candidate.stage}}</small></strong>
+          <span class="candidate-track"><i :style="{width:candidate.probability*100+'%'}"></i></span>
+          <b>{{(candidate.probability*100).toFixed(1)}}%</b>
+        </div>
+        <p class="muted" v-if="active&&localCandidate(active)">本地适配候选 · {{localCandidate(active)}}</p>
+        <details><summary>完整七阶段概率</summary><small v-if="four||coarse" class="muted">M 为四个分裂子期概率之和。</small><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
+        <details v-if="result?.explanation?.length" class="tree-shap">
+          <summary>单样本预测依据 · TreeSHAP</summary>
+          <small>{{pred.stage}} · {{isFluorescence?'校准前类别得分':'子模型原始得分加权，非概率分解'}} · 蓝色支持，金色反向</small>
+          <div v-for="v in result.explanation" :key="v.name">
+            <small>{{featureLabels[v.name]||v.name}} {{v.value?.toFixed(3)}} · {{v.contribution.toFixed(3)}}</small>
+            <i :style="{display:'block',height:'4px',width:Math.abs(v.contribution)/Math.max(...result.explanation.map(t=>Math.abs(t.contribution)))*50+'%',marginLeft:'50%',transform:v.contribution<0?'translateX(-100%)':'',background:v.contribution<0?'var(--warning)':'var(--accent)'}"></i>
+          </div>
+        </details>
+      </section>
+      <details v-if="active" class="inspector-group applicability-details">
+        <summary>适用性 / 复核详情<span v-if="gate" class="detail-status">{{({analyzable:'可分析',review_recommended:'建议复核',out_of_domain:'超出范围',rejected:'图像不合格'})[gate.status]}}</span></summary>
+        <ul v-if="remainingReviewDetails.length"><li v-for="reason in remainingReviewDetails" :key="reason">{{reason}}</li></ul>
+        <p v-if="gate">清晰度 {{gate.focus.toFixed(1)}} · 信噪比 {{gate.snr.toFixed(1)}} · 边界 {{(100*gate.border).toFixed(1)}}% · 偏心 {{gate.offset.toFixed(2)}} · 次目标 {{gate.secondary.toFixed(2)}} · 饱和 {{gate.saturation.toFixed(2)}} · 越界特征 {{gate.ood==null?'未知':(gate.ood*100).toFixed(0)+'%'}}</p>
+        <div class="applicability-actions">
+          <button v-if="gate" class="secondary" @click="splitField">转视野拆分</button>
+          <button class="quiet model-refresh" aria-label="使用当前模型重新分析" :disabled="busy||projectBusy||!modelReady" @click="rerun"><RotateCcw :size="13"/>重新分析</button>
+        </div>
       </details>
       <section v-if="active&&partner" class="inspector-group pair-compact">
         <div class="channel-link">
@@ -435,48 +472,24 @@ onBeforeUnmount(()=>{narrowScreen.removeEventListener('change',adaptSidebar);com
         <p v-if="active.joint">联合候选 · {{active.joint.decision?.fallback?'分裂期 M':active.joint.stage}} · {{(100*(active.joint.decision?.fallback?active.joint.decision.m:active.joint.max_probability)).toFixed(1)}}%</p>
         <small v-if="isFluorescence&&partner.result&&!pairedBrightfield">两图尺寸不同，仅支持切换查看。</small>
       </section>
-      <section v-if="pred&&!outside" class="inspector-group candidate-group">
-        <h2>候选阶段</h2>
-        <div v-for="candidate in topCandidates" :key="candidate.stage" class="candidate">
-          <strong>{{biology[candidate.stage].zh}} <small>{{candidate.stage}}</small></strong>
-          <span class="candidate-track"><i :style="{width:candidate.probability*100+'%'}"></i></span>
-          <b>{{(candidate.probability*100).toFixed(1)}}%</b>
-        </div>
-        <p class="muted" v-if="active&&localCandidate(active)">本地适配候选 · {{localCandidate(active)}}</p>
-
-      </section>
       <section v-if="active" ref="reviewForm" class="inspector-group review-form" aria-label="人工审核">
-        <h2>人工审核 <span v-if="!pred">{{outcome(active)}} {{finalStage(active)}}</span><button v-if="!compactViewport&&view!=='original'" class="quiet review-evidence-link" type="button" @click="showReviewEvidence"><ImageIcon :size="14"/>查看原图与轮廓</button></h2>
+        <h2>人工审核 <span v-if="!pred">{{outcome(active)}} {{finalStage(active)}}</span></h2>
         <ReviewActions :sample="active"/>
-        <details v-if="reviewDetails.length||active.error"><summary>查看复核依据</summary><p v-if="active.error">{{active.error}}</p><ul><li v-for="reason in reviewDetails" :key="reason">{{reason}}</li></ul></details>
-        <button class="quiet model-refresh" aria-label="使用当前模型重新分析" :disabled="busy||projectBusy||!modelReady" @click="rerun"><RotateCcw :size="13"/>重新分析</button>
       </section>
-      <section v-if="pred&&!outside" class="inspector-group prediction-detail">
-        <details v-if="result?.explanation?.length" class="tree-shap">
-          <summary>单样本预测依据 · TreeSHAP</summary>
-          <small>{{pred.stage}} · {{isFluorescence?'校准前类别得分':'子模型原始得分加权，非概率分解'}} · 蓝色支持，金色反向</small>
-          <div v-for="v in result.explanation" :key="v.name">
-            <small>{{featureLabels[v.name]||v.name}} {{v.value?.toFixed(3)}} · {{v.contribution.toFixed(3)}}</small>
-            <i :style="{display:'block',height:'4px',width:Math.abs(v.contribution)/Math.max(...result.explanation.map(t=>Math.abs(t.contribution)))*50+'%',marginLeft:'50%',transform:v.contribution<0?'translateX(-100%)':'',background:v.contribution<0?'var(--warning)':'var(--accent)'}"></i>
-          </div>
-        </details>
-        <details><summary>完整七阶段概率</summary><small v-if="coarse" class="muted">M 为四个分裂子期概率之和。</small><div v-for="s in stages" :key="s" class="prob-row"><span>{{s}}</span><div><i :style="{width:(pred.probabilities[s]*100)+'%'}"></i></div><b>{{(pred.probabilities[s]*100).toFixed(1)}}%</b></div></details>
-      </section>
-      <section v-if="measured&&result?.segmentation?.modified&&active?.history?.length" class="inspector-group revision">
-        <h2>分割修正 <span>上次 → 当前</span></h2>
-        <div v-for="key in visibleFeatures" :key="key"><small>{{featureLabels[key]}}</small><b>{{active.history.at(-1)?.result.features[key]?.toFixed(2)}} → {{measured[key]?.toFixed(2)}}</b></div>
-        <small v-if="isFluorescence">测量与预测已按新轮廓重算，请结合原图复核。</small>
-      </section>
-      <section v-if="measured" class="inspector-group">
+      <section v-if="measured" class="inspector-group measured-group">
         <h2>质量与关键测量 <span>Measured</span></h2>
-        <template v-if="measured">
-          <dl class="measurement-grid"><div v-for="key in visibleFeatures" :key="key"><dt>{{featureLabels[key]}}</dt><dd>{{measured[key]?.toFixed(key==='regions'?0:key==='mean_gray'?2:key==='area_px2'||key==='foreground_px2'?1:3)??'—'}}</dd></div></dl>
-          <p v-if="active?.pixelSize&&(measured.area_px2||measured.foreground_px2)" class="calibrated-size">{{isFluorescence?'标定荧光前景':'标定面积'}} {{((measured.area_px2??measured.foreground_px2??0)*active.pixelSize**2).toFixed(2)}} μm² <template v-if="!isFluorescence"> · 周长 {{((measured.perimeter_px||0)*active.pixelSize).toFixed(2)}} μm</template> <small>用户标定</small></p>
-        </template>
-        <p v-else class="inline-empty">导入图像后，先检查分割与实测指标。</p>
+        <dl class="measurement-grid"><div v-for="key in visibleFeatures" :key="key"><dt>{{featureLabels[key]}}</dt><dd>{{measured[key]?.toFixed(key==='regions'?0:key==='mean_gray'?2:key==='area_px2'||key==='foreground_px2'?1:3)??'—'}}</dd></div></dl>
+        <p v-if="active?.pixelSize&&(measured.area_px2||measured.foreground_px2)" class="calibrated-size">{{isFluorescence?'标定荧光前景':'标定面积'}} {{((measured.area_px2??measured.foreground_px2??0)*active.pixelSize**2).toFixed(2)}} μm² <template v-if="!isFluorescence"> · 周长 {{((measured.perimeter_px||0)*active.pixelSize).toFixed(2)}} μm</template> <small>用户标定</small></p>
       </section>
-      <details v-if="active?.history?.length" class="inspector-group"><summary>处理历史 · 保留原始测量</summary><div v-for="(entry,i) in active.history" :key="i" class="history-row"><p>{{entry.result.segmentation?.method||'自动处理'}} · {{entry.result.prediction?.stage||'未预测'}}</p><small>{{new Date(entry.recorded).toLocaleString()}}</small><button class="quiet" @click="restoreMeasurement(active,i)">恢复这一结果</button></div></details><details v-if="measured" class="inspector-group"><summary>全部实测指标</summary><div v-for="(v,k) in measured" :key="k" class="feature-row"><span>{{featureLabels[k]||k}}</span><b>{{v?.toFixed(3)??'—'}}</b></div></details>
-     <section v-if="showDiagram" class="inspector-group biology"><h2>{{info.title}}</h2><p>{{info.description}}</p><div class="dna-note"><span>典型二倍体 DNA 含量</span><b>{{info.dna}}</b></div></section>
+      <details v-if="measured" class="inspector-group measured-details">
+        <summary>全部实测指标</summary>
+        <div v-for="(v,k) in measured" :key="k" class="feature-row"><span>{{featureLabels[k]||k}}</span><b>{{v?.toFixed(3)??'—'}}</b></div>
+        <div v-if="measured&&result?.segmentation?.modified&&active?.history?.length" class="revision">
+          <h2>分割修正 <span>上次 → 当前</span></h2>
+          <div v-for="key in visibleFeatures" :key="key"><small>{{featureLabels[key]}}</small><b>{{active.history.at(-1)?.result.features[key]?.toFixed(2)}} → {{measured[key]?.toFixed(2)}}</b></div>
+        </div>
+        <details v-if="active?.history?.length" class="measurement-history"><summary>处理历史 · 保留原始测量</summary><div v-for="(entry,i) in active.history" :key="i" class="history-row"><p>{{entry.result.segmentation?.method||'自动处理'}} · {{entry.result.prediction?.stage||'未预测'}}</p><small>{{new Date(entry.recorded).toLocaleString()}}</small><button class="quiet" @click="restoreMeasurement(active,i)">恢复这一结果</button></div></details>
+      </details>
 
     </template>
     <template v-else-if="tab==='layers'">

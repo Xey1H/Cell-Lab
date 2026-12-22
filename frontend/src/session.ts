@@ -180,6 +180,7 @@ export function pairStatus(item: CellRecord) {
 export function requiresReview(item:CellRecord){return !!(item.field||pairStatus(item)==='预测分歧'||item.error||!item.result?.prediction||item.reference&&item.reference!==item.result.prediction.stage||item.result.prediction.uncertain||item.result.quality.status!=='ok');}
 export function conflict(item:CellRecord){return !!(item.reference&&item.result?.prediction&&item.reference!==item.result.prediction.stage);}
 
+// Preserve checked from older projects; manual stage confirmation sets it directly.
 export function canAdopt(s:CellRecord){
   const version=recordModality(s)==='brightfield'?health.value?.model_version:health.value?.fluorescence_version;
   return !!version && s.result?.model_info?.version===version && !s.checked && !s.notes &&
