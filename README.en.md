@@ -1,76 +1,102 @@
+<div align="center">
+
 # CellCycleLab
 
-[简体中文](README.md) · **English**
+**Local-First Brightfield & Nuclear-Fluorescence Cell-Cycle Microscopy Workbench**
 
 [![CI](https://github.com/Xey1H/Cell-Lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Xey1H/Cell-Lab/actions/workflows/ci.yml)
-[![Code: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
-[![BBBC048 data and weights: CC BY-NC-SA 3.0](https://img.shields.io/badge/BBBC048%20data%20%26%20weights-CC%20BY--NC--SA%203.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/3.0/)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
-[![Node.js 24](https://img.shields.io/badge/Node.js-24-green.svg)](https://nodejs.org/)
-[![Docker](https://img.shields.io/badge/Docker-supported-blue.svg)](Dockerfile)
+[![Code: MIT](https://img.shields.io/badge/Code-MIT-0f766e)](LICENSE)
+[![Data & Weights](https://img.shields.io/badge/Data_%26_Weights-CC_BY--NC--SA_3.0-0369a1)](docs/third-party.md)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
+[![Vue + Three.js](https://img.shields.io/badge/Vue-3.5_%2B_Three.js-42b883?logo=vuedotjs&logoColor=white)](frontend/package.json)
+[![Platform](https://img.shields.io/badge/Platform-Windows_%7C_macOS_%7C_Linux_%7C_Docker-475569)](#quick-start)
+[![Local First](https://img.shields.io/badge/Local--First-No_Login_%C2%B7_Offline_Inference-1d4ed8)](#quick-start)
 
-[Overview](#overview) · [Features](#features) · [Installation](#installation) · [Examples](#example-workflows) · [CLI and API](#command-line-and-api) · [Benchmarks](#models-and-benchmarks) · [Testing](#testing-and-troubleshooting) · [License](#sources-and-license)
+[简体中文](README.md) · **English** · [Quick start](#quick-start) · [Features](#features) · [CLI & API](#input-specifications-cli--rest-api) · [Statistics](#statistical-analysis-circular-trajectory--reproducibility) · [Benchmarks](#dual-channel-fusion-benchmarks--scientific-boundaries) · [Usage guide](docs/quickstart.md) · [Issues](https://github.com/Xey1H/Cell-Lab/issues)
 
-CellCycleLab analyzes brightfield and nuclear fluorescence microscopy images locally, offline. It detects and crops candidate cells in multi-cell fields, segments single cells, measures morphology and intensity, screens cell-cycle stages with calibrated probabilities, and combines paired channels. The workspace supports prioritized manual review, experimental-group statistics, static circular trajectory comparisons and publication figure panels. Use the interactive web workspace or the headless Python CLI for batch inference. Pretrained models and original sample images are included; routine use requires no training dataset.
+</div>
 
-## Overview
+---
+
+In a typical microscopy workflow, you crop cells in Fiji or ImageJ, run separate Python scripts to segment and measure them, then copy classifier outputs into a spreadsheet. A brightfield-only model can mistake a late-mitotic binucleate cell for G2 interphase. Treating dozens of cells from a single field as independent biological replicates also makes group tests vulnerable to pseudoreplication.
+
+**CellCycleLab** brings field detection, single-cell segmentation and pixel measurements, paired-channel registration and temperature-calibrated log-probability fusion into one local workbench. After prioritized manual review, you can compare experimental groups and biological replicates, examine static circular trajectories, and export 300 DPI figures with bilingual Methods recording model SHA-256 digests. A headless Python CLI supports batch screening as well. Routine inference requires no training dataset.
+
+> **All analysis runs locally and offline, with no account or cloud connection. Three frozen pretrained model configurations and original multichannel microscopy examples are included.**
 
 ![Cell 41039 brightfield image, measured outline and illustrative anaphase structure](docs/screenshots/quickstart/anaphase.png)
 
-| Multi-cell field detection | Fluorescence signals and intensity profile |
-| --- | --- |
-| ![Candidate boxes in a fluorescence field](docs/screenshots/quickstart/field.png) | ![Two nuclear regions of Cell 32898](docs/screenshots/quickstart/fluorescence.png) |
-| Feature-space projection and candidate cells | Illustrative G1 structure |
-| ![PCA projection](docs/screenshots/quickstart/projection.png) | ![G1 three-dimensional illustration](docs/screenshots/quickstart/g1.png) |
+*The example above is BBBC048 Cell #41039. The Measured dock on the left shows the brightfield image and segmentation contour. The central Illustrative view constrains the anaphase schematic's outer shape to the measured contour. The right-hand Predicted and Measured inspector presents calibrated probabilities, review actions and morphometrics. The rare-stage review policy retains M (88.1%) as the fallback, with Anaphase leading the seven-stage candidates at 87.6%. The workspace interface is in Chinese; English menu translations are provided below.*
 
-See also the [metaphase illustration](docs/screenshots/quickstart/metaphase.png). The workspace interface is in Chinese; the English guide below gives the corresponding menu names.
+---
 
-The workspace distinguishes three sources of information.
+## Contents
 
-| Label | Source and use |
-| --- | --- |
-| Measured | Pixel measurements from the image and segmentation mask, including area, aspect ratio, intensity and texture. |
-| Predicted | Screening probabilities for G1, S, G2, Prophase, Metaphase, Anaphase and Telophase, with applicability flags for review against the image. |
-| Illustrative | Representative 2D SVG and 3D WebGL cell-cycle structures for teaching and morphological reference. Organelle and chromosome positions follow procedural rules; these views cannot reconstruct the three-dimensional structure of an individual cell from optical sections. |
+- [Why CellCycleLab](#why-cellcyclelab)
+- [Features](#features)
+- [Quick Start](#quick-start)
+- [3-Minute Walkthrough with Real Microscopy Examples](#3-minute-walkthrough-with-real-microscopy-examples)
+- [Input Specifications, CLI & REST API](#input-specifications-cli--rest-api)
+- [Statistical Analysis, Circular Trajectory & Reproducibility](#statistical-analysis-circular-trajectory--reproducibility)
+- [Dual-Channel Fusion, Benchmarks & Scientific Boundaries](#dual-channel-fusion-benchmarks--scientific-boundaries)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Project Layout & Verification](#project-layout--verification)
+- [Citation & License](#citation--license)
+
+---
+
+## Why CellCycleLab
+
+| Analysis problem | ImageJ / Fiji + manual spreadsheets | Ad hoc scripts / single-channel classifier | CellCycleLab (local workbench + CLI) |
+| --- | --- | --- | --- |
+| Field cropping and neighboring cells | Manually select ROIs and track coordinates and calibration | Detection and crops may lose source linkage | OME-TIFF calibration, flat-field correction, watershed, neighbor-instance erasure, QuPath GeoJSON and Fiji 16-bit label TIFF |
+| Late mitosis in brightfield and paired-channel evidence | Compare corresponding images manually | Single-channel predictions miss nuclear evidence | Subpixel phase cross-correlation overlay, inverse-temperature log-probability fusion; seven-stage Macro-F1 rises from 0.511 / 0.714 to **0.806** on 4,698 matched test pairs |
+| Segmentation errors and prediction review | Update measurements manually after contour edits | Masks and predictions can drift apart | Threshold/polygon editing, recomputed 222/50-dimensional features and predictions, TreeSHAP, Top 12 uncertainty/diversity review |
+| Domain shift across experiments | Exclude atypical images by eye | Reuse a classifier on new data as-is | Four-tier applicability gate, frozen-feature L2 logistic local head, source-grouped StratifiedGroupKFold evaluation |
+| Pseudoreplication and statistical rigor | Manually distinguish cells, fields and replicates | Counting cells alone can ignore independence | Four-step QC funnel, cell-level Fisher/Monte Carlo, replicate-level Welch *t*, Mann–Whitney *U*, Kruskal–Wallis and circular correlation |
+| Publication figures and traceable methods | Assemble figures and record parameters by hand | Outputs scattered across run directories | 300 DPI PNG / editable SVG A–B–C panels, .celllab archive, Methods with SHA-256, CLI and reproducible notebook |
+
+---
 
 ## Features
 
-### Field detection and spatial maps
+| Information label | Source and use |
+| --- | --- |
+| **Measured** | Pixel measurements calculated from the image and segmentation mask, including area, aspect ratio, intensity and texture. |
+| **Predicted** | Calibrated screening probabilities for G1, S, G2, Prophase, Metaphase, Anaphase and Telophase, with applicability flags and manual image review. |
+| **Illustrative** | Procedural 2D SVG / 3D WebGL references for cell-cycle structures. Organelle and chromosome positions follow schematic rules. A single image lacks the optical sections required for 3D reconstruction. |
 
-**Field analysis** (视野分析, `/#/field`) accepts PNG, JPEG, and 8-bit or 16-bit TIFF, including multipage OME-TIFF. The limit is 64 MB per file and 16 million pixels per plane. Select a TIFF page (one-based) and grayscale or R/G/B. Isotropic OME physical pixel sizes are read automatically; otherwise enter μm/px manually.
+### 1. Multi-cell field detection and spatial maps
 
-- Flat-field correction reduces background gradients. In brightfield images with low-solidity candidates, adaptive gradient-envelope closing and hole filling estimate the whole-cell diameter. Fluorescence detection uses intensity thresholding. Distance transforms and watershed help separate touching cells.
-- Adjust expected diameter and sensitivity, add or merge boxes, undo edits and select candidates. Redetection replaces manual edits, so tune parameters first. Cropping can erase neighboring automatic instances; signal can also be measured on an aligned auxiliary plane after background correction.
-- Crops are resized to 66 × 66 px, retaining the source image, page, calibration, coordinates and digest. Switch spatial overlays between stage and applicability, and select a cell to open its review record.
-- Export coordinate CSV (top-left origin), QuPath GeoJSON and Fiji 16-bit instance-label TIFF (background 0, instance IDs starting at 1). Manually drawn boxes have no measured instance mask; their edits are preserved in the project.
+- **Field analysis (视野分析, `/#/field`)**: Load PNG, JPEG, 8/16-bit TIFF including multipage OME-TIFF, select a plane and grayscale or R/G/B. Read isotropic OME physical pixel sizes automatically or enter μm/px.
+- **Detection and cropping**: Flat-field correction reduces background gradients. In brightfield, adaptive gradient-envelope closing and hole filling estimate whole-cell diameters for low-solidity candidates. Fluorescence uses intensity thresholding. Distance transforms and watershed help separate touching cells. Adjust diameter and sensitivity, add or merge boxes, undo and select candidates. Redetection replaces manual edits.
+- **Source and neighbors**: Resize crops to 66 × 66 px and retain the source image, digest, page, calibration and coordinates. Erase neighboring automatic instances within crops and measure background-corrected signal from an aligned, same-size auxiliary plane.
+- **Spatial overlays and export**: Switch between original field, detection contours, phase map and applicability/quality. Click cells to inspect review records. Export top-left-origin coordinate CSV, QuPath GeoJSON and Fiji 16-bit instance TIFF (background 0, instance IDs from 1). Manual boxes retain their bounds without a measured instance mask.
 
-### Single-cell workspace and paired channels
+### 2. Single-cell workspace, registration and paired-channel fusion
 
-**Studio** (单细胞工作台, `/#/studio`) accepts single-frame PNG, JPEG and TIFF up to 10 MB, including 16-bit and floating-point grayscale. Fluorescence crops have side lengths of 16–512 px. Other than native 66 × 66 images, crops are padded to square with the edge median, resized and flagged for quality review. The brightfield backend accepts 16–4096 px (up to 16 million pixels), measures the native image and resizes spatial descriptors. The studio offers to transfer images larger than 160 px to field analysis. Both predictors were trained on native 66 × 66 images.
+- **Pixel measurements (Studio, 单细胞工作台, `/#/studio`)**: Brightfield segmentation uses Otsu and foreground polarity. Fluorescence combines Otsu, background and peak intensity. Manual thresholds and polygon drawing (up to two fluorescence regions) recompute measurements, 222/50-dimensional features, applicability, probabilities and TreeSHAP. Review again after edits.
+- **Same-cell channel evidence**: Match Ch3 and Ch4 by common Cell ID or manually pair them. In fluorescence, Brightfield comparison → Overlay → Auto align (明场对照 → 叠加 → 自动对齐) estimates subpixel translation via phase cross-correlation for display. Joint inference combines and calibrates log-probabilities. Review each channel when applicability is outside the supported range.
+- **Per-cell explanations and signal profiles**: TreeSHAP reports contributions to the selected class's raw score, combining both brightfield submodels. The fluorescence profile samples the line between A/B region centroids and links hovering to source pixels.
+- **Structure and review**: The 3D WebGL view uses a smoothed radial approximation of the measured contour to constrain its outer shape. Rotate, zoom, show structure labels, switch to simulated fluorescence and export editable 2D SVG or 3D PNG. Stage preview preserves predictions. The seven/four-stage inspector offers one-click confirmation, corrected adoption, exclusion or undecided status, with a collapsed group, pairing and notes form.
 
-- Brightfield segmentation uses Otsu thresholding and foreground polarity; fluorescence combines Otsu with background and peak intensity. Both support manual thresholds and polygon drawing (up to two fluorescence regions), recalculating measurements, features, probabilities, applicability and TreeSHAP after mask edits. Confirm the result again after editing.
-- Pair Ch3 and Ch4 images of the same cell. In fluorescence, open Brightfield comparison → Overlay → Auto align (明场对照 → 叠加 → 自动对齐). Subpixel phase cross-correlation estimates translation for display. Joint inference combines channel log-probabilities and calibrates them; review individual channels if applicability falls outside the supported range.
-- Per-cell TreeSHAP reports contributions to the selected class's raw score, combining the two brightfield submodels. The fluorescence line profile samples along the centroids of the two bright regions, with hover linking to pixels.
-- The 3D WebGL view uses a smoothed radial approximation of the measured contour to constrain its outer shape. Rotate, zoom, show structure annotations and switch to simulated fluorescence. Export editable 2D SVG or 3D-view PNG. Previewing other stages preserves the original prediction.
+### 3. Prioritized batch review, experimental statistics and circular trajectories
 
-### Batch review and experimental statistics
+- **Batch and statistics (批量与统计, `/#/analysis`)**: Import up to 5,000 images or 2,500 pairs per batch. Four workers process images with checkpoints every 32 results for resume. Page size is 60 records; filter by modality, stage, disagreement, failure or uncertainty.
+- **Priority review**: High-value priority review (高价值优先审核, Top 12) combines uncertainty and morphological diversity. Check low-confidence, conflicting, mitotic and applicability-flagged predictions. Confirmation, corrected adoption, exclusion and undecided status are recorded. `Ctrl + Enter` confirms and advances to the next pending cell of the same modality. Eligible warning-free interphase predictions can be adopted in bulk and reverted.
+- **Experiments and plots**: Summarize formally included stages by channel, group and replicate. Box-gated scatterplots, PCA projection, seven-stage representative filmstrip, integrated-intensity histogram, boxplots, circular trajectories and replicate comparisons support exploration and source review. See [statistics and reproducibility](#statistical-analysis-circular-trajectory--reproducibility).
 
-**Batch and statistics** (批量与统计, `/#/analysis`) accepts up to 5,000 individual images or 2,500 pairs per import, with chunked checkpoints and resume. The review queue's High-value priority review (高价值优先审核, Top 12) combines uncertainty and morphological diversity. Inspect low-confidence, conflicting, mitotic or applicability-flagged predictions. Confirmation, corrected adoption, exclusion and undecided status are saved; `Ctrl + Enter` saves and advances to the next pending cell in the same modality. Eligible interphase predictions can be adopted in bulk and reverted.
+### 4. Model diagnostics and project-specific adaptation
 
-- A four-step QC attrition funnel shows total → QC passed → adopted → included in statistics. Seven-stage composition retains unresolved M separately; four-stage composition merges the four mitotic subphases. Stage proportions include Wilson 95% intervals.
-- Cycle effects include mitotic index (MI), G2/G1 and Jeffreys-smoothed $\log_2\mathrm{FC}$ (0.5 pseudocount per class; double zero omitted). Sample-level comparisons use $\chi^2$, Fisher's exact test for sparse 2 × 2 tables, or fixed-margin Monte Carlo Fisher–Freeman–Halton (seed 73, 9,999 draws, add-one correction).
-- Biological replicates contribute equally to stage proportions. The workspace reports mean, sample standard deviation and replicate points. Independent replicate comparisons use Welch's *t*, Mann–Whitney *U* and Kruskal–Wallis tests. Group tests require manually confirmed labels, complete group assignments and independent observations; multiple cells from a field do not constitute independent replicates.
-- Box-gate scatterplots to inspect thumbnails and return to source fields. Explore PCA features and a 2N/4N reference intensity distribution (shown with at least 20 signals and a lower BIC for a two-Gaussian model).
-- Supervised probability-phase ordering uses a circular mean over seven equidistant stage centers and bounded feature-neighbor refinement. Unsupervised ordering uses the raw PC1/PC2 polar angles of standardized measured features. Jammalamadaka–Sarma circular correlation compares matched angles and is omitted for insufficient or degenerate points. Both are relative orderings of cross-sectional observations.
-- Publication panels A/B/C contain a source field, representative cell and scatterplot or replicate comparison, with SVG, 300 DPI PNG and bilingual captions. The offline HTML report includes statistics, image-level records and Chinese/English Methods with channel, model version, inclusion rules, test results and model SHA-256 verification.
+- **Models and adaptation (模型与微调, `/#/training`)**: Read frozen evaluation reports and show 7 × 7 row-normalized confusion matrices, global feature importance grouped by biology, fusion-weight scans and matched holdout evaluation.
+- **Local adaptation head**: Fit class-balanced L2 logistic regression using frozen 222-dimensional brightfield or 50-dimensional fluorescence features and log-probabilities. Four-stage fitting aggregates M first; older projects without features use probabilities alone. At least three distinct manually confirmed images per class are required. Conflicting duplicate digests abort fitting.
+- **Grouped evaluation and annotation reuse**: When source groups permit, use three-fold `StratifiedGroupKFold` evaluation and out-of-fold temperature calibration. The head stays with the project for comparison on new sources. Export reviewed annotations by modality as a ZIP of images, `labels.csv` and `measurements.csv`, omitting policy-adopted, undecided and excluded records.
 
-### Model diagnostics and project-specific adaptation
+---
 
-**Models and adaptation** (模型与微调, `/#/training`) reads the frozen evaluation reports to display 7 × 7 row-normalized confusion matrices, global importance grouped by biological feature type, fusion-weight scans and matched holdout comparisons.
+## Quick Start
 
-Export reviewed annotations by modality as a ZIP containing images, `labels.csv` and `measurements.csv`. A class-balanced L2 logistic regression head uses frozen 222-dimensional brightfield or 50-dimensional fluorescence features with log-probabilities. Four-stage fitting first aggregates M probabilities; older projects without features use probabilities alone. At least three distinct manually confirmed images per class are required; conflicting duplicate digests abort fitting. Where source groups permit, `StratifiedGroupKFold` provides three-fold evaluation and out-of-fold temperature calibration. The fitted head stays in the project and provides comparisons on new sources.
-
-## Installation
+You need Python 3.11+ and Node.js 24 (including npm). Network access is needed for first-time dependency installation and image builds.
 
 Clone the repository or [download the ZIP](https://github.com/Xey1H/Cell-Lab/archive/refs/heads/main.zip).
 
@@ -79,19 +105,22 @@ git clone https://github.com/Xey1H/Cell-Lab.git
 cd Cell-Lab
 ```
 
-### Docker Compose
+<details open>
+<summary><b>Windows (single-process launcher / PowerShell development)</b></summary>
 
-Install Docker and Compose on Windows, macOS or Linux. From the repository root:
+Install 64-bit Python 3.11+ (CI uses 3.11) and Node.js 24. First-time dependency installation requires internet access.
 
-```sh
-docker compose up --build
+**Single-process launch** (a packaged Windows build with the UI already present can be launched by double-clicking):
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+.\Start-CellCycleLab.cmd
 ```
 
-Open [http://127.0.0.1:8011/](http://127.0.0.1:8011/). The image includes the built UI, backend, sample images and pretrained archive. Project snapshots use the named `projects` volume. Stop with `docker compose down`. The image can also run the CLI directly.
+The launcher tries `py -3.11`, `py -3` and `python` in order to create the virtual environment, installs dependencies and verifies models. Open [http://127.0.0.1:8011/](http://127.0.0.1:8011/) and keep the command window open.
 
-### Windows PowerShell
-
-Install 64-bit Python 3.11+ (CI uses 3.11) and Node.js 24. Initial dependency installation requires internet access.
+**PowerShell development mode**
 
 ```powershell
 py -3.11 -m venv .venv
@@ -103,16 +132,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
 
 If Python 3.11 is unavailable, use `py -3 -m venv .venv` or `python -m venv .venv` after confirming the version is at least 3.11. Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) for development.
 
-For the single-process application, build the UI and run the Windows launcher. A packaged Windows build with the UI already installed can be launched by double-clicking.
+</details>
 
-```powershell
-npm.cmd --prefix frontend run build
-.\Start-CellCycleLab.cmd
-```
-
-The launcher tries `py -3.11`, `py -3` and `python` in order to create the virtual environment, installs dependencies and verifies models. Open port 8011 and keep the command window open.
-
-### macOS
+<details>
+<summary><b>macOS (Homebrew + terminal)</b></summary>
 
 Install Python 3.11+, Node.js 24 and the Homebrew OpenMP runtime used by XGBoost.
 
@@ -127,7 +150,18 @@ npm --prefix frontend ci
 sh scripts/start.sh
 ```
 
-### Linux
+Build and serve UI and API in one process
+
+```sh
+npm --prefix frontend run build
+.venv/bin/python scripts/weights.py
+.venv/bin/python -m uvicorn backend.web:app --host 127.0.0.1 --port 8011
+```
+
+</details>
+
+<details>
+<summary><b>Linux (Ubuntu / Debian and others)</b></summary>
 
 Install Python 3.11+ with venv support and Node.js 24 for your distribution. Follow the [official Node.js installation page](https://nodejs.org/en/download), or run `nvm install 24` and `nvm use 24` if nvm is already installed. On Debian/Ubuntu, install the OpenMP runtime as follows; use the equivalent package on other distributions.
 
@@ -145,20 +179,35 @@ sh scripts/start.sh
 
 If the distribution's default Python is older than 3.11, install a newer interpreter and use it to create the virtual environment. Development on macOS and Linux uses port 5173. Press Ctrl+C to stop.
 
-### Development and production services
-
-| Mode | Processes and ports |
-| --- | --- |
-| Development | Vite on 5173 proxies API calls to Uvicorn on 8011. Frontend source changes reload automatically. |
-| Production | After the frontend build, Uvicorn serves both the UI and API, on 8011 by default. Vite need not run. |
-
-Single-process commands for macOS/Linux follow. On Windows, substitute `.\.venv\Scripts\python.exe` for the interpreter.
+Build and serve UI and API in one process
 
 ```sh
 npm --prefix frontend run build
 .venv/bin/python scripts/weights.py
 .venv/bin/python -m uvicorn backend.web:app --host 127.0.0.1 --port 8011
 ```
+
+</details>
+
+<details>
+<summary><b>Docker Compose (cross-platform offline container)</b></summary>
+
+Install Docker and Compose on Windows, macOS or Linux. From the repository root:
+
+```sh
+docker compose up --build
+```
+
+Open [http://127.0.0.1:8011/](http://127.0.0.1:8011/). The image includes the built UI, backend, sample images and pretrained archive. Project snapshots use the named `projects` volume. Stop with `docker compose down`. The image can also run the CLI directly.
+
+</details>
+
+### Development and production services
+
+| Mode | Processes and ports |
+| --- | --- |
+| Development | Vite on 5173 proxies API calls to Uvicorn on 8011. Frontend source changes reload automatically. |
+| Production | After the frontend build, Uvicorn serves both the UI and API, on 8011 by default. Vite need not run. |
 
 | Configuration | Default and meaning |
 | --- | --- |
@@ -168,7 +217,11 @@ npm --prefix frontend run build
 
 Set the production port with Uvicorn's `--port`. Check [API health](http://127.0.0.1:8011/api/health) after each launch: `model_ready`, `fluorescence_ready` and `joint_ready` should all be true. See [GitHub Actions](https://github.com/Xey1H/Cell-Lab/actions/workflows/ci.yml) for the three-platform CI and Docker build checks.
 
-## Example workflows
+> Keep the terminal open during use. Development uses port 5173; production uses 8011. Press Ctrl+C to stop.
+
+---
+
+## 3-Minute Walkthrough with Real Microscopy Examples
 
 [examples/](examples/README.md) contains two original multi-cell fields and 16 matched pairs (32 BBBC048 images) covering all seven stages. Import the files directly into the running application.
 
@@ -184,7 +237,7 @@ These two fields demonstrate the workflow and lack the per-cell stage ground tru
 ### B. Channel disagreement and joint inference on a paired cell
 
 1. Open Batch and statistics → Batch list (批量与统计 → 批量列表), select Paired channels (双通道配对), then import all 32 JPEGs from [paired_cells](examples/paired_cells/). Filenames such as `32898_Ch3.ome.jpg` and `32898_Ch4.ome.jpg` share the numeric cell ID.
-2. Filter the review queue for channel disagreement and open Cell **#32898**. Its reference stage is Telophase.
+2. Filter the review queue for channel disagreement and open Cell **#32898**. Its reference stage is Telophase. The table shows the frozen seven-stage probabilities; the inspector uses the review-policy fallback M for the rare mitotic subphase.
 
 | Channel | Screening stage | Probability |
 | --- | --- | ---: |
@@ -198,9 +251,29 @@ The two fluorescent regions have centroids 18.8 px apart. Inspect the line profi
 4. Open Experimental statistics (实验统计), review the QC funnel, adopted stage distribution and effects. In Interactive plots and trajectories (交互图表与轨迹), compare supervised probability phases with unsupervised PCA circular ordering and gate individual cells. Run statistical tests on projects with appropriate independent groups and replicates. These curated examples cannot estimate population proportions or serve as independent biological replicates.
 5. Review all records under Details and Methods (明细与 Methods), export CSV, HTML, SVG or generate a figure panel for a project with a source field. Use Project → Save project (.celllab) (项目 → 保存项目) to archive and reopen the analysis.
 
+| Multi-cell detection · candidate selection and spatial QC | Paired review · Cell #32898 nuclear contours and intensity profile |
+| --- | --- |
+| ![Multi-cell detection · candidate selection and spatial QC](docs/screenshots/quickstart/field.png) | ![Paired review · Cell #32898 nuclear contours and intensity profile](docs/screenshots/quickstart/fluorescence.png) |
+
+*The CHO field on the left has 24 detected candidates, with 23 non-border crops analyzed for the spatial phase map. Amber dashed contours require review. The right shows the two nuclei of #32898, the intensity profile, channel disagreement and the fused M fallback (95.9%).*
+
 See the [usage guide](docs/quickstart.md) and [sample reference labels](examples/README.md).
 
-## Command line and API
+---
+
+## Input Specifications, CLI & REST API
+
+### Input formats and size limits
+
+| Analysis entry | Files and capacity | Preprocessing / constraints |
+| --- | --- | --- |
+| Field analysis | PNG, JPEG, 8/16-bit TIFF including OME-TIFF; ≤ 64 MB, ≤ 16 million pixels per plane, shortest side ≥ 16 px | One-based TIFF page, grayscale or R/G/B, automatic isotropic OME calibration or manual μm/px. Plane intensities map to the 0.1 / 99.9 percentiles with min/max fallback; some compressed TIFFs require conversion to uncompressed TIFF. |
+| Brightfield single cells | Single-frame PNG, JPEG, TIFF, ≤ 10 MB; side lengths 16–4096 px, ≤ 16 million pixels | Measure the native image and resize spatial descriptors. Studio suggests field analysis for images larger than 160 px on either side; batch and API accept crops within supported limits. |
+| Nuclear fluorescence single cells | Same single-frame formats, ≤ 10 MB, side lengths 16–512 px | Pad to square with the edge-background median, smoothly resize to 66 × 66; areas, contours and intensities use the normalized crop. Non-training sizes are flagged for review. |
+| Batch / paired import | ≤ 5,000 images / 2,500 pairs per import | Match Ch3 / Ch4 by ID; missing or duplicate channels block the import. Chunked checkpoints support resume; total project size depends on memory and storage. |
+| Projects | .celllab import ≤ 250 MB, decompressed ≤ 512 MB; local SQLite snapshot request ≤ 256 MB | Browser progress, manual local snapshots and archives. SQLite defaults to `data/projects/library.sqlite3`. |
+
+Both single-cell predictors use native 66 × 66 grayscale training crops. High-bit-depth and floating-point grayscale inputs are linearly normalized per image. For pseudocolor RGB or multipage TIFF, select a channel or plane in field analysis first.
 
 ### Headless CLI
 
@@ -257,7 +330,36 @@ python -m pip install jupyterlab
 python -m jupyterlab notebooks/benchmark_and_error_analysis.ipynb
 ```
 
-## Models and benchmarks
+---
+
+## Statistical Analysis, Circular Trajectory & Reproducibility
+
+### Quality control, stage proportions and cycle effects
+
+- **QC attrition funnel**: Total → QC passed → adopted → included in statistics. Seven-stage composition retains unresolved M separately; four-stage G1/S/G2/M composition merges the mitotic subphases. Stage proportions include Wilson 95% confidence intervals.
+- **Cycle effects**: Mitotic index (MI), G2/G1 ratio and Jeffreys-smoothed $\log_2\mathrm{FC}$ (+0.5 pseudocount for each class; double zero omitted).
+- **Cell-level tests**: Compare group contingency counts using $\chi^2$, Fisher's exact test for sparse 2 × 2 tables, or fixed-margin Monte Carlo Fisher–Freeman–Halton (seed 73, 9,999 draws, add-one correction). Tests require manual confirmation, complete group assignments and independent observations.
+- **Biological replicate tests**: Weight each replicate's phase proportions equally and report means, sample standard deviations and replicate points. Independent replicate comparisons use Welch's *t*, Mann–Whitney *U* or Kruskal–Wallis. Cells from a single field cannot be treated as independent biological replicates. Policy adoption suspends group tests. Kruskal–Wallis comparisons for a selected stage require at least two groups with at least two independent replicates each. Small-sample asymptotic p-values are exploratory, and repeated stage tests require additional correction.
+
+### Cross-sectional trajectories and morphology space
+
+- **Scatter gating and bimodal reference**: Exploration includes pending predictions and excludes rejected, out-of-domain and manually excluded cells. Box-gate points to review thumbnails and source fields. PCA uses standardized measured features. Display a 2N/4N reference signal distribution at $n \ge 20$ only when the two-Gaussian model has lower BIC than the single Gaussian.
+- **Supervised and unsupervised comparison**: The probability-phase circular mean uses seven equally spaced phase centers and bounded local feature-neighbor refinement; radius indicates consistency. Unsupervised ordering uses raw PC1/PC2 polar angles of standardized features. Jammalamadaka–Sarma circular correlation compares matched points, with insufficient or degenerate samples omitted. Signal trends use 28 circular bins with neighboring three-bin means, leaving empty windows blank.
+- **Representative cells**: A seven-stage filmstrip shows independent real cells. In the screenshots below the 16 paired examples were manually adopted using their reference stages, populating all seven slots. For fluorescence (n = 16), circular correlation between probability phases and raw PCA angle is about -0.50 (PCA direction can reverse). These static relative angles have no absolute time unit.
+
+| Static circular pseudotime · supervised vs unsupervised PCA | PCA morphology projection · seven-stage real-cell filmstrip |
+| --- | --- |
+| ![Static circular pseudotime · supervised vs unsupervised PCA](docs/screenshots/quickstart/trajectory.png) | ![PCA morphology projection · seven-stage real-cell filmstrip](docs/screenshots/quickstart/projection.png) |
+
+### Publication figures and project archives
+
+- **Publication panels**: For projects with a source field, generate A/B/C panels (source field, representative cell and scatterplot or replicate comparison). Export editable SVG, 300 DPI PNG and bilingual captions with paper, presentation or titanium-black themes.
+- **Traceable reports**: The self-contained offline HTML includes statistics, per-image records and bilingual Methods documenting modality, model version, actual inclusion rules, tests and model SHA-256 verification. Detail CSVs retain pairing IDs, review states and final stages.
+- **Archives**: `.celllab` retains original images, crops, masks, pairing, groups and review state for reopening and editing. The results `.zip` contains tables, charts and reports; the annotation `.zip` contains reviewed images, labels and measurements by modality for adaptation. SQLite supports local project snapshots. Export the project and back up source files before moving computers.
+
+---
+
+## Dual-Channel Fusion, Benchmarks & Scientific Boundaries
 
 ### Feature engineering and training
 
@@ -290,7 +392,13 @@ The [joint report](artifacts/joint/report.json) evaluates the same 4,698 interna
 
 The usable single-channel sets differ; use the matched table for like-for-like comparison. Brightfield temperature calibration reduced test top-label ECE from 0.0587 to 0.0243. Policy acceptance covered 46.51% of the test set, with 88.53% accuracy in the accepted subset. These are internal results.
 
-### Known limitations
+| Model diagnostics · confusion matrix and biological feature groups | 3D and 2D stage reference · G1 interphase schematic |
+| --- | --- |
+| ![Model diagnostics · confusion matrix and biological feature groups](docs/screenshots/quickstart/diagnostics.png) | ![3D and 2D stage reference · G1 interphase schematic](docs/screenshots/quickstart/g1.png) |
+
+*The fluorescence diagnostics on the left show row-normalized percentages and raw counts from the internal holdout. Nuclear separation and multilevel topology account for 67.7% of grouped importance. The right shows the brightfield G1 reference for Cell #34551. See also the [metaphase schematic for Cell #44601](docs/screenshots/quickstart/metaphase.png).*
+
+### Scientific boundaries and known limitations
 
 - Training data come from a single Jurkat suspension-cell imaging-flow cytometry dataset. The cell-ID holdout is internal validation. Brightfield metaphase has only nine test images (F1 = 0); fluorescence anaphase has two and telophase four. Review high-confidence calls as well, especially rare mitotic subphases.
 - Different microscopes, cell lines, stains and acquisition conditions can shift the input distribution. The applicability gate uses training reference ranges and image quality to flag analyzable, review-recommended, out-of-domain and rejected samples. Inspect the source image, review labels and evaluate local adaptation using independent annotations.
@@ -298,22 +406,38 @@ The usable single-channel sets differ; use the matched table for like-for-like c
 - Thresholding and watershed can miss, split or merge cells in densely touching tissue sections. Multipage TIFF is processed page by page without inferring time or Z axes. Static trajectory angles cannot establish real time, DNA replication progress or causality.
 - Organelle position, number and internal arrangement in the 2D/3D views are representative illustrations. Smoothed outer shapes may distort concave or overlapping contours.
 
-## Testing and troubleshooting
+---
+
+## Keyboard Shortcuts
+
+Keyboard shortcuts are available in Studio. Ordinary keys are not intercepted while editing inputs or selectors. Focus the intensity profile or a trajectory point with Tab to use its controls.
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| `← / →` | Previous / next schematic phase | `Space` | Play / pause stage preview |
+| `R` | Reset WebGL view | `F` | Fit WebGL view to canvas |
+| `Ctrl + Enter` | Confirm stage and advance to next pending cell of same modality | `Esc` | Leave focused view, close inspector drawer or project menu |
+| `← / →` (profile focused) | Inspect adjacent intensity pixels | `Home / End` (profile focused) | Jump to profile start / end |
+| `Enter` (trajectory point focused) | Open cell for review | `Shift + drag` (drawing mode) | Pan original image |
+
+---
+
+## Project Layout & Verification
 
 ### Repository layout
 
 ```text
 Cell-Lab/
-├── frontend/       Vue 3, TypeScript, Vite, Three.js, ECharts and Playwright tests
-├── backend/        FastAPI, image processing, inference, statistics, local projects, CLI
-├── training/       Dataset preparation, training, calibration, baselines and promotion
-├── artifacts/      Frozen model archive, feature schema, splits and evaluation reports
-├── examples/       Two original fields and 16 matched image pairs
-├── notebooks/      Benchmark and error-analysis notebook
-├── scripts/        Cross-platform launchers, weights, deployment checks, Windows bundle
-├── docs/           Usage, model and provenance documentation and screenshots
-├── stages/         Development-stage handoffs and verification evidence
-└── .github/workflows/  Multi-platform CI and container inference checks
+├── frontend/             # Vue 3, TypeScript, Vite, Three.js, ECharts and Playwright tests
+├── backend/              # FastAPI, image processing, inference, statistics, local projects, CLI
+├── training/             # Dataset preparation, training, calibration, baselines and promotion
+├── artifacts/            # Frozen model archive, feature schema, splits and evaluation reports
+├── examples/             # Two original fields and 16 matched image pairs
+├── notebooks/            # Benchmark and error-analysis notebook
+├── scripts/              # Cross-platform launchers, weights, deployment checks, Windows bundle
+├── docs/                 # Usage, model and provenance documentation and screenshots
+├── stages/               # Development-stage handoffs and verification evidence
+└── .github/workflows/    # Multi-platform CI and container inference checks
 ```
 
 ### Run the checks
@@ -339,7 +463,10 @@ npm --prefix frontend exec -- playwright test --config frontend/playwright.confi
 
 For a custom Vite port, set `CELLCYCLE_TEST_URL`, e.g. `CELLCYCLE_TEST_URL=http://127.0.0.1:5174` on Unix or `$env:CELLCYCLE_TEST_URL='http://127.0.0.1:5174'` in PowerShell. CI verifies weights, backend tests, build, isolated deployment and links on all three platforms; the Ubuntu container job builds the image and runs real CLI inference.
 
-### FAQ
+Further documentation: [Usage guide](docs/quickstart.md) · [Models and evaluation](docs/models.md) · [Data provenance](docs/data-provenance.md) · [Third-party attribution](docs/third-party.md) · [Interface specification](docs/surface.md)
+
+<details>
+<summary><b>Troubleshooting (FAQ)</b></summary>
 
 **Why are my statistics empty after batch inference?** Formal statistics count QC-passing adopted stages. Confirm or correct and adopt labels in the review queue. Pending cells can be previewed; policy-adopted cells may suspend group testing.
 
@@ -351,13 +478,30 @@ For a custom Vite port, set `CELLCYCLE_TEST_URL`, e.g. `CELLCYCLE_TEST_URL=http:
 
 **The API is running but a model is unavailable.** Inspect all three readiness flags and SHA-256 status. Run `python scripts/weights.py`. If a mismatch is reported, back up custom weights, move the conflicting file aside to restore it from the archive, and restart the service.
 
-## Sources and license
+</details>
+
+---
+
+## Citation & License
+
+If you use CellCycleLab in a research project or publication, cite the software as follows.
+
+```bibtex
+@software{cellcyclelab,
+  author  = {Xey1H},
+  title   = {CellCycleLab: Local-First Brightfield and Nuclear-Fluorescence Cell-Cycle Microscopy Workbench},
+  year    = {2026},
+  version = {0.5.0},
+  url     = {https://github.com/Xey1H/Cell-Lab},
+  license = {MIT}
+}
+```
 
 | Content | Source | License |
 | --- | --- | --- |
 | Original project code | CellCycleLab | [MIT](LICENSE) |
 | Ch3/Ch4 images, labels, derived weights and screenshots containing originals | Andrew Filby, [BBBC048](https://bbbc.broadinstitute.org/BBBC048) | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) |
-| Original CHO DIC field | Peter Horvath and Krisztián Koós, [BBBC030v1](https://bbbc.broadinstitute.org/BBBC030) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Original CHO DIC field and screenshots containing it | Peter Horvath and Krisztián Koós, [BBBC030v1](https://bbbc.broadinstitute.org/BBBC030) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Human fluorescence field | David Root, [human_mitosis](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.human_mitosis) | CC0 |
 
 See [third-party attribution](docs/third-party.md) for details. Credit the original authors and retain the applicable license when reusing data or methods.

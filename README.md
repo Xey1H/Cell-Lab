@@ -1,76 +1,102 @@
+<div align="center">
+
 # CellCycleLab
 
-**简体中文** · [English](README.en.md)
+**本地离线运行的明场与核荧光单细胞周期显微分析工作台**
 
 [![CI](https://github.com/Xey1H/Cell-Lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Xey1H/Cell-Lab/actions/workflows/ci.yml)
-[![Code: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
-[![BBBC048 data and weights: CC BY-NC-SA 3.0](https://img.shields.io/badge/BBBC048%20data%20%26%20weights-CC%20BY--NC--SA%203.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/3.0/)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
-[![Node.js 24](https://img.shields.io/badge/Node.js-24-green.svg)](https://nodejs.org/)
-[![Docker](https://img.shields.io/badge/Docker-supported-blue.svg)](Dockerfile)
+[![Code: MIT](https://img.shields.io/badge/Code-MIT-0f766e)](LICENSE)
+[![Data & Weights](https://img.shields.io/badge/Data_%26_Weights-CC_BY--NC--SA_3.0-0369a1)](docs/third-party.md)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
+[![Vue + Three.js](https://img.shields.io/badge/Vue-3.5_%2B_Three.js-42b883?logo=vuedotjs&logoColor=white)](frontend/package.json)
+[![Platform](https://img.shields.io/badge/Platform-Windows_%7C_macOS_%7C_Linux_%7C_Docker-475569)](#快速开始)
+[![Local First](https://img.shields.io/badge/Local--First-无需登录_%C2%B7_离线推理-1d4ed8)](#快速开始)
 
-[界面](#界面总览) · [功能](#核心功能) · [安装](#安装与启动) · [实操](#示例工作流) · [CLI 与 API](#命令行与接口) · [模型评估](#模型与评估) · [验证](#测试与排障) · [许可](#来源与许可)
+**简体中文** · [English](README.en.md) · [快速开始](#快速开始) · [核心功能](#核心功能) · [CLI 与 API](#输入规范命令行与接口) · [统计与复现](#实验统计环向轨迹与可复现导出) · [模型基准](#双通道融合模型基准与适用边界) · [使用指南](docs/quickstart.md) · [反馈问题](https://github.com/Xey1H/Cell-Lab/issues)
 
-CellCycleLab 是一个在本机离线运行的明场和核荧光显微图像分析工具。它从多细胞视野检测、裁剪候选细胞，对单细胞执行分割、形态与灰度测量，并提供经过校准的周期筛查概率、双通道融合、人工优先复核、实验组效应统计、静态拟时序环向轨迹对照及论文组合图导出。可通过浏览器工作台交互分析，也可通过无头 Python CLI 批量推理。仓库内含预训练模型和原始示例图像，常规使用无需下载训练集。
+</div>
 
-## 界面总览
+---
+
+做单细胞周期显微分析时，往往要先在 Fiji / ImageJ 里裁剪整视野，再用几段 Python 脚本分割、提取形态和灰度特征，最后把分类结果抄进统计表。明场单通道模型尤其容易将有两个子核的晚期分裂细胞归为 G2 间期；如果把同一视野的几十个细胞直接当作几十个独立生物学重复，组间检验还会面临假重复问题。
+
+**CellCycleLab** 将视野检测、单细胞分割及像素测量、双通道配准与温度校准的对数概率融合放在同一个本机工作台。逐图核对预测后，可以按实验组和生物学重复统计、对照静态环向轨迹，导出 300 DPI 论文图和含模型 SHA-256 的双语 Methods。批量筛查也可使用无头 Python CLI，常规推理无需下载训练集。
+
+> **全程本机离线运行，无需注册账号，无需连接云端；仓库内置三套冻结预训练模型与原始多通道显微示例图。**
 
 ![Cell 41039 明场原图、实测轮廓与分裂后期结构示意](docs/screenshots/quickstart/anaphase.png)
 
-| 多细胞视野检测 | 双核荧光信号与灰度剖面 |
-| --- | --- |
-| ![荧光视野候选框](docs/screenshots/quickstart/field.png) | ![Cell 32898 双核轮廓](docs/screenshots/quickstart/fluorescence.png) |
-| 特征空间投影与候选样本 | G1 阶段结构示意 |
-| ![PCA 投影](docs/screenshots/quickstart/projection.png) | ![G1 三维示意](docs/screenshots/quickstart/g1.png) |
+*上图为 BBBC048 Cell #41039。左侧 Measured 是明场原图及分割轮廓，中间 Illustrative 是以轮廓约束外形的分裂后期三维示意，右侧 Predicted 与 Measured 显示校准概率、人工审核及形态测量。依据稀有阶段的复核规则，顶部暂归为 M（88.1%），七阶段候选中 Anaphase 为 87.6%，供人工核对。*
 
-另见[分裂中期示意](docs/screenshots/quickstart/metaphase.png)。工作台使用中文界面。
+---
 
-系统界面区分三类信息来源。
+## 目录
 
-| 标记 | 来源与用途 |
-| --- | --- |
-| Measured | 输入图像与分割掩膜的像素测量，例如面积、长宽比、灰度、纹理。 |
-| Predicted | 模型给出的 G1、S、G2、Prophase、Metaphase、Anaphase、Telophase 七阶段概率及适用性提示，须结合图像复核。 |
-| Illustrative | 2D SVG 和 3D WebGL 的典型周期结构，用于教学及阶段特征参照。示意中的细胞器及染色体空间位置来自程序化结构规则，不具备单细胞断层三维重建的含义。 |
+- [为什么选择 CellCycleLab](#为什么选择-cellcyclelab)
+- [核心功能](#核心功能)
+- [快速开始](#快速开始)
+- [3 分钟跑通真实显微示例](#3-分钟跑通真实显微示例)
+- [输入规范、命令行与接口](#输入规范命令行与接口)
+- [实验统计、环向轨迹与可复现导出](#实验统计环向轨迹与可复现导出)
+- [双通道融合、模型基准与适用边界](#双通道融合模型基准与适用边界)
+- [常用快捷键](#常用快捷键)
+- [项目结构与开发验证](#项目结构与开发验证)
+- [引用与许可](#引用与许可)
+
+---
+
+## 为什么选择 CellCycleLab
+
+| 分析环节与痛点 | ImageJ / Fiji + 手工表格 | 零散脚本 / 单通道分类器 | CellCycleLab（本机工作台 + CLI） |
+| --- | --- | --- | --- |
+| 多细胞视野裁剪与邻胞干扰 | 逐个选 ROI、整理坐标和标定 | 检测与裁剪各自保存，来源易丢失 | OME-TIFF 标定、平场校正、分水岭与邻胞实例擦除；QuPath GeoJSON / Fiji 16 位标签 TIFF |
+| 明场晚期分裂漏判与多通道协同 | 人工并排比对同源图像 | 单通道对双核证据利用有限 | 亚像素相位互相关叠加、反温度加权对数概率融合；同批 4,698 对七阶段 Macro-F1 从 0.511 / 0.714 到 **0.806** |
+| 分割误差与黑箱预测复核 | 修改轮廓后需手工更新表格 | 掩膜与预测结果容易脱节 | 阈值 / 多边形编辑，重算 222 / 50 维特征、TreeSHAP 与概率，Top 12 不确定度及多样性优先复核 |
+| 分布偏移与跨实验迁移 | 逐图凭经验排除异常 | 新来源直接套用模型 | 四级适用性门控、冻结特征的 L2 逻辑回归局部适配、按来源 StratifiedGroupKFold 评估 |
+| 假重复风险与统计严谨性 | 手工区分细胞、视野、重复 | 仅按细胞计数易忽略独立性 | 四步 QC 漏斗、细胞级 Fisher / Monte Carlo、重复级 Welch *t* / Mann–Whitney *U* / Kruskal–Wallis、两法环相关 |
+| 论文出图与方法学追溯 | 手工拼图、记录模型参数 | 输出分散于多次运行目录 | 300 DPI PNG / 可编辑 SVG A–B–C 组合图、.celllab 归档、带 SHA-256 的 Methods、CLI 与复现 Notebook |
+
+---
 
 ## 核心功能
 
-### 多细胞视野检测与空间图谱
+| 信息标记 | 来源与用途 |
+| --- | --- |
+| **Measured** | 从输入图像与分割掩膜直接计算面积、长宽比、灰度、纹理等像素测量。 |
+| **Predicted** | 经校准的 G1、S、G2、Prophase、Metaphase、Anaphase、Telophase 七阶段筛查概率及适用性提示，须结合图像人工复核。 |
+| **Illustrative** | 程序化 2D SVG / 3D WebGL 周期结构参照。细胞器和染色体空间位置由示意规则决定，单张图无法提供断层三维重建所需的信息。 |
 
-**视野分析**（`/#/field`）支持 PNG、JPEG、8 位和 16 位 TIFF，包括多页 OME-TIFF。文件最大 64 MB，单平面不超过 1600 万像素。选择 TIFF 页码（从 1 起算）和灰度或 R/G/B 通道。等距 OME 物理标定可自动读取，其他情况手填 μm/px。
+### 1. 多细胞视野检测与空间图谱
 
-- 平场校正缓解背景梯度。明场低实心度候选通过自适应梯度包络闭合和孔洞填充估计整胞直径，荧光采用亮区阈值；距离变换与分水岭帮助分开接触细胞。
-- 调节预计直径与灵敏度、补框、合框、撤销和选中候选。检测更新会替换手工修改，因此先调参数再修框。裁剪时可擦除自动框内的其他实例，选用源平面中的辅助通道测量背景校正信号。
-- 裁剪统一缩放至 66 × 66 px，保留原图、页码、标定、位置和来源指纹。空间图可按周期阶段、适用性查看候选，点击回到逐张审核。
-- 导出左上角为原点的坐标 CSV、QuPath GeoJSON 和 Fiji 16-bit 实例标签 TIFF（背景 0，实例从 1 编号）。手工补框没有实测实例掩膜，项目文件保留编辑记录。
+- **视野分析（`/#/field`）**：读取 PNG、JPEG、8 / 16 位 TIFF（含多页 OME-TIFF），逐页选择灰度或 R/G/B 通道，自动读取等距 OME 物理像素标定，亦可手填 μm/px。
+- **检测与裁剪**：平场校正缓解背景梯度；明场低实心度候选通过自适应梯度包络闭合及孔洞填充估算整胞直径，荧光采用亮区阈值，距离变换与分水岭分离接触细胞。支持直径、灵敏度、补框、合框、撤销及选择；重新检测会替换手工编辑。
+- **源图与邻胞**：缩放裁剪至 66 × 66 px，记录来源指纹、原图、页码、标定及坐标。可擦除自动框内其他实例，使用同尺寸已对齐的辅助平面测量背景校正信号。
+- **空间图层与导出**：在原始视野、检测轮廓、周期空间分布、适用性与质量之间切换，点击候选回查审核；左上原点坐标 CSV、QuPath GeoJSON、Fiji 16 位实例标签 TIFF（背景 0，实例从 1 编号）。手工补框保存范围，缺少实测实例掩膜。
 
-### 单细胞工作台与双通道分析
+### 2. 单细胞工作台与双通道配准融合
 
-**单细胞工作台**（`/#/studio`）支持单帧 PNG、JPEG、TIFF（每张 ≤ 10 MB），含 16 位及浮点灰度图。荧光裁剪图边长 16–512 px；非 66 × 66 图使用边缘中位数补方后缩放，并标注质控提示。明场后端支持 16–4096 px（总像素 ≤ 1600 万），测量使用源图尺寸，空间描述子统一缩放；单细胞页对超过 160 px 的输入提供视野分析入口。两种模型均按原生 66 × 66 训练图建立。
+- **逐像素测量（`/#/studio`）**：明场使用 Otsu 与前景极性，荧光使用 Otsu、背景及峰值定阈值；支持手调阈值、手绘多边形（荧光至多两个区域），重算测量、222 / 50 维特征、适用性、概率及 TreeSHAP，修正后重新审核。
+- **同一细胞的双通道证据**：按 Ch3 / Ch4 的共同 Cell ID 配对，也可手动关联。荧光页「明场对照 → 叠加 → 自动对齐」以亚像素相位互相关估计平移，仅用于显示；联合预测融合通道对数概率并校准，超范围时先核对各通道。
+- **逐图解释与信号剖面**：TreeSHAP 展示所选类的原始得分贡献，明场合成两个子模型贡献。荧光双亮区沿 A/B 形心连线采样，悬停剖面回查原图像素。
+- **示意与复核**：实测轮廓的平滑径向近似约束 WebGL 外形，支持旋转、缩放、结构标注、模拟荧光，导出可编辑 2D SVG 或 3D PNG。阶段预览保留预测。检查器设七阶段 / 四阶段候选切换，直接确认预测、改判采用、排除或无法判断；实验组、配对与备注集中在折叠项。
 
-- 明场以 Otsu 与前景极性分割，荧光使用 Otsu、背景和峰值确定阈值。均可调整阈值或手绘多边形（荧光可绘制两个区域），实时重算测量、模型特征、概率、适用性及 TreeSHAP，人工修正后须重新确认。
-- 对同一细胞配对 Ch3/Ch4。荧光原图开启「明场对照 → 叠加 → 自动对齐」，以亚像素相位互相关估计平移；对齐用于显示。联合候选将双通道对数概率融合并校准，适用性超范围时先核对单通道。
-- 单样本 TreeSHAP 展示所选类别原始得分的特征贡献，明场合成两个子模型贡献；灰度剖面沿荧光双亮区形心连线采样，可悬停回查像素。
-- 3D WebGL 使用实测轮廓的平滑径向近似约束外形底座，支持旋转、缩放、结构标注与模拟荧光。二维示意可导出可编辑 SVG，三维视图可导出 PNG。阶段预览保留原始预测。
+### 3. 批量优先复核、实验统计与环向轨迹
 
-### 批量处理与实验统计
+- **批次（`/#/analysis`）**：每次 5,000 张或 2,500 对，四路处理，每 32 个结果写入检查点，支持继续未完成任务。每页 60 张，按通道、阶段、分歧、失败或不确定预测筛选。
+- **人工优先审核**：高价值优先审核 Top 12 综合不确定度与形态多样性，核查低置信、冲突、分裂期或适用性异常。确认、改判采用、排除及无法判断均留痕。`Ctrl + Enter` 确认并转到同通道下一张。符合策略的无冲突间期预测可批量采用、撤销。
+- **实验与图表**：按通道、实验组和生物学重复汇总正式纳入的阶段；散点框选、PCA 形态空间投影、七阶段代表细胞胶片、积分灰度双峰、箱线图、周期轨迹和重复对比支持探索及回查。检验与导出细节见[实验统计与复现](#实验统计环向轨迹与可复现导出)。
 
-**批量与统计**（`/#/analysis`）一次最多导入 5,000 张单图或 2,500 对图，分块写入检查点，支持继续未完成批次。在审核队列按不确定度和形态多样性选择「高价值优先审核」（Top 12），核对低置信、分歧、分裂期或适用性异常样本。人工确认、改判采用、排除和无法判断均留痕，`Ctrl + Enter` 保存并转到同通道下一张。符合规则的间期预测可批量采用和撤销。
+### 4. 模型诊断与项目内局部适配
 
-- 四步质控损耗漏斗：总数 → 质控通过 → 已采用 → 纳入统计。七阶段组成含不确定的 M 类，四阶段将前期至末期合并为 M。分布报告含 Wilson 95% 区间。
-- 周期效应含有丝分裂指数（MI）、G2/G1 及 Jeffreys 平滑的 $\log_2\mathrm{FC}$（每类 0.5 伪计数，双零留空）。组间样本级检验使用 $\chi^2$、2 × 2 稀疏表 Fisher 精确检验或固定边际 Monte Carlo Fisher–Freeman–Halton（种子 73，9,999 次，加一校正）。
-- 生物学重复等权汇总阶段占比，报告均值、样本标准差和重复散点。独立重复可进行 Welch *t*、Mann–Whitney *U*、Kruskal–Wallis 检验。组间检验要求人工确认、分组完整和独立性；同一视野细胞不作为独立重复。
-- 散点框选设门可回查缩略图及原视野；PCA 特征投影和 2N/4N 参考双峰（至少 20 条信号、双高斯 BIC 优于单高斯时显示）供探索。
-- 有监督概率相位排序以七个等距阶段中心的概率圆均值及有界近邻特征微调定位；无监督排序以标准化实测特征的 PC1/PC2 原始极角定位。Jammalamadaka–Sarma 圆形相关系数比较匹配点，有效点不足或退化时留空。该轨迹是横截面样本的相对顺序。
-- 论文组合图 A/B/C 分别为源视野、代表细胞和散点或重复对比，支持 SVG、300 DPI PNG 和双语图注。离线 HTML 含完整统计、逐图记录及中英文 Methods，注明通道、版本、实际纳入规则、检验和模型 SHA-256 校验摘要。
+- **模型与微调（`/#/training`）**：读取冻结的真实评价报告，呈现 7 × 7 行归一化混淆矩阵、按生物学分组的全局特征重要性、双通道融合权重扫描和同批留出评估。
+- **局部适配层**：在冻结明场 222 维或荧光 50 维特征及对数概率上拟合类别均衡 L2 逻辑回归。四阶段先合并 M 概率，旧项目缺特征时使用概率。每类至少 3 张不同人工确认图像，重复指纹标签冲突时中止。
+- **分组验证及标签复用**：来源分组条件满足时使用 `StratifiedGroupKFold` 三折评估及折外温度校准。适配头随项目保存，供新来源样本对照；可按通道导出审核图像、`labels.csv` 和 `measurements.csv` 的 ZIP，排除策略采用、未决及排除样本。
 
-### 模型诊断与项目内局部适配
+---
 
-**模型与微调**（`/#/training`）读取真实评价报告，呈现 7 × 7 行归一化混淆矩阵、按生物学分组的全局特征重要性、双通道融合权重扫描及同批留出集对照。
+## 快速开始
 
-人工审核标注可按通道导出 ZIP（图像、`labels.csv`、`measurements.csv`）。冻结主干模型，在 222 维明场或 50 维荧光特征及对数概率上拟合类别均衡 L2 逻辑回归。四阶段模式先合并 M 概率；旧项目缺特征时仅用概率。每类至少 3 张不同人工确认图像，重复指纹冲突会中止。来源分组条件满足时执行 `StratifiedGroupKFold` 三折评估及折外温度校准，适配头保存在当前项目并供新来源样本对照。
-
-## 安装与启动
+需要 Python 3.11+ 和 Node.js 24（含 npm），仅首次安装依赖及构建镜像需要联网。
 
 获取源码（也可[下载 ZIP](https://github.com/Xey1H/Cell-Lab/archive/refs/heads/main.zip)）。
 
@@ -79,19 +105,22 @@ git clone https://github.com/Xey1H/Cell-Lab.git
 cd Cell-Lab
 ```
 
-### Docker Compose
-
-Windows、macOS、Linux 安装 Docker 与 Compose 后，在项目根目录执行。
-
-```sh
-docker compose up --build
-```
-
-打开 [http://127.0.0.1:8011/](http://127.0.0.1:8011/)。镜像包含已构建前端、后端、示例图像和预训练包，项目快照保存在命名卷 `projects`。停止用 `docker compose down`。容器也可直接进行 CLI 推理。
-
-### Windows PowerShell
+<details open>
+<summary><b>Windows（一键单进程启动 / PowerShell 开发模式）</b></summary>
 
 安装 64 位 Python 3.11+（CI 使用 3.11）及 Node.js 24。首次安装依赖需要网络。
+
+**单进程启动**（已构建 UI 的 Windows 包可直接双击启动器）：
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+.\Start-CellCycleLab.cmd
+```
+
+启动器依序检查 `py -3.11`、`py -3`、`python` 创建虚拟环境并安装依赖、核验模型。打开 [http://127.0.0.1:8011/](http://127.0.0.1:8011/)，后续使用保持命令行窗口开启。
+
+**PowerShell 开发模式**
 
 ```powershell
 py -3.11 -m venv .venv
@@ -103,16 +132,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
 
 若未安装 3.11，可使用 `py -3 -m venv .venv` 或 `python -m venv .venv`（先确认版本 ≥ 3.11）。开发模式打开 [http://127.0.0.1:5173/](http://127.0.0.1:5173/)。
 
-单进程模式先构建前端，再运行 Windows 启动器；已构建 UI 的 Windows 包可直接双击。
+</details>
 
-```powershell
-npm.cmd --prefix frontend run build
-.\Start-CellCycleLab.cmd
-```
-
-启动器依序检查 `py -3.11`、`py -3`、`python` 创建虚拟环境并安装依赖、核验模型。打开 8011 端口，后续使用保持命令行窗口开启。
-
-### macOS
+<details>
+<summary><b>macOS（Homebrew + 终端）</b></summary>
 
 安装 Python 3.11+、Node.js 24 和 Homebrew OpenMP 运行库（XGBoost 使用）。
 
@@ -127,7 +150,18 @@ npm --prefix frontend ci
 sh scripts/start.sh
 ```
 
-### Linux
+构建后以单进程提供网页及 API
+
+```sh
+npm --prefix frontend run build
+.venv/bin/python scripts/weights.py
+.venv/bin/python -m uvicorn backend.web:app --host 127.0.0.1 --port 8011
+```
+
+</details>
+
+<details>
+<summary><b>Linux（Ubuntu / Debian 等）</b></summary>
 
 安装发行版提供的 Python 3.11+（含 venv）和 Node.js 24。Debian/Ubuntu 安装 OpenMP，其他发行版使用对应的包管理器。Node.js 可按[官方安装页](https://nodejs.org/en/download)安装；已使用 nvm 时，可运行 `nvm install 24` 与 `nvm use 24`。
 
@@ -145,20 +179,35 @@ sh scripts/start.sh
 
 若发行版默认 Python 低于 3.11，请安装 3.11 或更新版本并用它创建虚拟环境。macOS/Linux 开发模式均打开 5173，按 Ctrl+C 停止。
 
-### 开发与生产服务
-
-| 模式 | 进程与端口 |
-| --- | --- |
-| 开发 | Vite 5173 代理 API 至 Uvicorn 8011，修改前端源码自动更新。 |
-| 生产 | 前端构建后 Uvicorn 同时提供网页和 API，默认 8011，无需常驻 Vite。 |
-
-macOS/Linux 的单进程命令如下。在 Windows 中用 `.\.venv\Scripts\python.exe` 替换 Python 路径。
+构建后以单进程提供网页及 API
 
 ```sh
 npm --prefix frontend run build
 .venv/bin/python scripts/weights.py
 .venv/bin/python -m uvicorn backend.web:app --host 127.0.0.1 --port 8011
 ```
+
+</details>
+
+<details>
+<summary><b>Docker Compose（跨平台离线容器）</b></summary>
+
+Windows、macOS、Linux 安装 Docker 与 Compose 后，在项目根目录执行。
+
+```sh
+docker compose up --build
+```
+
+打开 [http://127.0.0.1:8011/](http://127.0.0.1:8011/)。镜像包含已构建前端、后端、示例图像和预训练包，项目快照保存在命名卷 `projects`。停止用 `docker compose down`。容器也可直接进行 CLI 推理。
+
+</details>
+
+### 开发与生产服务
+
+| 模式 | 进程与端口 |
+| --- | --- |
+| 开发 | Vite 5173 代理 API 至 Uvicorn 8011，修改前端源码自动更新。 |
+| 生产 | 前端构建后 Uvicorn 同时提供网页和 API，默认 8011，无需常驻 Vite。 |
 
 | 配置 | 默认值与含义 |
 | --- | --- |
@@ -168,7 +217,11 @@ npm --prefix frontend run build
 
 生产端口用 Uvicorn `--port` 修改。首次及再次启动应查看 [API 健康状态](http://127.0.0.1:8011/api/health)，确认 `model_ready`、`fluorescence_ready`、`joint_ready` 均为 true。三系统 CI 与 Docker 构建检查配置在 [GitHub Actions](https://github.com/Xey1H/Cell-Lab/actions/workflows/ci.yml)。
 
-## 示例工作流
+> 运行期间保持终端窗口开启。开发模式访问 5173，生产模式访问 8011；按 Ctrl+C 停止服务。
+
+---
+
+## 3 分钟跑通真实显微示例
 
 [examples/](examples/README.md) 内有两张原始整视野图和 16 对（32 张）BBBC048 原始配对图，覆盖七阶段。软件启动后直接导入文件。
 
@@ -184,7 +237,7 @@ npm --prefix frontend run build
 ### B. 同一细胞的双通道分歧与联合预测
 
 1. 打开「批量与统计 → 批量列表」，选择「双通道配对」。全选 [paired_cells](examples/paired_cells/) 的 32 张 JPEG。文件名如 `32898_Ch3.ome.jpg` 和 `32898_Ch4.ome.jpg`，共同的数字为 Cell ID。
-2. 在审核队列筛选双通道预测分歧，打开 Cell **#32898**。其参考阶段为 Telophase。
+2. 在审核队列筛选双通道预测分歧，打开 Cell **#32898**。其参考阶段为 Telophase。下表为当前冻结模型的七阶段概率，界面顶部按稀有子期复核策略退回 M。
 
 | 通道 | 筛查阶段 | 概率 |
 | --- | --- | ---: |
@@ -198,9 +251,29 @@ npm --prefix frontend run build
 4. 进入「实验统计」，检查漏斗、已采用阶段分布与效应。切换「交互图表与轨迹」，比较有监督概率相位与无监督 PCA 环向排序，框选定位样本。在具有独立组及合适重复的项目中进行统计检验；精选例图不能用作真实总体比例或独立生物学重复。
 5. 通过「明细与 Methods」查看全部记录，导出 CSV、HTML、SVG 等，或在有源视野的项目生成论文组合图。用「项目 → 保存项目 (.celllab)」归档，之后可打开继续分析。
 
+| 多细胞视野检测 · 候选框选与空间质控 | 双通道复核 · Cell #32898 双核轮廓与灰度剖面 |
+| --- | --- |
+| ![多细胞视野检测 · 候选框选与空间质控](docs/screenshots/quickstart/field.png) | ![双通道复核 · Cell #32898 双核轮廓与灰度剖面](docs/screenshots/quickstart/fluorescence.png) |
+
+*左图为 CHO 明场视野实际检测的 24 个候选，23 个非边界框送入批量分析后显示周期空间分布，金色虚线标出需核对的候选。右图为 #32898 荧光双核、灰度剖面、单通道分歧与联合 M 回退结果（95.9%）。*
+
 详见[使用指南](docs/quickstart.md)和[示例参考标签](examples/README.md)。
 
-## 命令行与接口
+---
+
+## 输入规范、命令行与接口
+
+### 输入格式与尺寸限制
+
+| 分析入口 | 文件与容量 | 预处理 / 约束 |
+| --- | --- | --- |
+| 视野分析 | PNG、JPEG、8 / 16 位 TIFF（含 OME-TIFF）；≤ 64 MB，单平面 ≤ 1600 万像素，短边 ≥ 16 px | TIFF 页码从 1 开始，灰度或 R/G/B；读取等距 OME 标定，其他输入手填 μm/px。平面灰度按 0.1 / 99.9 百分位映射，必要时回退最小 / 最大值；部分压缩 TIFF 需转换为无压缩 TIFF。 |
+| 明场单细胞 | 单帧 PNG、JPEG、TIFF，≤ 10 MB，边长 16–4096 px，总像素 ≤ 1600 万 | 源图测量，空间描述子统一缩放。工作台任一边超过 160 px 时提示转入视野分析，批量及 API 可直接处理合规裁剪。 |
+| 核荧光单细胞 | 同上单帧格式，≤ 10 MB，边长 16–512 px | 以边缘背景中位数补方，平滑缩放至 66 × 66，面积、轮廓和灰度基于规范化图；非训练尺寸标注复核。 |
+| 批量 / 配对 | 单次 ≤ 5,000 张 / 2,500 对 | Ch3 / Ch4 同编号配对；缺图、重复通道阻止该次导入。分块检查点支持中断后继续；项目总量受内存和存储空间限制。 |
+| 项目 | .celllab 导入 ≤ 250 MB，解压 ≤ 512 MB；本机 SQLite 快照请求 ≤ 256 MB | 浏览器内保存进度，也可手工另存本机快照或归档；默认 SQLite 位于 `data/projects/library.sqlite3`。 |
+
+两种单细胞模型均以原生 66 × 66 灰度图训练。16 位及浮点灰度输入按单图有效动态范围线性归一化，伪彩 RGB 或多页 TIFF 请先在视野页选择通道或页码。
 
 ### 无头 CLI
 
@@ -257,7 +330,36 @@ python -m pip install jupyterlab
 python -m jupyterlab notebooks/benchmark_and_error_analysis.ipynb
 ```
 
-## 模型与评估
+---
+
+## 实验统计、环向轨迹与可复现导出
+
+### 质控、阶段占比与周期效应
+
+- **纳入漏斗**：总数 → 质控通过 → 已采用 → 纳入统计。七阶段组成含未明确子期的 M，四阶段（G1/S/G2/M）将四个分裂子期合并。阶段占比报告 Wilson 95% 置信区间。
+- **周期效应**：计算有丝分裂指数（MI）、G2/G1 比率以及 Jeffreys 平滑的 $\log_2\mathrm{FC}$（每类 +0.5 伪计数，双零留空）。
+- **细胞级检验**：组间列联计数使用 $\chi^2$、稀疏 2 × 2 表 Fisher 精确检验，或固定边际的 Monte Carlo Fisher–Freeman–Halton（种子 73，9,999 次，加一校正）。检验仅使用人工确认、分组完整及独立观测。
+- **生物学重复级检验**：每个重复的阶段占比等权汇总，报告均值、样本标准差和重复散点。适合的独立重复比较使用 Welch *t*、Mann–Whitney *U* 或 Kruskal–Wallis。来自同一视野的多细胞不当作独立重复；存在策略采用记录时暂停组间检验，Kruskal–Wallis 对比选定阶段至少需要两组、每组至少两个独立重复。小样本渐近 p 值仅供探索，多阶段重复检验需另行校正。
+
+### 横截面轨迹与形态空间
+
+- **散点设门与双峰参考**：可探索范围含待审核预测，排除不合格、超范围和人工排除项。拖框查看细胞缩略图及原视野；PCA 基于标准化实测特征。2N/4N 参考信号双峰需 $n \ge 20$，且双高斯 BIC 低于单高斯才显示。
+- **有监督与无监督对照**：七个等距阶段中心的校准概率圆均值经有界特征近邻微调，半径表示一致性；无监督直接采用标准化特征 PC1/PC2 原始极角。Jammalamadaka–Sarma 圆形相关系数比较匹配点，点数不足或退化时留空。信号曲线按 28 个环形分箱取邻近三箱均值，空窗留白。
+- **代表细胞**：胶片按七阶段展示独立真实细胞。以下截图使用 16 对配对例图，按参考阶段人工采用后，每个阶段都有缩略图。荧光 n = 16，概率相位与 PCA 原始极角圆相关约 -0.50（PCA 方向可反转）。静态排序只有相对角度，没有绝对时间单位。
+
+| 静态拟时序环向轨迹 · 有监督与无监督 PCA 对照 | PCA 形态空间投影 · 七阶段代表细胞胶片 |
+| --- | --- |
+| ![静态拟时序环向轨迹 · 有监督与无监督 PCA 对照](docs/screenshots/quickstart/trajectory.png) | ![PCA 形态空间投影 · 七阶段代表细胞胶片](docs/screenshots/quickstart/projection.png) |
+
+### 论文图与项目归档
+
+- **论文组合图**：在有源视野的项目中生成 A/B/C 组合图（源视野、代表细胞、散点或重复对比），支持可编辑 SVG、300 DPI PNG、双语图注和科研论文 / 学术汇报 / 钛黑展示主题。
+- **可追溯报告**：独立离线 HTML 包含统计、逐图记录及中英文 Methods，注明通道、模型版本、实际纳入规则、检验结果与模型 SHA-256 校验摘要；明细 CSV 可追踪配对编号、审核状态和最终阶段。
+- **归档用途**：`.celllab` 保存原图、裁剪、掩膜、配对、分组及审核记录，可重新打开编辑；结果 `.zip` 包含表格、图表与报告；标注 `.zip` 按通道导出人工确认图像、标签和测量供局部适配。SQLite 可保存本机项目快照，换机前请导出项目并备份原件。
+
+---
+
+## 双通道融合、模型基准与适用边界
 
 ### 特征工程与训练
 
@@ -290,7 +392,13 @@ python -m jupyterlab notebooks/benchmark_and_error_analysis.ipynb
 
 单通道通过预处理的集合不同，同样本比较应参考上表。明场温度校准使测试 top-label ECE 从 0.0587 降至 0.0243。策略接受覆盖率 46.51%，接受部分准确率 88.53%，均为内部报告。
 
-### 已知局限
+| 模型诊断 · 混淆矩阵与生物学特征组贡献 | 三维与二维周期参照 · G1 间期结构示意 |
+| --- | --- |
+| ![模型诊断 · 混淆矩阵与生物学特征组贡献](docs/screenshots/quickstart/diagnostics.png) | ![三维与二维周期参照 · G1 间期结构示意](docs/screenshots/quickstart/g1.png) |
+
+*左图为荧光模型真实留出集诊断，矩阵同时标注行归一化比例与原计数，核分离与多级拓扑贡献占 67.7%。右图为 Cell #34551 的 G1 明场示意。另见 [Cell #44601 的分裂中期（Metaphase）示意](docs/screenshots/quickstart/metaphase.png)。*
+
+### 适用边界与已知局限
 
 - 数据源限于单一 Jurkat 悬浮细胞的成像流式数据，细胞 ID 留出测试属于内部验证。明场中期仅 9 张（F1=0），荧光后期仅 2 张、末期 4 张。高置信候选仍必须复核，尤其是稀有分裂子期。
 - 跨显微镜、细胞系、染色和获取条件时，输入分布会变化。适用性门控依据训练参考特征范围与图像质量，分为可分析、建议复核、超范围和不合格；结合原图、人工审核及独立标注局部适配评估。
@@ -298,22 +406,38 @@ python -m jupyterlab notebooks/benchmark_and_error_analysis.ipynb
 - 传统阈值及分水岭对高密度粘连组织切片容易漏检或误拆/合并。多页 TIFF 按页处理，不自动推断时间或 Z 轴。静态拟时序角度不能推断真实时间、DNA 复制进度或因果关系。
 - 2D/3D 细胞器位置、数目、内部分布是典型示意；真实轮廓驱动外形有平滑误差，凹形和重叠目标尤其明显。
 
-## 测试与排障
+---
+
+## 常用快捷键
+
+单细胞工作台支持以下快捷键。输入框、下拉框等正在编辑时，工作台不抢占普通按键。灰度剖面和周期轨迹的数据点可用 Tab 聚焦后操作。
+
+| 快捷键 | 功能 | 快捷键 | 功能 |
+| --- | --- | --- | --- |
+| `← / →` | 切换上一 / 下一周期示意阶段 | `Space` | 播放 / 暂停周期阶段预览 |
+| `R` | 重置 WebGL 视角 | `F` | WebGL 视图适合画布 |
+| `Ctrl + Enter` | 确认当前阶段并转到同通道下一张待审样本 | `Esc` | 退出聚焦示意、关闭检查器抽屉或项目菜单 |
+| `← / →`（剖面聚焦） | 逐像素查看灰度 | `Home / End`（剖面聚焦） | 跳到剖面线首 / 尾 |
+| `Enter`（轨迹点聚焦） | 打开该细胞精审 | `Shift + 拖动`（描绘模式） | 平移原图 |
+
+---
+
+## 项目结构与开发验证
 
 ### 目录结构
 
 ```text
 Cell-Lab/
-├── frontend/       Vue 3、TypeScript、Vite、Three.js、ECharts 工作台与 Playwright 测试
-├── backend/        FastAPI、图像处理、预测、统计、本机项目库及 CLI
-├── training/       数据准备、训练、校准、基线对照与推广脚本
-├── artifacts/      冻结模型包、特征 schema、划分与评价报告
-├── examples/       两张原始视野及 16 对配对图
-├── notebooks/      基准及错误分析 Notebook
-├── scripts/        跨平台启动、权重校验、隔离部署、Windows 打包
-├── docs/           操作、模型与来源文档及截图
-├── stages/         开发阶段交付证据
-└── .github/workflows/  多平台 CI 与容器推理检查
+├── frontend/             # Vue 3、TypeScript、Vite、Three.js、ECharts 工作台与 Playwright 测试
+├── backend/              # FastAPI、图像处理、预测、统计、本机项目库及 CLI
+├── training/             # 数据准备、训练、校准、基线对照与推广脚本
+├── artifacts/            # 冻结模型包、特征 schema、划分与评价报告
+├── examples/             # 两张原始视野及 16 对配对图
+├── notebooks/            # 基准及错误分析 Notebook
+├── scripts/              # 跨平台启动、权重校验、隔离部署、Windows 打包
+├── docs/                 # 操作、模型与来源文档及截图
+├── stages/               # 开发阶段交付证据
+└── .github/workflows/    # 多平台 CI 与容器推理检查
 ```
 
 ### 运行验证
@@ -339,7 +463,10 @@ npm --prefix frontend exec -- playwright test --config frontend/playwright.confi
 
 若自定义 Vite 端口，设置 `CELLCYCLE_TEST_URL`；Unix 如 `CELLCYCLE_TEST_URL=http://127.0.0.1:5174`，PowerShell 如 `$env:CELLCYCLE_TEST_URL='http://127.0.0.1:5174'`。CI 三平台运行权重校验、全量后端、构建、隔离部署与链接检查，Ubuntu 另构建镜像并实际执行 CLI。
 
-### 常见问题
+更多专题文档：[使用指南](docs/quickstart.md) · [模型训练与评估](docs/models.md) · [数据来源与划分](docs/data-provenance.md) · [第三方许可](docs/third-party.md) · [工作台界面规范](docs/surface.md)
+
+<details>
+<summary><b>常见问题排障（FAQ）</b></summary>
 
 **批量完成后，实验统计为什么为 0？** 正式统计使用质控通过且已采用的阶段。审核队列中确认或改判采用；未审核可预览，策略采用可能暂停组间检验。
 
@@ -351,13 +478,30 @@ npm --prefix frontend exec -- playwright test --config frontend/playwright.confi
 
 **API 就绪但模型不可用？** 检查健康接口中的三项状态和 SHA-256。运行 `python scripts/weights.py`；若提示文件不匹配，请先另存自有权重，再移动冲突文件以从预训练包恢复。重启服务。
 
-## 来源与许可
+</details>
+
+---
+
+## 引用与许可
+
+如果在研究或论文中使用 CellCycleLab，可参考以下软件引用格式。
+
+```bibtex
+@software{cellcyclelab,
+  author  = {Xey1H},
+  title   = {CellCycleLab: Local-First Brightfield and Nuclear-Fluorescence Cell-Cycle Microscopy Workbench},
+  year    = {2026},
+  version = {0.5.0},
+  url     = {https://github.com/Xey1H/Cell-Lab},
+  license = {MIT}
+}
+```
 
 | 内容 | 来源 | 许可 |
 | --- | --- | --- |
 | 原创源码 | CellCycleLab | [MIT](LICENSE) |
 | Ch3/Ch4 原图、标签、衍生权重和含原图截图 | Andrew Filby，[BBBC048](https://bbbc.broadinstitute.org/BBBC048) | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) |
-| CHO DIC 原始视野 | Peter Horvath 与 Krisztián Koós，[BBBC030v1](https://bbbc.broadinstitute.org/BBBC030) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| CHO DIC 原始视野及含原图截图 | Peter Horvath 与 Krisztián Koós，[BBBC030v1](https://bbbc.broadinstitute.org/BBBC030) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | 人细胞荧光视野 | David Root，[human_mitosis](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.human_mitosis) | CC0 |
 
 完整归属见[第三方许可](docs/third-party.md)。引用数据或方法时请保留原始作者及许可。

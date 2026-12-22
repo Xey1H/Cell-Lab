@@ -1,5 +1,12 @@
 pass
 
+# 2026-12-22 · v0.5 最新截图及双语 README 交接
+
+- [中文 README](../../../README.md) 与 [English README](../../../README.en.md) 按 [Blind-Review-Workbench](https://github.com/Xey1H/Blind-Review-Workbench) 实际 README 的布局重新组织，增加痛点比较、分平台折叠启动、实验统计与可复现导出、输入与快捷键表、BibTeX，保留真实模型性能、科学适用范围及数据归属。
+- 生产 UI 来自 HEAD `35ae1d6`，Chromium 实际捕获 8 张 1440 × 900 @2x 截图：[后期工作台](../../../docs/screenshots/quickstart/anaphase.png)、[CHO 空间图](../../../docs/screenshots/quickstart/field.png)、[双核荧光](../../../docs/screenshots/quickstart/fluorescence.png)、[周期轨迹](../../../docs/screenshots/quickstart/trajectory.png)、[PCA 投影](../../../docs/screenshots/quickstart/projection.png)、[荧光模型诊断](../../../docs/screenshots/quickstart/diagnostics.png)、[G1 结构](../../../docs/screenshots/quickstart/g1.png)、[中期结构](../../../docs/screenshots/quickstart/metaphase.png)。参考编号 #34551 / #44601 选自当前仓库的实际 16 对示例，保留稀有阶段 M 回退语义。
+- 同一 16 对配对项目完成 32 张真实图像人工参考阶段采用，统计截图显示荧光各阶段实图胶片；示例仅用于工作流演示。选择荧光混淆矩阵与特征组贡献作为诊断截图，联合留出数据由双语 README 表格呈现。
+- [验收记录](check.md) 记录图像分辨率、健康接口、链接及空白校验、56 项受保护产物哈希。无需重建现有码或模型，本轮未修改产品源码，未留下捕获脚本。外层可直接检查改动并自行提交推送。
+
 # 2026-12-22 · 跨平台与双语社区交付交接
 
 - Unix 启动器补齐 .venv 和 npm 检查、单进程生产启动提示；PowerShell 补齐 Python 3.11+、npm、首次日志目录与 Vite 退出码检查；Windows 单进程启动器按 py -3.11、py -3、python 顺序创建并验证 Python 版本。Docker 放行并复制 examples/，构建时验证明场、荧光和联合就绪。.gitattributes 固定运行脚本换行、模型和完整性清单及原图字节。

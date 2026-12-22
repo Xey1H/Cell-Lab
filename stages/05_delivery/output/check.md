@@ -1,5 +1,15 @@
 pass
 
+# 2026-12-22 · v0.5 最新截图与双语 README 优化验收
+
+- 基线 HEAD 为 `35ae1d6`。现有生产服务 `http://127.0.0.1:8011/api/health` 实际返回 v0.5.0、`model_ready=true`、`fluorescence_ready=true`、`joint_ready=true`，三套 SHA-256 状态均为 ok。本轮沿用生产 dist。
+- Playwright Chromium 实际启动，以 1440 × 900 CSS 视口、deviceScaleFactor=2、暗色主题、新建浏览器上下文运行真实导入、预测及审核流程。等待字体、图片解码、连续动画帧及图表稳定，逐张目视核对。八张 PNG 均为 **2880 × 1800**，当前三段检查器有七 / 四阶段切换、三项人工审核、默认折叠的分组配对备注和实测指标，无旧版重复按钮或复核勾选框。
+- 明场 #41039 为 Anaphase 七阶段候选 87.6%，合并 M 88.1%；#34551 为 G1 83.4%；荧光 #44601 为 Metaphase 99.9% 候选，合并 M 100.0%。保留真实回退规则及结构标注。#32898 实际配对、联合推理并呈现 A/B 轮廓、18.8 px 间距和灰度剖面；右侧 M 回退 95.9%，七阶段联合 Telophase 95.1% 在 README 表中说明。
+- CHO 明场视野默认检测 24 候选、58 px 直径，23 个非边界裁剪经批量分析后显示真实空间分布和适用性提示。32 张原始 JPEG（16 对）按示例参考阶段逐图确认 / 改判采用，通过工作台进入统计，荧光 16/16 可探索，环相关约 -0.50；轨迹与 PCA 两张图均目视确认完整七阶段胶片。诊断截图选择荧光模型，完整 7×7 行归一化混淆矩阵、4,772 张留出及 80.93% 准确率、0.757 Macro-F1、特征组贡献清楚可见。4,698 对同批融合指标保留于 README。
+- [中文 README](../../../README.md) 与 [English README](../../../README.en.md) 各 515 行，按 Blind-Review-Workbench 实际 README 的中心徽章、问题开篇、目录、比较表、折叠启动、双栏截图节奏组织，涵盖输入限制、CLI/API、统计与环向轨迹、模型基准和边界、源码核对过的快捷键、验证、FAQ、BibTeX 及许可。
+- 实际执行 `python -I _tools/links.py --skip test-results`，76 文件、334 个链接及输入、0 断链；`git diff --check` 退出码 0。Git 仅提示现有 autocrlf 下的 LF/CRLF 转换。本轮截图及文档验收，前端和后端测试代码与生产源码未改动，54 项后端、37 项 E2E 的既有全量验收记录见下文。
+- 逐文件计算 artifacts/ 55 个文件与 docs/artifact-integrity.json，共 **56 个文件，SHA-256 0 变更**。截图仅写入指定目录，未留下单次捕获脚本、未提交、未推送。
+
 # 2026-12-22 · 跨平台交付与双语 README 收官验收
 
 - 权重保护：本轮开始及全部测试结束后逐文件计算 artifacts/ 的 55 个文件及 docs/artifact-integrity.json，共 **56 个文件，文件集合一致，SHA-256 0 变更**。清单内 6 项全部匹配，清单自身 SHA-256 为 `8477f92408cbd8d2449c929125b6faec2a55acb0796398fdc83825f1c7c03c74`；`python scripts/weights.py` 三套权重/报告全部 SHA-256 OK。
